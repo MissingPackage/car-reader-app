@@ -97,6 +97,43 @@ object StellantisScenarios {
         )
     }
 
+    /**
+     * 2015 Lancia Ypsilon 1.2 (type 846), FCA architecture on CAN 29-bit 500k. The 846 shares the Fiat 500 and
+     * Panda electrical platform, so its engine and body computer answer at the Fiat 500 addresses and DIDs:
+     * coolant 1003 (extended session) on the engine, battery voltage 1004 (8-bit layout up to 2019) on the BCM.
+     */
+    fun lanciaYpsilon(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR): SimScenario {
+        val vin = "ZLA31200005238120"
+        val vehicle = SimVehicleState(fuelLevelPercent = 33.0, ambientC = 15.0, odometerKm = 72_950)
+        val signals = LiveSignals(vehicle, diesel = false)
+        val engine = ComposedEcu(
+            "Engine", 0x18DA10F1, 0x18DAF110,
+            ObdEngineEcu(
+                signals, FuelType.PETROL, vin = vin, storedDtcs = emptyList(), calibrationIds = listOf("55266004 B2"),
+                cvns = listOf("3C2D1E0F"), ecuName = "ECM" to "EngineControl",
+            ),
+            UdsEcu(
+                dids = ids("55266004", "MARELLI", "IAW8F", "IAW 8F", vin),
+                extraDids = mapOf(0x1003 to { (signals.coolantC + 40).roundToInt().coerceIn(0, 0xFFFF).u16() }),
+                extendedSessionDids = setOf(0x1003),
+            ),
+        )
+        val bcm = ComposedEcu(
+            "Body computer", 0x18DA40F1, 0x18DAF140,
+            UdsEcu(
+                dids = ids("52012345", "CONTI", "BCM-846", "BCM", vin),
+                extraDids = mapOf(0x1004 to { bytesOf((signals.moduleVolts / 0.16).roundToInt().coerceIn(0, 255)) }),
+                dtcs = listOf(SimUdsDtc("B1A01", 0x13, 0x28)),
+            ),
+        )
+        return SimScenario(
+            name = "Lancia Ypsilon 1.2 (2015)",
+            description = "FCA architecture on CAN 29-bit 500k (Fiat 500 / Panda platform): engine and body computer answer",
+            protocol = BusProtocol.CAN_29_500, adapter = adapter, ecus = listOf(engine, bcm),
+            vehicle = vehicle, signals = signals,
+        )
+    }
+
     // --- builders ----------------------------------------------------------------------------------
 
     private fun obdEngine(request: Int, response: Int, signals: SignalSource, vin: String, stored: List<String>, calibration: String): SimEcu =

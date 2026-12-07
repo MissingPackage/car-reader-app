@@ -20,6 +20,16 @@ class DefaultUdsClientTest {
     }
 
     @Test
+    fun readLocalIdentifierReturnsDataAfterOneByteEcho() = runTest {
+        val link = ScriptedLink().on(0x710, "21 28", "61 28 00 FB 3A")
+        assertEquals("00 FB 3A", DefaultUdsClient(link).readDataByLocalIdentifier(ecu, 0x28).toHex())
+        val wrong = ScriptedLink().on(0x710, "21 28", "61 29 00 FB 3A")
+        assertFailsWith<UdsProtocolException> { DefaultUdsClient(wrong).readDataByLocalIdentifier(ecu, 0x28) }
+        val refused = ScriptedLink().on(0x710, "21 28", "7F 21 11")
+        assertEquals(0x11, assertFailsWith<NegativeResponseException> { DefaultUdsClient(refused).readDataByLocalIdentifier(ecu, 0x28) }.nrc)
+    }
+
+    @Test
     fun readDidRejectsWrongEcho() = runTest {
         val link = ScriptedLink().on(0x710, "22 F1 87", "62 F1 89 01")
         assertFailsWith<UdsProtocolException> { DefaultUdsClient(link).readDataByIdentifier(ecu, 0xF187) }

@@ -4,10 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.carreader.app.R
+import io.carreader.brands.ford.FordBrandModule
 import io.carreader.brands.stellantis.FcaPlatform
 import io.carreader.brands.stellantis.PsaPlatform
 import io.carreader.brands.stellantis.StellantisBrandModule
 import io.carreader.brands.stellantis.StellantisCounters
+import io.carreader.brands.toyota.ToyotaBrandModule
 import io.carreader.brands.vag.VagBrandModule
 import io.carreader.brands.vag.VagCounters
 import io.carreader.brands.vag.VagEcus
@@ -170,15 +172,53 @@ object CoreText {
         "Telematics / GPS" to R.string.ecu_stla_telematics,
     )
 
+    /** Toyota and Ford unit names by English name; shared names reuse the VAG and Stellantis texts. */
+    private val toyotaFordEcuNames = mapOf(
+        "Engine" to R.string.ecu_vag_01,
+        "Transmission" to R.string.ecu_vag_02,
+        "Hybrid control" to R.string.ecu_toy_hybrid,
+        "High-voltage battery" to R.string.ecu_stla_hv_battery,
+        "Engine (2019+ models)" to R.string.ecu_toy_engine_new,
+        "Transmission (2019+ models)" to R.string.ecu_toy_transmission_new,
+        "High-voltage battery (2019+ models)" to R.string.ecu_toy_hv_battery_new,
+        "Hybrid control (2019+ models)" to R.string.ecu_toy_hybrid_new,
+        "Charging control (electric models)" to R.string.ecu_toy_charging,
+        "ABS / stability control" to R.string.ecu_toy_abs,
+        "Drivetrain unit (wheel speeds, torque)" to R.string.ecu_toy_drivetrain,
+        "Steering angle sensor" to R.string.ecu_toy_steering_angle,
+        "Instrument cluster" to R.string.ecu_toy_cluster,
+        "Air conditioning" to R.string.ecu_vag_08,
+        "Parking brake unit" to R.string.ecu_toy_parking_brake,
+        "Airbag" to R.string.ecu_vag_15,
+        "Powertrain control (PCM)" to R.string.ecu_ford_pcm,
+        "Transmission (TCM)" to R.string.ecu_ford_tcm,
+        "Instrument cluster (IPC)" to R.string.ecu_ford_ipc,
+        "Body control (BCM)" to R.string.ecu_ford_bcm,
+        "ABS / brakes" to R.string.ecu_ford_abs,
+        "Power steering (PSCM)" to R.string.ecu_ford_pscm,
+        "Cruise control / forward sensing" to R.string.ecu_ford_ccm,
+        "Infotainment / navigation (APIM)" to R.string.ecu_ford_apim,
+        "High-voltage battery (BECM)" to R.string.ecu_ford_becm,
+        "High-voltage charger" to R.string.ecu_ford_charger,
+        "Hybrid / electric drive" to R.string.ecu_ford_edrive,
+        "Secondary electric motor" to R.string.ecu_ford_motor2,
+        "DC-DC converter" to R.string.ecu_ford_dcdc,
+        "DC fast-charging unit" to R.string.ecu_ford_dcfc,
+    )
+
+    private val toyotaFordUnits by lazy { (ToyotaBrandModule.ALL_UNITS + FordBrandModule.ALL_UNITS).map { it.code to it.name }.toSet() }
+
     private val stellantisUnits by lazy { (PsaPlatform.all + FcaPlatform.extended + FcaPlatform.standard).map { it.code to it.name }.toSet() }
 
     /**
-     * Brand control unit names: VAG by address code, Stellantis by English name; only for units of the brand
-     * catalogs ([VagEcus], [PsaPlatform], [FcaPlatform]) with the same code and English name.
+     * Brand control unit names: VAG by address code, Stellantis, Toyota and Ford by English name; only for units of
+     * the brand catalogs ([VagEcus], [PsaPlatform], [FcaPlatform], [ToyotaBrandModule], [FordBrandModule]) with
+     * the same code and English name.
      */
     fun ecuNameRes(code: String, englishName: String): TextRes? {
         if (VagEcus.all.any { it.code == code && it.name == englishName }) return vagEcuNames[code]?.let(::TextRes)
         if ((code to englishName) in stellantisUnits) return stellantisEcuNames[englishName]?.let(::TextRes)
+        if ((code to englishName) in toyotaFordUnits) return toyotaFordEcuNames[englishName]?.let(::TextRes)
         return null
     }
 
@@ -207,6 +247,8 @@ object CoreText {
         StellantisCounters.CLUSTER_NOTE to R.string.mileage_note_stla_cluster,
         StellantisCounters.FCA_NOTE to R.string.mileage_note_stla_fca29,
         StellantisCounters.UNVERIFIED_NOTE to R.string.mileage_note_stla_unverified,
+        ToyotaBrandModule.CLUSTER_NOTE to R.string.mileage_note_toy_cluster,
+        FordBrandModule.MS_CAN_COUNTER_NOTE to R.string.mileage_note_ford_ms_can,
     )
 
     /** A brand catalog's note on counters it cannot read; unknown notes stay in English. */
@@ -489,6 +531,13 @@ object CoreText {
         StellantisBrandModule.NO_CAN_NOTE -> stringResource(R.string.note_stla_no_can)
         StellantisBrandModule.UNKNOWN_UNITS_NOTE -> stringResource(R.string.note_stla_unknown_units)
         StellantisBrandModule.NO_VIN_NOTE -> stringResource(R.string.note_stla_no_vin)
+        ToyotaBrandModule.NO_CAN_NOTE -> stringResource(R.string.note_toy_no_can)
+        ToyotaBrandModule.EXTENDED_CAN_NOTE -> stringResource(R.string.note_toy_extended_can)
+        ToyotaBrandModule.GATEWAY_DENIED_NOTE -> stringResource(R.string.note_toy_gateway_denied)
+        FordBrandModule.NO_CAN_NOTE -> stringResource(R.string.note_ford_no_can)
+        FordBrandModule.EXTENDED_CAN_NOTE -> stringResource(R.string.note_ford_extended_can)
+        FordBrandModule.GATEWAY_DENIED_NOTE -> stringResource(R.string.note_ford_gateway_denied)
+        FordBrandModule.MS_CAN_NOTE -> stringResource(R.string.note_ford_ms_can)
         else -> text
     }
 

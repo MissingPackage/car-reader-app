@@ -29,12 +29,25 @@ data class EcuDescriptor(
     val protocol: EcuProtocol = EcuProtocol.UDS,
 )
 
-/** A brand-specific measurement read via UDS ReadDataByIdentifier (0x22). */
+/** Read services a [DataItem] can use. Both only read: they are on the WriteGuard read-only allow-list. */
+object DataServices {
+    /** UDS ReadDataByIdentifier: 2-byte identifier. */
+    const val READ_DATA_BY_IDENTIFIER = 0x22
+
+    /** KWP2000 ReadDataByLocalIdentifier, still used on CAN by Toyota: 1-byte identifier. */
+    const val READ_DATA_BY_LOCAL_IDENTIFIER = 0x21
+}
+
+/**
+ * A brand-specific measurement: [did] read with [service] (UDS 0x22 by default, KWP2000 0x21 for 1-byte local
+ * identifiers), the answer after the identifier echo decoded by [decode].
+ */
 interface DataItem {
     val key: String
     val name: String
     val unit: String
     val did: Int
+    val service: Int get() = DataServices.READ_DATA_BY_IDENTIFIER
     fun decode(data: ByteArray): LiveValue
 }
 

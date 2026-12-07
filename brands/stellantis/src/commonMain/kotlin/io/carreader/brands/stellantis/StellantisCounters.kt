@@ -1,10 +1,8 @@
 package io.carreader.brands.stellantis
 
-import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.brand.obdb.ObdbCounterEntry
 import io.carreader.core.mileage.CounterCatalog
-import io.carreader.core.mileage.CounterKind
-import io.carreader.core.mileage.CounterOrigin
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.mileage.CounterSource
 
@@ -27,15 +25,13 @@ import io.carreader.core.mileage.CounterSource
  */
 class StellantisCounters(private val module: StellantisBrandModule) : CounterCatalog {
 
-    internal data class Entry(val ecu: EcuDescriptor, val did: Int, val platform: ObdbBackedPlatform)
-
-    internal val entries: List<Entry> = listOf(
-        // PSA: engine and gearbox keep their own totals (OBDb Peugeot 208/308/3008), the electric units of the e-208 too.
-        Entry(PsaPlatform.ENGINE, 0xD49C, PsaPlatform),
-        Entry(PsaPlatform.GEARBOX, 0xD802, PsaPlatform),
-        Entry(PsaPlatform.TRACTION_BATTERY, 0xD49C, PsaPlatform),
-        Entry(PsaPlatform.ELECTRIC_POWERTRAIN, 0xD49C, PsaPlatform),
-        Entry(PsaPlatform.ELECTRIC_MOTOR, 0xD49C, PsaPlatform),
+    /** PSA: engine and gearbox keep their own totals (OBDb Peugeot 208/308/3008), the electric units of the e-208 too. */
+    internal val entries: List<ObdbCounterEntry> = listOf(
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ENGINE, 0xD49C),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.GEARBOX, 0xD802),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.TRACTION_BATTERY, 0xD49C),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ELECTRIC_POWERTRAIN, 0xD49C),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ELECTRIC_MOTOR, 0xD49C),
     )
 
     override fun notes(vehicle: VehicleContext): List<String> {
@@ -44,25 +40,9 @@ class StellantisCounters(private val module: StellantisBrandModule) : CounterCat
     }
 
     override fun sources(vehicle: VehicleContext): List<CounterSource> {
-        val probed = module.ecuCatalog(vehicle).map { it.address }.toSet()
-        return entries.mapNotNull { entry ->
-            if (entry.ecu.address !in probed) return@mapNotNull null
-            val rows = entry.platform.allSignals().filter { it.header == entry.ecu.address.requestId && it.did == entry.did && it.appliesTo(vehicle.modelYear) }
-            val signal = rows.firstOrNull() ?: return@mapNotNull null
-            if (rows.any { it.format != signal.format || it.session != signal.session }) return@mapNotNull null
-            CounterSource(
-                id = "stellantis.${entry.ecu.code}.${entry.did.hex(4)}",
-                kind = CounterKind.DISTANCE,
-                role = CounterRole.TOTAL,
-                label = signal.name,
-                origin = CounterOrigin.BrandData(entry.ecu, signal.toDataItem()),
-                provenance = "${rows.map { it.source }.distinct().joinToString(", ")}, ${entry.ecu.code}/${entry.did.hex(4)}",
-                ceiling = signal.format.max,
-            )
-        }
+        val probed = module.ecuCatalog(vehicle).map { it.address.requestId }.toSet()
+        return PsaPlatform.catalog.counterSources("stellantis", entries, probed, vehicle)
     }
-
-    private fun Int.hex(width: Int) = toString(16).uppercase().padStart(width, '0')
 
     companion object {
         const val CLUSTER_NOTE = "The instrument cluster's mileage is not read: no public source gives its address on Stellantis cars, so module totals are compared with each other."

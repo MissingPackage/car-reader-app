@@ -9,6 +9,7 @@ import io.carreader.core.brand.IdentificationDid
 import io.carreader.core.brand.SecureGatewayCheck
 import io.carreader.core.brand.UdsBrandModule
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.brand.obdb.IsoIdentification
 import io.carreader.core.mileage.CounterCatalog
 
 /**
@@ -76,16 +77,7 @@ class StellantisBrandModule(
         platformsFor(vehicle).flatMap { it.ecus(vehicle) }.distinctBy { it.address }
 
     /** ISO 14229-1 identification DIDs; units that lack one answer 0x31 and the value is skipped. */
-    override val identificationDids: List<IdentificationDid> = listOf(
-        IdentificationDid("Part number", 0xF187),
-        IdentificationDid("Supplier", 0xF18A),
-        IdentificationDid("Hardware number", 0xF191),
-        IdentificationDid("Supplier software number", 0xF194),
-        IdentificationDid("Supplier software version", 0xF195),
-        IdentificationDid("System name", 0xF197),
-        IdentificationDid("Serial number", 0xF18C),
-        IdentificationDid("VIN", 0xF190),
-    )
+    override val identificationDids: List<IdentificationDid> = IsoIdentification.DIDS
 
     override fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> =
         platformsFor(vehicle).firstNotNullOfOrNull { p -> p.dataItems(ecu, vehicle).ifEmpty { null } } ?: emptyList()

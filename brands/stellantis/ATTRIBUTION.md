@@ -38,3 +38,7 @@ Other OBDb Stellantis repositories checked on 2026-11-22 had no verified Mode 0x
 Abarth 500, 595), so they are not bundled.
 
 Regenerate with `tools/obdb/generate_obdb_table.py` (usage in its header).
+
+Lancia: OBDb has no Lancia signal set (checked 2026-12-07: no Lancia-Ypsilon or Lancia-Delta repository). The
+Ypsilon type 846 (2011-2024) shares the Fiat 500 and Panda electrical platform and is read with those tables; the
+2024 Ypsilon is PSA-based (CMP) and is read with the PSA tables.

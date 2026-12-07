@@ -287,9 +287,18 @@ class DefaultVehicleSession(
     }
 }
 
-/** Per-refresh cache of ReadDataByIdentifier answers; everything else passes through. */
+/**
+ * Per-refresh cache of ReadDataByIdentifier and ReadDataByLocalIdentifier answers (a Toyota local identifier
+ * returns one block that many values are decoded from); everything else passes through.
+ */
 internal class DidCachingUdsClient(private val inner: UdsClient) : UdsClient by inner {
-    private val cache = HashMap<Pair<EcuAddress, Int>, ByteArray>()
+    private val cache = HashMap<Triple<EcuAddress, Int, Int>, ByteArray>()
     override suspend fun readDataByIdentifier(target: EcuAddress, did: Int): ByteArray =
-        cache[target to did] ?: inner.readDataByIdentifier(target, did).also { cache[target to did] = it }
+        cache.getOrPutSuspend(Triple(target, 0x22, did)) { inner.readDataByIdentifier(target, did) }
+
+    override suspend fun readDataByLocalIdentifier(target: EcuAddress, localId: Int): ByteArray =
+        cache.getOrPutSuspend(Triple(target, 0x21, localId)) { inner.readDataByLocalIdentifier(target, localId) }
+
+    private suspend fun <K> HashMap<K, ByteArray>.getOrPutSuspend(key: K, read: suspend () -> ByteArray): ByteArray =
+        this[key] ?: read().also { this[key] = it }
 }

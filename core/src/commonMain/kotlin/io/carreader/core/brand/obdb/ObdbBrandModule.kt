@@ -1,0 +1,99 @@
+package io.carreader.core.brand.obdb
+
+import io.carreader.core.brand.DataItem
+import io.carreader.core.brand.EcuDescriptor
+import io.carreader.core.brand.EcuReport
+import io.carreader.core.brand.GatewayFinding
+import io.carreader.core.brand.GenericDtcText
+import io.carreader.core.brand.IdentificationDid
+import io.carreader.core.brand.SecureGatewayCheck
+import io.carreader.core.brand.UdsBrandModule
+import io.carreader.core.brand.VehicleContext
+import io.carreader.core.mileage.CounterCatalog
+import io.carreader.core.mileage.CounterSource
+
+/**
+ * Reusable base for a brand with one diagnostic architecture whose unit addresses and measurements come from
+ * bundled OBDb tables (Toyota, Ford). A brand supplies only data: its [tables], the [units] it probes, its
+ * mileage [counterEntries] and the texts of its notes. Scan, identification, DTCs and reads are the shared
+ * [UdsBrandModule] algorithms; measurements are the tables merged (the session does not know the model).
+ */
+abstract class ObdbBrandModule(
+    tables: List<ObdbTable>,
+    genericText: GenericDtcText = GenericDtcText.Sae,
+) : UdsBrandModule(genericText) {
+
+    val catalog = ObdbCatalog(tables)
+
+    /** Units to probe on this car, most important first; empty when the car's bus cannot reach them. */
+    protected abstract fun units(vehicle: VehicleContext): List<EcuDescriptor>
+
+    /** Mileage and operating-time counters, in the order the analyzer should prefer them. */
+    protected open val counterEntries: List<ObdbCounterEntry> = emptyList()
+
+    /**
+     * Counters that need more than one OBDb row to decode (e.g. a value whose unit sits in another byte),
+     * read after [counterEntries]. [probed] holds the request ids probed on this car.
+     */
+    protected open fun extraCounterSources(vehicle: VehicleContext, probed: Set<Int>): List<CounterSource> = emptyList()
+
+    /** What the brand's mileage check cannot read (English, shown with the result). */
+    protected open fun counterNotes(vehicle: VehicleContext): List<String> = emptyList()
+
+    /** Request ids every car answers without gateway authentication (the OBD emission units). */
+    protected open val openUnits: Set<Int> = (0x7E0..0x7E7).toSet()
+
+    /** Note when a unit refused to be read with an access-control answer; null when the brand has none. */
+    protected open val accessDeniedNote: String? = null
+
+    /** Note when the car does not diagnose on a bus the brand's units use (e.g. K-line, or 29-bit CAN). */
+    protected open fun unreachableNote(vehicle: VehicleContext): String? = null
+
+    public override fun ecuCatalog(vehicle: VehicleContext): List<EcuDescriptor> = units(vehicle)
+
+    override val identificationDids: List<IdentificationDid> = IsoIdentification.DIDS
+
+    override fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> {
+        if (units(vehicle).none { it.address == ecu.address }) return emptyList()
+        return catalog.dataItems(ecu, vehicle)
+    }
+
+    override val counterCatalog: CounterCatalog by lazy {
+        object : CounterCatalog {
+            override fun sources(vehicle: VehicleContext): List<CounterSource> {
+                val probed = units(vehicle).map { it.address.requestId }.toSet()
+                return catalog.counterSources(id, counterEntries, probed, vehicle) + extraCounterSources(vehicle, probed)
+            }
+
+            override fun notes(vehicle: VehicleContext): List<String> = counterNotes(vehicle)
+        }
+    }
+
+    override fun scanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> {
+        unreachableNote(vehicle)?.let { if (units(vehicle).isEmpty()) return listOf(it) }
+        val notes = ArrayList<String>()
+        val denied = accessDeniedNote
+        if (denied != null && SecureGatewayCheck.assess(reports, openUnits, obdReachable = vehicle.vin != null) == GatewayFinding.ACCESS_DENIED) {
+            notes += denied
+        }
+        notes += brandScanNotes(vehicle, reports)
+        return notes
+    }
+
+    /** Further brand observations over a whole scan. */
+    protected open fun brandScanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> = emptyList()
+}
+
+/** ISO 14229-1 identification DIDs; units that lack one answer 0x31 and the value is skipped. */
+object IsoIdentification {
+    val DIDS: List<IdentificationDid> = listOf(
+        IdentificationDid("Part number", 0xF187),
+        IdentificationDid("Supplier", 0xF18A),
+        IdentificationDid("Hardware number", 0xF191),
+        IdentificationDid("Supplier software number", 0xF194),
+        IdentificationDid("Supplier software version", 0xF195),
+        IdentificationDid("System name", 0xF197),
+        IdentificationDid("Serial number", 0xF18C),
+        IdentificationDid("VIN", 0xF190),
+    )
+}

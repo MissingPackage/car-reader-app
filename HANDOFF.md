@@ -1,15 +1,24 @@
 # Handoff
 
-**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.4 (UI in English with an Italian translation; all other repo content in English) pre-release (2026-11-22): phase 1
-(standard OBD-II) + phase 2 for the VW group and the Stellantis group (docs/STELLANTIS.md) + read-only mileage
-check; field test pending on a VW Passat and an Audi Q5, no Stellantis car tested yet.
+**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.5 (UI in English with an Italian translation; all other repo content in English) (2026-12-07): phase 1
+(standard OBD-II) + phase 2 for the VW group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus
+and Ford (docs/TOYOTA_FORD.md) + read-only mileage check; field test pending on a VW Passat and an Audi Q5, no
+Stellantis, Toyota or Ford car tested yet.
 **Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model.
+0.1.5 has not had its adversarial review yet (the owner runs it at the end of the batch).
 
 ## State
 - main e144d82; release https://github.com/MissingPackage/car-reader-app/releases/tag/v0.1.0
   (APK sha256 ad10a1cc4521fbf3da4a7224b735c320c092a47ea54066383583114a46a18038, signed with app/debug.keystore).
 - 251 JVM tests green (core, sim, brands/vag, app incl. 26 Paparazzi renders). Lint 0 errors.
 - Each batch had an adversarial review; all critical and important findings fixed.
+
+## Toyota / Ford follow-ups
+- Toyota body gateway 750: needs ISO 15765 extended addressing (target byte 0x2A) in the ELM driver.
+- Toyota units that refuse UDS 0x19: KWP2000 DTC service, no public source for its layout on CAN yet.
+- Ford MS-CAN (pins 3/11, 125k) for the cluster and body units of older models: needs a transport field on
+  EcuAddress and STN protocol switching.
+- Real logs decide: Ford 726 DD01 as a dashboard value; Toyota identification DIDs on pre-2019 units.
 
 ## Stellantis follow-ups
 - A real Stellantis log decides: platform choice for European FCA brands on 11-bit CAN, gateway behaviour

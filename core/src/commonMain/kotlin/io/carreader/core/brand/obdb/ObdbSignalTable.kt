@@ -1,11 +1,14 @@
 package io.carreader.core.brand.obdb
 
+import io.carreader.core.brand.DataServices
 import io.carreader.core.brand.ScaledDataItem
 import io.carreader.core.brand.SignalFormat
 
 /**
- * One OBDb Mode 0x22 signal as flattened by `tools/obdb/generate_obdb_table.py` (format 2, 23 columns:
- * `hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map`).
+ * One OBDb signal as flattened by `tools/obdb/generate_obdb_table.py`. Format 2 has 23 columns
+ * (`hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map`)
+ * and means Mode 0x22; format 3 adds a 24th column `svc` with the read service in hex (22, or 21 for the
+ * 1-byte local identifiers Toyota still uses on CAN).
  *
  * [header] is the full CAN request id (3 hex digits for 11-bit, 8 for 29-bit, e.g. 18DA10F1) and
  * [responseId] the full response id when OBDb names it, so brands whose replies are not request + 8 work.
@@ -25,6 +28,8 @@ data class ObdbSignal(
     val name: String,
     val format: SignalFormat,
     val source: String,
+    /** Read service: [DataServices.READ_DATA_BY_IDENTIFIER] or [DataServices.READ_DATA_BY_LOCAL_IDENTIFIER]. */
+    val service: Int = DataServices.READ_DATA_BY_IDENTIFIER,
 ) {
     /** OBDb filter semantics: no filter = every year; otherwise from/to ranges or listed years match. */
     fun appliesTo(modelYear: Int?): Boolean {
@@ -43,7 +48,15 @@ data class ObdbSignal(
      * Names are left out on purpose, so one value is not listed twice when two models' tables word it differently.
      */
     val layoutKey: String
-        get() = with(format) { "$header:$did:$bitOffset:$bitLength:$signed:$littleEndian:$mul:$div:$add:$unit:$enumMap" }
+        get() = with(format) { "$header:$service:$did:$bitOffset:$bitLength:$signed:$littleEndian:$mul:$div:$add:$unit:$enumMap" }
+
+    /** "DID 1A2B", or "LID 28" for a 0x21 local identifier: how the value is addressed, for labels. */
+    val identifierText: String
+        get() = if (service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) {
+            "LID ${did.toString(16).uppercase().padStart(2, '0')}"
+        } else {
+            "DID ${did.toString(16).uppercase().padStart(4, '0')}"
+        }
 
     /** Bits of the answer this signal reads. */
     val bits: IntRange get() = format.bitOffset until format.bitOffset + format.bitLength
@@ -67,6 +80,7 @@ data class ObdbSignal(
         group = path.ifEmpty { null },
         requiredSession = session,
         source = source,
+        service = service,
     )
 }
 
@@ -78,7 +92,11 @@ interface ObdbTable {
 }
 
 object ObdbSignalTable {
+    /** Columns of format 2 (Mode 0x22 only). */
     const val FIELDS = 23
+
+    /** Columns of format 3: format 2 plus the read service. */
+    const val FIELDS_WITH_SERVICE = 24
 
     fun parse(table: ObdbTable): List<ObdbSignal> = parse(table.chunks, table.source)
 
@@ -87,7 +105,7 @@ object ObdbSignalTable {
 
     fun parseLine(line: String, source: String): ObdbSignal {
         val f = line.split('|')
-        require(f.size == FIELDS) { "Bad OBDb row (${f.size} fields): $line" }
+        require(f.size == FIELDS || f.size == FIELDS_WITH_SERVICE) { "Bad OBDb row (${f.size} fields): $line" }
         fun d(i: Int): Double? = f[i].takeIf { it.isNotEmpty() }?.toDouble()
         fun n(i: Int): Int? = f[i].takeIf { it.isNotEmpty() }?.toInt()
         val map = f[22].takeIf { it.isNotEmpty() }?.split(';')?.associate {
@@ -124,6 +142,7 @@ object ObdbSignalTable {
                 enumMap = map,
             ),
             source = source,
+            service = if (f.size == FIELDS_WITH_SERVICE) f[23].toInt(16) else DataServices.READ_DATA_BY_IDENTIFIER,
         )
     }
 
@@ -145,9 +164,9 @@ object ObdbSignalTable {
             if (s.header != header || !s.appliesTo(modelYear)) continue
             if (seen.add(s.layoutKey) && seen.add("id:${s.id}")) kept += s
         }
-        val byDid = kept.groupBy { it.did }
+        val byDid = kept.groupBy { it.service to it.did }
         val names = kept.associateWith { s ->
-            val rivals = byDid.getValue(s.did).filter { it !== s && it.layoutKey != s.layoutKey && it.bits.overlaps(s.bits) }
+            val rivals = byDid.getValue(s.service to s.did).filter { it !== s && it.layoutKey != s.layoutKey && it.bits.overlaps(s.bits) }
             if (rivals.isEmpty()) return@associateWith s.name
             val sameTable = rivals.any { it.source == s.source }
             val tag = listOfNotNull(modelOf(s.source), s.yearText.takeIf { sameTable }).joinToString(", ")
@@ -156,7 +175,7 @@ object ObdbSignalTable {
         val counts = names.values.groupingBy { it }.eachCount()
         return kept.map { s ->
             val name = names.getValue(s)
-            val unique = if ((counts[name] ?: 0) > 1) "$name (DID ${s.did.toString(16).uppercase().padStart(4, '0')})" else name
+            val unique = if ((counts[name] ?: 0) > 1) "$name (${s.identifierText})" else name
             s.toDataItem().let { if (unique == s.name) it else it.renamed(unique) }
         }
     }
@@ -167,5 +186,5 @@ object ObdbSignalTable {
     fun modelOf(source: String): String = source.removePrefix("OBDb ").replace('-', ' ')
 
     private fun ScaledDataItem.renamed(newName: String) =
-        ScaledDataItem(key, newName, did, format, group, requiredSession, source)
+        ScaledDataItem(key, newName, did, format, group, requiredSession, source, service)
 }

@@ -4,6 +4,7 @@ import io.carreader.core.transport.Transport
 import io.carreader.sim.Scenarios
 import io.carreader.sim.SimTransport
 import io.carreader.sim.StellantisScenarios
+import io.carreader.sim.ToyotaFordScenarios
 
 /** Demo mode: an in-process simulated adapter and car from the `sim` module. */
 object DemoTransports {
@@ -17,5 +18,10 @@ object DemoTransports {
         DemoCar.PEUGEOT_308 -> SimTransport(StellantisScenarios.peugeot308())
         DemoCar.FIAT_500X -> SimTransport(StellantisScenarios.fiat500x())
         DemoCar.FIAT_500X_GATEWAY -> SimTransport(StellantisScenarios.fiat500x(secureGateway = true))
+        DemoCar.LANCIA_YPSILON -> SimTransport(StellantisScenarios.lanciaYpsilon())
+        DemoCar.TOYOTA_YARIS -> SimTransport(ToyotaFordScenarios.toyotaYarisHybrid())
+        DemoCar.TOYOTA_COROLLA_UK -> SimTransport(ToyotaFordScenarios.toyotaCorollaUk())
+        DemoCar.FORD_FOCUS -> SimTransport(ToyotaFordScenarios.fordFocus())
+        DemoCar.FORD_FOCUS_ROLLED_BACK -> SimTransport(ToyotaFordScenarios.fordFocus(clusterRollbackKm = ROLLBACK_KM))
     }
 }

@@ -62,6 +62,34 @@ class StellantisSessionTest {
     }
 
     @Test
+    fun lanciaYpsilonOnTheFiat500Platform() = runTest {
+        val scenario = StellantisScenarios.lanciaYpsilon()
+        val s = session(scenario)
+        assertTrue(s.connect() is ConnectionState.Connected)
+        val summary = s.identify()
+        assertEquals("stellantis", summary.brand?.id)
+        assertEquals("Lancia", summary.context.manufacturer?.brand)
+        assertTrue(summary.context.extendedCan)
+
+        val reports = s.scanEcus().toList()
+        assertEquals(listOf("10", "40"), reports.filter { it.present }.map { it.ecu.code })
+        assertTrue(reports.first { it.ecu.code == "40" }.dtcs.any { it.code == "B1A01" })
+        assertTrue(s.scanNotes(reports).isEmpty(), "notes: ${s.scanNotes(reports)}")
+
+        // Coolant needs the extended session; the Fiat 500 layout decodes it.
+        val engine = reports.first { it.ecu.code == "10" }.ecu
+        val coolant = s.brandDataItems(engine).filter { it.did == 0x1003 }
+        assertTrue(coolant.size > 1, "Fiat tables disagree on DID 1003: ${coolant.map { it.name }}")
+        val value = s.readBrandData(engine, coolant.filter { it.name.endsWith("(Fiat 500)") }).singleOrNull()?.value
+        assertEquals(assertNotNull(scenario.signals).coolantC, assertNotNull(value), 1.01)
+
+        // The Fiat 500 "up to 2019" battery voltage variant matches the 2015 Ypsilon's body computer.
+        val bcm = reports.first { it.ecu.code == "40" }.ecu
+        val volts = s.readBrandData(bcm, s.brandDataItems(bcm).filter { it.did == 0x1004 && "up to 2019" in it.name })
+        assertEquals(assertNotNull(scenario.signals).moduleVolts, assertNotNull(volts.singleOrNull()?.value), 0.17)
+    }
+
+    @Test
     fun fiat500xFcaPlatformOn29Bit() = runTest {
         val scenario = StellantisScenarios.fiat500x()
         val s = session(scenario)

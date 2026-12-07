@@ -12,7 +12,8 @@ core (KMP: jvm + android)
   session/   VehicleSession implementation: composes everything below
   guard/     WriteGuard + GatedLink: the single gate for every mutating request
   mileage/   CounterCatalog port (one per brand), CounterReader, MileageAnalyzer: cross-unit mileage check
-  brand/     BrandModule port, BrandRegistry, UdsBrandModule (reusable base for UDS brands)
+  brand/     BrandModule port, BrandRegistry, UdsBrandModule (reusable base for UDS brands),
+             obdb/ ObdbBrandModule + ObdbCatalog (reusable base for brands described by OBDb tables)
   obd2/      SAE J1979 services, PID registry, DTC decoding
   uds/       ISO 14229 client (read services + guarded clear)
   vin/       VIN parsing, WMI → manufacturer
@@ -21,11 +22,15 @@ core (KMP: jvm + android)
 brands/vag  Volkswagen group module (VW, Audi, Skoda, Seat, Cupra)
 brands/stellantis  Stellantis module: PSA and FCA platform adapters (Fiat, Alfa Romeo, Lancia, Jeep, Abarth,
             Peugeot, Citroën, DS, Opel/Vauxhall), see docs/STELLANTIS.md
+brands/toyota  Toyota / Lexus module (UDS 0x22 and KWP2000 0x21 local identifiers), see docs/TOYOTA_FORD.md
+brands/ford    Ford module (UDS, odometer copies in many units), see docs/TOYOTA_FORD.md
 sim         In-process ELM327 + ECU simulator (tests and the app's demo mode)
 ```
 
 Dependencies point inward: brands and the app depend on `core` ports, never the reverse.
-A new brand is a new `BrandModule` (usually extending `UdsBrandModule`) registered in `BrandRegistry`.
+A new brand is a new `BrandModule` (usually extending `UdsBrandModule`) registered in `BrandRegistry`. A brand
+whose addresses and measurements come from OBDb extends `ObdbBrandModule` and supplies only data: its generated
+tables (`tools/obdb`), the units to probe, its counter entries and its notes (Toyota and Ford are ~150 lines each).
 A brand joins the mileage check by returning a `CounterCatalog` from `BrandModule.counterCatalog`: a list of
 sourced counters (dashboard total, other units' totals, event stamps, operating time). Reading and comparison
 are shared.

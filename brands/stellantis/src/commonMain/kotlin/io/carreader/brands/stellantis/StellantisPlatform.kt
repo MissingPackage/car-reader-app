@@ -4,7 +4,7 @@ import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.obdb.ObdbSignal
-import io.carreader.core.brand.obdb.ObdbSignalTable
+import io.carreader.core.brand.obdb.ObdbCatalog
 import io.carreader.core.brand.obdb.ObdbTable
 
 /** The two electrical architectures inside Stellantis. They differ in addressing, DIDs and tables. */
@@ -33,14 +33,14 @@ interface StellantisPlatform {
 }
 
 /** A platform whose measurements come from bundled OBDb tables, merged when the exact model is unknown. */
-abstract class ObdbBackedPlatform(private val tables: List<ObdbTable>) : StellantisPlatform {
-    internal val signals: List<List<ObdbSignal>> by lazy { tables.map { ObdbSignalTable.parse(it) } }
+abstract class ObdbBackedPlatform(tables: List<ObdbTable>) : StellantisPlatform {
+    internal val catalog = ObdbCatalog(tables)
 
     /** Every signal of every table, for tests and catalogs. */
-    internal fun allSignals(): List<ObdbSignal> = signals.flatten()
+    internal fun allSignals(): List<ObdbSignal> = catalog.allSignals()
 
     override fun dataItems(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> {
         if (ecus(vehicle).none { it.address == ecu.address }) return emptyList()
-        return ObdbSignalTable.merged(signals, ecu.address.requestId, vehicle.modelYear)
+        return catalog.dataItems(ecu, vehicle)
     }
 }

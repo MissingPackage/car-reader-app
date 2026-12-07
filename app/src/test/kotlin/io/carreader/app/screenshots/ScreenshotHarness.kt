@@ -1,5 +1,9 @@
 package io.carreader.app.screenshots
 
+import io.carreader.app.session.SessionDependencies
+import io.carreader.app.session.SessionFactory
+import io.carreader.app.transport.ConnectTarget
+import io.carreader.app.transport.DemoTransports
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -39,7 +43,10 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
  * by a virtual-time test dispatcher, so screenshots show the state the app really produces.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ScreenshotHarness {
+class ScreenshotHarness(
+    /** Drive the real session over the simulated demo cars instead of the canned preview Passat. */
+    private val demoCars: Boolean = false,
+) {
     val scheduler = TestCoroutineScheduler()
     val dispatcher = StandardTestDispatcher(scheduler)
     val settings = InMemorySettings()
@@ -66,10 +73,14 @@ class ScreenshotHarness {
     }
 
     val viewModel: MainViewModel = MainViewModel(
-        transports = TransportProvider { FakeTransport() },
-        sessionFactory = {
-            PreviewVehicleSession(
-                transportDescription = it.description,
+        transports = TransportProvider { target ->
+            if (demoCars && target is ConnectTarget.Demo) DemoTransports.create(target.car) else FakeTransport()
+        },
+        sessionFactory = { transport ->
+            if (demoCars) {
+                SessionFactory.create(transport, SessionDependencies(ClearOnlyPolicy { settings.mutationsEnabled }, confirmation, audit, traffic) { FIXED_TIME })
+            } else PreviewVehicleSession(
+                transportDescription = transport.description,
                 policy = ClearOnlyPolicy { settings.mutationsEnabled },
                 confirmation = confirmation,
                 audit = audit,

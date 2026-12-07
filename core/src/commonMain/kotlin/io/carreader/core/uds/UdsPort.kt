@@ -53,6 +53,13 @@ interface UdsClient {
     /** 0x22: returns the data after the 2-byte DID echo. */
     suspend fun readDataByIdentifier(target: EcuAddress, did: Int): ByteArray
 
+    /**
+     * KWP2000 0x21 ReadDataByLocalIdentifier (1-byte identifier), answered on CAN by Toyota units: returns the
+     * data after the 1-byte echo. Clients that cannot send it refuse it as "service not supported".
+     */
+    suspend fun readDataByLocalIdentifier(target: EcuAddress, localId: Int): ByteArray =
+        throw NegativeResponseException(0x21, 0x11)
+
     /** 0x19 0x02 with [statusMask]. */
     suspend fun readDtcsByStatus(target: EcuAddress, statusMask: Int = 0xFF): List<UdsDtcRecord>
 

@@ -130,6 +130,44 @@ class DemoEndToEndTest {
     }
 
     @Test
+    fun toyotaFordLanciaDemoCars() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.connect(ConnectTarget.Demo(DemoCar.TOYOTA_YARIS))
+        advanceUntilIdle()
+        assertEquals("toyota", vm.state.value.summary.valueOrNull?.brand?.id)
+        vm.navigate(Screen.Modules)
+        advanceUntilIdle()
+        assertEquals(listOf("7E0", "7E2", "7B0", "7C0"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
+        vm.back()
+
+        vm.connect(ConnectTarget.Demo(DemoCar.TOYOTA_COROLLA_UK))
+        advanceUntilIdle()
+        vm.navigate(Screen.Mileage)
+        advanceUntilIdle()
+        assertEquals(MileageVerdict.CONSISTENT, vm.state.value.mileage.check?.verdict)
+        vm.back()
+
+        vm.connect(ConnectTarget.Demo(DemoCar.FORD_FOCUS_ROLLED_BACK))
+        advanceUntilIdle()
+        assertEquals("ford", vm.state.value.summary.valueOrNull?.brand?.id)
+        vm.navigate(Screen.Mileage)
+        advanceUntilIdle()
+        val ford = vm.state.value.mileage.check!!
+        assertEquals(MileageVerdict.SUSPICIOUS, ford.verdict)
+        assertEquals(97_640.0 - DemoTransports.ROLLBACK_KM, ford.dashboardKm!!, 1e-6)
+        vm.back()
+
+        vm.connect(ConnectTarget.Demo(DemoCar.LANCIA_YPSILON))
+        advanceUntilIdle()
+        assertEquals("stellantis", vm.state.value.summary.valueOrNull?.brand?.id)
+        vm.navigate(Screen.Modules)
+        advanceUntilIdle()
+        assertEquals(listOf("10", "40"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
+        vm.disconnect()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun demoPassatConnectsIdentifiesAndScans() = runTest(dispatcher) {
         val settings = InMemorySettings()
         val confirmation = DialogConfirmationPort()

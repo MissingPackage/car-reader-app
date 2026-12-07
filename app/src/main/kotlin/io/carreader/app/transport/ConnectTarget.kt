@@ -3,7 +3,10 @@ package io.carreader.app.transport
 import io.carreader.core.transport.Transport
 
 /** The demo cars offered on the connect screen; [PASSAT_ROLLED_BACK] shows the mileage-check warning. */
-enum class DemoCar { PASSAT, Q5, PASSAT_ROLLED_BACK, PEUGEOT_308, FIAT_500X, FIAT_500X_GATEWAY }
+enum class DemoCar {
+    PASSAT, Q5, PASSAT_ROLLED_BACK, PEUGEOT_308, FIAT_500X, FIAT_500X_GATEWAY, LANCIA_YPSILON,
+    TOYOTA_YARIS, TOYOTA_COROLLA_UK, FORD_FOCUS, FORD_FOCUS_ROLLED_BACK,
+}
 
 /** What the user picked on the connect screen. */
 sealed interface ConnectTarget {

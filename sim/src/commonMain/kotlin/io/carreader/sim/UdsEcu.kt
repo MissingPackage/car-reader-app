@@ -12,6 +12,8 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
  * - 0x3E 00: tester present; the suppress-positive-response bit (0x80) is honoured for 0x10 and 0x3E.
  * - 0x22: one or more DIDs from [dids] (static) and [extraDids] (computed per read, e.g. live values);
  *   unknown DID → 0x31; a DID in [extendedSessionDids] read in the default session → 0x31.
+ * - 0x21: KWP2000 ReadDataByLocalIdentifier from [localIds] (Toyota); unknown identifier → 0x31, a unit
+ *   without local identifiers → 0x11.
  * - 0x19 01 / 02 / 0A: DTC count, DTCs by status mask, all DTCs.
  * - 0x14 FFFFFF (or a group): clears [dtcs].
  * - a DID in [refusedDids] → 0x33 securityAccessDenied (a unit behind a secure gateway or locked);
@@ -26,6 +28,7 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
 class UdsEcu(
     val dids: Map<Int, ByteArray> = emptyMap(),
     val extraDids: Map<Int, () -> ByteArray> = emptyMap(),
+    val localIds: Map<Int, () -> ByteArray> = emptyMap(),
     val extendedSessionDids: Set<Int> = emptySet(),
     val refusedDids: Set<Int> = emptySet(),
     val refuseDtcReads: Boolean = false,
@@ -62,6 +65,7 @@ class UdsEcu(
                 if (request.u8(1) and 0x80 != 0) null else bytesOf(0x7E, request.u8(1))
             }
             0x22 -> readData(request)
+            0x21 -> readLocalData(request)
             0x19 -> if (refuseDtcReads) negative(sid, Nrcs.SECURITY_ACCESS_DENIED) else readDtcInformation(request)
             0x14 -> {
                 if (request.size != 4) return negative(sid, Nrcs.INCORRECT_LENGTH)
@@ -100,6 +104,13 @@ class UdsEcu(
             out += did.u16() + data
         }
         return out
+    }
+
+    private fun readLocalData(request: ByteArray): ByteArray {
+        if (localIds.isEmpty()) return negative(0x21, Nrcs.SERVICE_NOT_SUPPORTED)
+        if (request.size != 2) return negative(0x21, Nrcs.INCORRECT_LENGTH)
+        val data = localIds[request.u8(1)]?.invoke() ?: return negative(0x21, Nrcs.REQUEST_OUT_OF_RANGE)
+        return bytesOf(0x61, request.u8(1)) + data
     }
 
     private fun readDtcInformation(request: ByteArray): ByteArray {

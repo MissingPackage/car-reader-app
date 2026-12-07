@@ -132,10 +132,18 @@ abstract class UdsBrandModule(
     }
 
     override suspend fun readData(ecu: EcuDescriptor, item: DataItem, uds: UdsClient): LiveValue? {
+        if (item.service != DataServices.READ_DATA_BY_IDENTIFIER && item.service != DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) {
+            return null // a service this module does not send
+        }
         val state = ScanState(uds, ecu.address)
         if ((item as? ScaledDataItem)?.requiredSession == UdsSession.EXTENDED.id) state.enterExtended()
         return try {
-            val data = state.withSessionFallback { uds.readDataByIdentifier(ecu.address, item.did) }
+            val data = state.withSessionFallback {
+                when (item.service) {
+                    DataServices.READ_DATA_BY_LOCAL_IDENTIFIER -> uds.readDataByLocalIdentifier(ecu.address, item.did)
+                    else -> uds.readDataByIdentifier(ecu.address, item.did)
+                }
+            }
             item.decode(data).copy(ecu = "${ecu.code} ${ecu.name}")
         } catch (e: NegativeResponseException) {
             null

@@ -80,3 +80,9 @@ Part numbers and serials are made up; DID layouts follow the bundled tables.
   default and extended sessions.
 - Pre-2010 PSA/FCA cars using KWP2000 on CAN or K-line: not covered.
 - DTC descriptions are the generic SAE texts; manufacturer codes show the category and failure type only.
+
+## Lancia
+
+OBDb has no Lancia signal set. The Ypsilon type 846 (2011-2024) shares the Fiat 500 / Panda platform and is read
+on 29-bit CAN with the Fiat tables (simulator: `StellantisScenarios.lanciaYpsilon()`); the 2024 Ypsilon is
+PSA-based. See docs/TOYOTA_FORD.md, section Lancia.

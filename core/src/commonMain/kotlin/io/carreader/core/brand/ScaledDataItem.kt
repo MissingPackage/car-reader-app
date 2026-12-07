@@ -95,7 +95,16 @@ class ScaledDataItem(
     val requiredSession: Int? = null,
     /** Free-text provenance ("OBDb Volkswagen-Passat"), shown in details. */
     val source: String? = null,
+    /** Read service: UDS 0x22 (2-byte [did]) or KWP2000 0x21 (1-byte local identifier). */
+    override val service: Int = DataServices.READ_DATA_BY_IDENTIFIER,
 ) : DataItem {
+    init {
+        require(service == DataServices.READ_DATA_BY_IDENTIFIER || service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) {
+            "Unsupported read service 0x${service.toString(16)}"
+        }
+        if (service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) require(did in 0..0xFF) { "Local identifiers are one byte: $did" }
+    }
+
     override val unit: String = SignalUnits.symbol(format.unit)
 
     override fun decode(data: ByteArray): LiveValue {
@@ -113,7 +122,7 @@ class ScaledDataItem(
         return LiveValue(key, name, value, unit, text)
     }
 
-    override fun toString(): String = "ScaledDataItem($key, did=${did.toString(16)})"
+    override fun toString(): String = "ScaledDataItem($key, service=${service.toString(16)}, did=${did.toString(16)})"
 }
 
 /** OBDb unit names → display symbols. */

@@ -56,6 +56,13 @@ class DefaultUdsClient(
         return response.copyOfRange(3, response.size)
     }
 
+    override suspend fun readDataByLocalIdentifier(target: EcuAddress, localId: Int): ByteArray {
+        require(localId in 0..0xFF) { "Local identifier must be one byte: $localId" }
+        val response = exchange(target, byteArrayOf(SID_READ_LOCAL_ID.toByte(), localId.toByte()))
+        expectEcho(response, 1, localId, "local identifier")
+        return response.copyOfRange(2, response.size)
+    }
+
     override suspend fun readDtcsByStatus(target: EcuAddress, statusMask: Int): List<UdsDtcRecord> {
         val response = exchange(target, byteArrayOf(SID_READ_DTC.toByte(), REPORT_DTC_BY_STATUS_MASK.toByte(), statusMask.toByte()))
         expectEcho(response, 1, REPORT_DTC_BY_STATUS_MASK, "ReadDTCInformation sub-function")
@@ -123,6 +130,7 @@ class DefaultUdsClient(
         const val SID_SESSION = 0x10
         const val SID_CLEAR_DTC = 0x14
         const val SID_READ_DTC = 0x19
+        const val SID_READ_LOCAL_ID = 0x21
         const val SID_READ_DID = 0x22
         const val SID_TESTER_PRESENT = 0x3E
         const val REPORT_DTC_BY_STATUS_MASK = 0x02

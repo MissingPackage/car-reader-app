@@ -12,6 +12,7 @@ import io.carreader.core.uds.FailureTypes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The app-side localization of core text: keyed tables must cover everything the core can produce. */
@@ -36,6 +37,16 @@ class CoreTextTest {
         assertEquals(TextRes(R.string.ecu_vag_01), CoreText.ecuNameRes("01", "Engine"))
         // Same code from another brand with another name: not translated as a VAG unit.
         assertNull(CoreText.ecuNameRes("01", "Powertrain"))
+    }
+
+    @Test
+    fun everyToyotaAndFordControlUnitAndNoteIsLocalized() {
+        val units = io.carreader.brands.toyota.ToyotaBrandModule.ALL_UNITS + io.carreader.brands.ford.FordBrandModule.ALL_UNITS
+        val missing = units.filter { CoreText.ecuNameRes(it.code, it.name) == null }.map { "${it.code} ${it.name}" }
+        assertEquals("Toyota/Ford control units without a localized name", emptyList<String>(), missing)
+        for (note in listOf(io.carreader.brands.toyota.ToyotaBrandModule.CLUSTER_NOTE, io.carreader.brands.ford.FordBrandModule.MS_CAN_COUNTER_NOTE)) {
+            assertTrue(note, CoreText.counterNoteRes(note) != null)
+        }
     }
 
     @Test
