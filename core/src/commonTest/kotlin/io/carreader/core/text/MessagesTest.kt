@@ -30,6 +30,19 @@ class MessagesTest {
     }
 
     @Test
+    fun aValueThatContainsTheTextAfterItIsCutThere() {
+        // The known limit of parse: a value that is not the last and holds the fixed text that follows it. The
+        // message is still recognized and the whole text is kept, but the split between the values is wrong. This
+        // is why messages put free text last.
+        val text = Sample.FAILED.text("an adapter that failed (once)", "timeout")
+        assertEquals("bt_failed", catalog.parse(text)?.code)
+        assertEquals(listOf("an adapter that", "once) failed (timeout"), Sample.FAILED.parse(text))
+        // Short values before the free text are safe, whatever the free text holds.
+        val safe = Sample.FAILED.text("OBDII", "it failed (twice) and failed (again)")
+        assertEquals(listOf("OBDII", "it failed (twice) and failed (again)"), Sample.FAILED.parse(safe))
+    }
+
+    @Test
     fun catalogFindsTheMessageAndItsValues() {
         assertEquals(ParsedMessage(Sample.PLAIN, emptyList()), catalog.parse("Not connected"))
         assertEquals("lost", catalog.parse("Connection lost: Not connected")?.code)

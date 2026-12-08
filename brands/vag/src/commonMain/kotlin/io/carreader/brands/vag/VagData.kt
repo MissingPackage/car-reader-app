@@ -18,7 +18,9 @@ enum class VagModel(internal val tables: List<ObdbTable>?) {
 object VagData {
     internal val tables: List<ObdbTable> = listOf(ObdbVolkswagenPassat, ObdbAudiQ5)
 
-    private val passatCodes = setOf("3C", "3G", "A3", "3H")
+    // 3C: Passat B6/B7, 3G: Passat B8, A3: Passat NMS. The Arteon (3H) shares the platform but has no table of its
+    // own: it is an unknown model, which gets only the rows two tables agree on.
+    private val passatCodes = setOf("3C", "3G", "A3")
     private val q5Codes = setOf("8R", "FY")
 
     fun modelOf(vehicle: VehicleContext): VagModel {

@@ -103,7 +103,8 @@ class ScaledDataItemTest {
 
         for (unit in listOf("unknown", "furlongs")) {
             val v = item(SignalFormat(bitLength = 8, unit = unit)).decode("07".hexToBytes())
-            assertEquals("7", v.text)
+            assertEquals("7 (unit not recognized)", v.text)
+            assertEquals(listOf("7"), io.carreader.core.text.CoreMessages.VALUE_UNKNOWN_UNIT.parse(v.text), "a user interface gets the number back")
             assertEquals("", v.unit)
             assertEquals(ValueState.UNKNOWN_UNIT, v.state)
         }

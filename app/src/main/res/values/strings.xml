@@ -514,7 +514,7 @@
     <string name="mileage_verdict_consistent_title">No differences found</string>
     <string name="mileage_verdict_suspicious_title">Possible rolled-back odometer</string>
     <string name="mileage_verdict_nodata_title">Not enough values to compare</string>
-    <string name="mileage_verdict_nodata_body">Fewer than two other control units with a mileage count of their own could be read, so nothing can be said about this car\'s mileage. Values that only repeat the dashboard do not count.</string>
+    <string name="mileage_verdict_nodata_body">Fewer than two other control units with a mileage count of their own could be compared, so nothing can be said about this car\'s mileage. Values that only repeat the reference, and mileages recorded at past events, do not count.</string>
     <string name="mileage_no_dashboard">The instrument cluster gave no mileage: the other units are compared with the highest value.</string>
     <string name="mileage_disclaimer">An indication, not proof. Units copy the mileage at different moments, and a replaced unit keeps the mileage of the car it came from. Differences up to %1$s are treated as normal. Have a workshop confirm a warning before relying on it.</string>
     <string name="mileage_section_dashboard">Instrument cluster (dashboard)</string>
@@ -553,7 +553,7 @@
         <item quantity="other">%1$d control units hold more kilometres than the dashboard, by more than %2$s. Normally no unit stores more than the instrument cluster, so the odometer may have been reduced.</item>
     </plurals>
     <string name="mileage_verdict_differences_title">Some values differ</string>
-    <string name="mileage_verdict_differences_body">Not every value matches (see the highlighted rows), but only one unit, or units below the dashboard, disagree. A replaced unit keeps the mileage of its donor car: this alone does not point at a rolled-back odometer.</string>
+    <string name="mileage_verdict_differences_body">Not every value matches (see the highlighted rows), but not in the way a rolled-back odometer shows: that takes two or more units above a dashboard value this app can rely on. A replaced unit keeps the mileage of its donor car, and some units are updated less often.</string>
     <string name="connect_demo_lancia_ypsilon">Demo: Lancia Ypsilon</string>
     <string name="connect_demo_toyota_yaris">Demo: Toyota Yaris Hybrid</string>
     <string name="connect_demo_toyota_corolla">Demo: Toyota Corolla Hybrid (UK, miles)</string>
@@ -631,11 +631,16 @@
     <string name="value_off">Off</string>
     <string name="value_yes">Yes</string>
     <string name="value_no">No</string>
+    <string name="value_out_of_range">%1$s (out of range)</string>
+    <string name="value_unknown_unit">%1$s (unit not recognized)</string>
+    <string name="value_unknown_code">Unknown (%1$s)</string>
+    <string name="value_unknown_unit_code">%1$s (unknown unit code %2$s)</string>
     <string name="note_ford_second_bus_quiet">Only the powertrain units answered. The adapter listened on the second bus of the diagnostic connector (pins 3 and 11) at 125, 500 and 250 kbit/s and heard no traffic, so nothing was sent there: this car has no bus on those pins, or it was asleep (ignition not fully on). Standard OBD-II data above is still valid.</string>
     <string name="note_ford_second_hs">The second bus of the diagnostic connector (pins 3 and 11) runs at %1$s kbit/s on this car: a second high-speed bus, not the older MS-CAN. The speed was measured by listening before anything was sent, and the control units were asked at that speed.</string>
     <string name="note_ford_second_hs_silent">The second bus of the diagnostic connector (pins 3 and 11) runs at %1$s kbit/s on this car: a second high-speed bus, not the older MS-CAN. The speed was measured by listening before anything was sent, and the control units were asked at that speed. None of the unit addresses known for the second bus answered there.</string>
     <string name="mileage_note_ford_second_bus_quiet">No traffic was heard on the second bus of the diagnostic connector (pins 3 and 11), so the instrument cluster was not asked there. If this model keeps its cluster on that bus, the dashboard total is missing and only the other units\' values are compared.</string>
-    <string name="note_stla_production_bus">None of the control units this app can safely ask answered. This car\'s diagnostic connector sits directly on a working CAN bus (the app listened first and heard the car\'s own messages), so only identifiers reserved for diagnostics were sent: the addresses known for other Stellantis platforms were not tried, because on such a bus they could disturb other units. Older Fiat, Alfa Romeo, Lancia and Opel platforms use addresses no public source names. Standard OBD-II data above is still valid.</string>
+    <string name="note_stla_production_bus">None of the control units this app can safely ask answered. This car\'s diagnostic connector sits directly on a working CAN bus (the app listened first and heard the car\'s own messages), so only identifiers reserved for diagnostics were sent: the other addresses this app knows for Stellantis platforms were not tried, because on such a bus they could disturb other units. Models built on another maker\'s platform and older Fiat, Alfa Romeo, Lancia and Opel platforms use addresses no public source names. Standard OBD-II data above is still valid.</string>
+    <string name="note_stla_body_units_held">The tire pressure, lighting and telematics units were not asked. Their addresses are ordinary identifiers known from a few Jeep models only, and the app could not confirm that this car\'s diagnostic connector is behind a gateway (it heard the car\'s own messages there, or the adapter cannot listen), so it asked only the engine and transmission units, whose addresses are reserved for diagnostics.</string>
     <string name="note_stla_not_listened">None of the control units this app can safely ask answered. The adapter could not listen to the car\'s bus, so the app could not tell whether the connector is behind a gateway and sent only identifiers reserved for diagnostics. Standard OBD-II data above is still valid.</string>
     <string name="note_mb_renault_based">This van (Citan or T-Class) is built on a Renault platform: apart from the standard OBD-II units, its control units do not use Mercedes-Benz addresses. The instrument cluster was not asked and no Mercedes-Benz measurements are offered. Standard OBD-II data is still available.</string>
     <string name="mileage_note_mb_renault_based">This van (Citan or T-Class) is built on a Renault platform and its instrument cluster does not use the Mercedes-Benz address, so the dashboard total could not be read from a control unit and no mileage comparison is possible on this car yet.</string>
@@ -653,8 +658,12 @@
     <string name="fit_model_conflict">Different models read this identifier in different ways; this is one of them.</string>
     <string name="fit_year_unverified">The table has not been verified for this car\'s model year.</string>
     <string name="fit_year_unknown">The table is verified for some model years only, and this car\'s model year is not known.</string>
-    <string name="mileage_copy">A copy of the dashboard value: it does not count as a second source.</string>
+    <string name="mileage_copy">Repeats the value everything is compared with: it does not count as a second source.</string>
     <string name="mileage_fit_unverified">Read with a table row that is not verified for this car.</string>
+    <string name="mileage_fit_not_counted">Read with a table row that is not verified for this car, and no verified value confirms it: shown, but not counted.</string>
+    <string name="mileage_fit_confirmed">Read with a table row that is not verified for this car; it gives the same value as a verified one, so it is counted.</string>
+    <string name="mileage_limit_no_dashboard">More than one unit disagrees, but the instrument cluster gave no mileage to measure them against, so this is not reported as a rolled-back odometer.</string>
+    <string name="mileage_limit_unverified">Some values were read with table rows that are not verified for this car and that no verified value of the car confirms. They are shown, but they do not count towards this result.</string>
     <string name="about_tables_title">Signal tables in this build</string>
     <string name="about_table_row">%1$s, commit %2$s</string>
 </resources>

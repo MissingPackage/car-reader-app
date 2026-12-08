@@ -90,7 +90,7 @@ fun LiveDataScreen(state: UiState, vm: MainViewModel) {
                                 Text(CoreText.pidName(key, name), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 value?.ecu?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
                             }
-                            Text(value?.text ?: "—", style = ValueTextStyle)
+                            Text(value?.let { CoreText.message(it.text) } ?: "—", style = ValueTextStyle)
                         }
                     }
                 }

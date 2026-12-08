@@ -18,6 +18,7 @@ object StellantisMessages : MessageSet() {
         message("note_stla_not_listened", StellantisBrandModule.NOT_LISTENED_NOTE)
         message("note_stla_production_bus", StellantisBrandModule.PRODUCTION_BUS_NOTE)
         message("note_stla_unknown_units", StellantisBrandModule.UNKNOWN_UNITS_NOTE)
+        message("note_stla_body_units_held", StellantisBrandModule.BODY_UNITS_HELD_NOTE)
         message("ecu_stla_bsi", "Body computer (BSI)")
         message("ecu_stla_gearbox", "Automatic gearbox")
         message("ecu_stla_power_steering", "Power steering")

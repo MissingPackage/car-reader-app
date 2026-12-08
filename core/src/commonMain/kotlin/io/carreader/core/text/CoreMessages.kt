@@ -116,6 +116,13 @@ object CoreMessages : MessageSet() {
     val VALUE_OFF = message("value_off", "Off")
     val VALUE_YES = message("value_yes", "Yes")
     val VALUE_NO = message("value_no", "No")
+
+    // What a value is when it is not a plain number with its unit (see ValueState): worded here, once, so a user
+    // interface translates the remark by its code and keeps the number.
+    val VALUE_OUT_OF_RANGE = message("value_out_of_range", "{0} (out of range)")
+    val VALUE_UNKNOWN_UNIT = message("value_unknown_unit", "{0} (unit not recognized)")
+    val VALUE_UNKNOWN_CODE = message("value_unknown_code", "Unknown ({0})")
+    val VALUE_UNKNOWN_UNIT_CODE = message("value_unknown_unit_code", "{0} (unknown unit code {1})")
     val OBD_MODULE_UNIT = message("mileage_obd_module", "OBD-II ({0})")
 
     // ---- control unit names every brand uses

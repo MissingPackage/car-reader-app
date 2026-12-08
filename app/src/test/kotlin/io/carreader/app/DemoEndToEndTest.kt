@@ -117,10 +117,12 @@ class DemoEndToEndTest {
         vm.navigate(Screen.Mileage)
         advanceUntilIdle()
         val check = vm.state.value.mileage.check!!
-        // Engine and gearbox agree, but with no dashboard value one of them is the reference and the other is a
-        // single witness: too little to say "no differences found".
+        // Engine and gearbox agree, but there is no dashboard value, and both rows are verified for some model years
+        // only while this car's year is not known: with no verified value to bear them out they are shown and not
+        // counted. Too little to say "no differences found".
         assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
-        assertEquals(1, check.independentUnits)
+        assertEquals(0, check.independentUnits)
+        assertEquals(2, check.unconfirmed.size)
         assertTrue(check.readings.count { it.value != null } >= 2)
 
         vm.connect(ConnectTarget.Demo(DemoCar.FIAT_500X_GATEWAY))
@@ -147,7 +149,11 @@ class DemoEndToEndTest {
         advanceUntilIdle()
         vm.navigate(Screen.Mileage)
         advanceUntilIdle()
-        assertEquals(MileageVerdict.CONSISTENT, vm.state.value.mileage.check?.verdict)
+        // Three units return the cluster's total (DID 0103): one value read three times, nothing to compare it with.
+        val corolla = vm.state.value.mileage.check!!
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, corolla.verdict)
+        assertEquals(2, corolla.copies.size)
+        assertTrue(corolla.findings.isEmpty())
         vm.back()
 
         vm.connect(ConnectTarget.Demo(DemoCar.FORD_FOCUS_ROLLED_BACK))

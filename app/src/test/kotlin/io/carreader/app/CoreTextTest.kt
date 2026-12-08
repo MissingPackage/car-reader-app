@@ -52,6 +52,23 @@ class CoreTextTest {
     }
 
     @Test
+    fun remarksOnAValueAreTranslatedAndKeepTheNumber() {
+        // What a decoded value says beyond its number comes from the core as a message, not as English text.
+        val format = io.carreader.core.brand.SignalFormat(bitLength = 8, max = 100.0, unit = "percent")
+        val item = io.carreader.core.brand.ScaledDataItem("k", "n", 0x1234, format)
+        val over = item.decode(byteArrayOf(0xFF.toByte()))
+        assertEquals(io.carreader.core.obd2.ValueState.OUT_OF_RANGE, over.state)
+        assertEquals(TextRes(R.string.value_out_of_range, listOf("255 %")), CoreText.messageRes(over.text))
+        val gear = io.carreader.core.brand.ScaledDataItem("k", "n", 0x1234, io.carreader.core.brand.SignalFormat(bitLength = 8, enumMap = mapOf(1L to "D")))
+        assertEquals(TextRes(R.string.value_unknown_code, listOf("9")), CoreText.messageRes(gear.decode(byteArrayOf(9)).text))
+        val odd = io.carreader.core.brand.ScaledDataItem("k", "n", 0x1234, io.carreader.core.brand.SignalFormat(bitLength = 8, unit = "furlongs"))
+        assertEquals(TextRes(R.string.value_unknown_unit, listOf("7")), CoreText.messageRes(odd.decode(byteArrayOf(7)).text))
+        assertEquals(TextRes(R.string.value_unknown_unit_code, listOf("120000", "3")), CoreText.messageRes(CoreMessages.VALUE_UNKNOWN_UNIT_CODE.text(120000L, 3L)))
+        // A plain value is no message and is shown as it is.
+        assertNull(CoreText.messageRes(item.decode(byteArrayOf(50)).text))
+    }
+
+    @Test
     fun connectionAndTransportMessagesAreMapped() {
         assertEquals(TextRes(R.string.msg_initializing), CoreText.messageRes(CoreMessages.INITIALIZING.text()))
         assertEquals(

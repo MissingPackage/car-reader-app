@@ -38,7 +38,15 @@ class MessageTemplate internal constructor(val code: String, val english: String
         return if (arity == 0) english else PLACE.replace(english) { args[it.groupValues[1].toInt()].toString() }
     }
 
-    /** The values of [text] when it is this message, indexed as in the template; null when it is another text. */
+    /**
+     * The values of [text] when it is this message, indexed as in the template; null when it is another text.
+     *
+     * Known limit: the values are found by the fixed text between them, shortest first. A value that is not the
+     * last one and itself contains the fixed text that follows it is cut there, and the rest goes to the next
+     * value. The message is still recognized (the code is right) and nothing is lost from the text as a whole, but
+     * the split is wrong. Messages therefore put free text (an error cause, a name) last, and numbers, ids and
+     * other short values before it.
+     */
     fun parse(text: String): List<String>? {
         if (arity == 0) return if (text == english) emptyList() else null
         val groups = regex.matchEntire(text)?.groupValues ?: return null

@@ -191,6 +191,7 @@ internal object MessageResources {
         "note_smart_no_live_data" to R.string.note_smart_no_live_data,
         "note_smart_no_vin" to R.string.note_smart_no_vin,
         "note_smart_unknown_model" to R.string.note_smart_unknown_model,
+        "note_stla_body_units_held" to R.string.note_stla_body_units_held,
         "note_stla_gateway_denied" to R.string.note_stla_gateway_denied,
         "note_stla_gateway_silent" to R.string.note_stla_gateway_silent,
         "note_stla_no_can" to R.string.note_stla_no_can,
@@ -233,6 +234,10 @@ internal object MessageResources {
         "value_not_available" to R.string.value_not_available,
         "value_off" to R.string.value_off,
         "value_on" to R.string.value_on,
+        "value_out_of_range" to R.string.value_out_of_range,
+        "value_unknown_code" to R.string.value_unknown_code,
+        "value_unknown_unit" to R.string.value_unknown_unit,
+        "value_unknown_unit_code" to R.string.value_unknown_unit_code,
         "value_yes" to R.string.value_yes,
     )
 }

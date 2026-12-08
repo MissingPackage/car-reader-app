@@ -194,7 +194,7 @@ private fun FreezeFrameSection(frame: Loadable<io.carreader.core.obd2.FreezeFram
                     Text(stringResource(R.string.faults_no_freeze_frame), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     ff.triggerDtc?.let { InfoRow(stringResource(R.string.faults_freeze_trigger), it) }
-                    ff.values.forEach { InfoRow(CoreText.pidName(it.key, it.name), it.text) }
+                    ff.values.forEach { InfoRow(CoreText.pidName(it.key, it.name), CoreText.message(it.text)) }
                 }
             }
         }

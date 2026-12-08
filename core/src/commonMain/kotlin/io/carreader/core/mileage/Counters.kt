@@ -121,6 +121,8 @@ object StandardCounters : CounterCatalog {
         label = "Odometer (OBD-II)",
         origin = CounterOrigin.ObdPid(io.carreader.core.obd2.StandardPids.odometer),
         provenance = "SAE J1979 service 01 PID A6",
+        // Four bytes in 0.1 km steps: every bit set is "no value", not 429 million km.
+        ceiling = 0xFFFFFFFFL / 10.0,
     )
 
     val engineRunTime = CounterSource(
@@ -130,6 +132,8 @@ object StandardCounters : CounterCatalog {
         label = "Total engine run time (OBD-II)",
         origin = CounterOrigin.ObdPid(io.carreader.core.obd2.StandardPids.engineRunTimeTotal),
         provenance = "SAE J1979 service 01 PID 7F",
+        // Four bytes of seconds, compared before the conversion to hours.
+        ceiling = 0xFFFFFFFFL.toDouble(),
     )
 
     override fun sources(vehicle: VehicleContext): List<CounterSource> = listOf(odometer, engineRunTime)

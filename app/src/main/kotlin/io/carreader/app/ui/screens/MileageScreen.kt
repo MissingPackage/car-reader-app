@@ -36,6 +36,7 @@ import io.carreader.app.ui.MainViewModel
 import io.carreader.app.ui.MileageState
 import io.carreader.app.ui.UiState
 import io.carreader.app.ui.theme.LocalStatusColors
+import io.carreader.core.mileage.CounterKind
 import io.carreader.core.mileage.CounterReading
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.mileage.MileageAnalyzer
@@ -43,6 +44,7 @@ import io.carreader.core.mileage.MileageCheck
 import io.carreader.core.mileage.MileageFinding
 import io.carreader.core.mileage.MileageVerdict
 import io.carreader.core.mileage.ReadingStatus
+import io.carreader.core.mileage.VerdictLimit
 import java.util.Locale
 import kotlin.math.abs
 
@@ -184,6 +186,9 @@ private fun VerdictCard(check: MileageCheck) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.SemiBold)
                 Text(body, style = MaterialTheme.typography.bodyMedium)
+                // Why the result says less than the rows below seem to show.
+                if (VerdictLimit.NO_DASHBOARD in check.limits) Text(stringResource(R.string.mileage_limit_no_dashboard), style = MaterialTheme.typography.bodyMedium)
+                if (VerdictLimit.UNVERIFIED_ROWS in check.limits) Text(stringResource(R.string.mileage_limit_unverified), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -224,7 +229,20 @@ private fun CounterRow(r: CounterReading, check: MileageCheck?, primary: Boolean
             Text(stringResource(R.string.mileage_copy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!r.source.fit.verified) {
-            Text(stringResource(R.string.mileage_fit_unverified), style = MaterialTheme.typography.bodySmall, color = status.warn)
+            // A distance read through an unverified row counts only when a verified value of the car confirms it.
+            val counted = check != null && r.source.kind == CounterKind.DISTANCE && r !in check.unconfirmed
+            val notCounted = check != null && r in check.unconfirmed
+            Text(
+                stringResource(
+                    when {
+                        counted -> R.string.mileage_fit_confirmed
+                        notCounted -> R.string.mileage_fit_not_counted
+                        else -> R.string.mileage_fit_unverified
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (counted) MaterialTheme.colorScheme.onSurfaceVariant else status.warn,
+            )
         }
         Text(r.source.label + " · " + r.source.provenance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

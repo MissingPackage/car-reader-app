@@ -20,7 +20,10 @@ import io.carreader.core.link.EcuAddress
  *   CAN bus (an adapter's own protocol search sends it to every car), so asking these units is safe whatever the
  *   bus carries;
  * - 11-bit identifiers (North American Jeep Wrangler/Gladiator/Grand Cherokee): 7E0/7E1 plus body units whose
- *   replies are not request + 8 (OBDb "rax"). These are model-specific ids, sent to North American cars only.
+ *   replies are not request + 8 (OBDb "rax"). The body ids are ordinary, model-specific identifiers, and the same
+ *   WMIs cover Chrysler, Dodge and Ram models no table describes: they are sent to North American cars only, and
+ *   only when the connector was measured to be behind a gateway ([VehicleContext.obdBusIsolated]), where nothing
+ *   but the gateway hears them. 7E0/7E1 are in the range ISO 15765-4 reserves for OBD and are always asked.
  * The list follows the car, not the OBD protocol the adapter happened to find: 11-bit and 29-bit frames share one
  * bus, and many European FCA cars answer OBD-II on 11-bit identifiers while their units are diagnosed on 29-bit
  * ones. The driver switches the identifier length per unit. Unit names other than engine, transmission and body
@@ -61,9 +64,12 @@ object FcaPlatform : ObdbBackedStellantisPlatform(
     override fun ecus(vehicle: VehicleContext): List<EcuDescriptor> = when {
         !vehicle.canBus -> emptyList()
         vehicle.extendedCan -> extended
-        northAmerican(vehicle) -> standard
+        northAmerican(vehicle) -> if (vehicle.obdBusIsolated) standard else standard.filter { it.address.requestId in OBD_RANGE }
         else -> extended
     }
+
+    /** Request ids ISO 15765-4 reserves for the emission-related units. */
+    private val OBD_RANGE = 0x7E0..0x7E7
 
     /** First VIN character of North American plants (United States, Canada, Mexico). */
     private val NORTH_AMERICA = setOf('1', '2', '3', '4', '5')

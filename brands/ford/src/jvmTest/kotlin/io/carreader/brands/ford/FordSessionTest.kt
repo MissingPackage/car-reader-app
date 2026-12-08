@@ -56,7 +56,10 @@ class FordSessionTest {
         // Four DD01 values agree with the cluster, but they are one network value, not four witnesses: the only
         // unit with a count of its own is the PCM (F4A6, also behind OBD-II PID A6). Too little for a verdict.
         assertEquals(listOf("ford.726.DD01", "ford.7E0.DD01", "ford.7E1.DD01", "ford.760.DD01"), check.copies.map { it.source.id })
-        assertEquals(1, check.independentUnits)
+        // The PCM's F4A6 row is verified for some model years only, and a European Ford VIN does not carry the
+        // model year: the value is shown and compared, but it is not counted as a witness.
+        assertEquals(io.carreader.core.brand.DataFit.YEAR_UNKNOWN, readings.first { it.source.id == "ford.7E0.F4A6" }.source.fit)
+        assertEquals(0, check.independentUnits)
         assertTrue(check.findings.isEmpty())
         assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
     }

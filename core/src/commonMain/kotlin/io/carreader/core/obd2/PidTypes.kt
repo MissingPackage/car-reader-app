@@ -80,7 +80,7 @@ open class EnumPid(
     override fun decode(data: ByteArray): LiveValue {
         requireLength(data)
         val v = data[0].toInt() and 0xFF
-        return label(labels[v] ?: "Unknown ($v)")
+        return label(labels[v] ?: io.carreader.core.text.CoreMessages.VALUE_UNKNOWN_CODE.text(v))
     }
 }
 

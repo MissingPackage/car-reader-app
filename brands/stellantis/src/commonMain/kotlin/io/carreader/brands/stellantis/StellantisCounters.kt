@@ -19,19 +19,25 @@ import io.carreader.core.mileage.CounterSource
  *   8.192-mile steps) comes from Jeep tables only and the same WMIs also cover Ram, Dodge and Chrysler
  *   models no source covers, so it is not offered.
  *
- * OBDb marks the PSA rows as verified for some model years only ("dbgfilter") and the session does not know
- * the year, so [UNVERIFIED_NOTE] says so. With no dashboard source the worst verdict is DIFFERENCES.
+ * OBDb marks the PSA rows as verified for some model years only ("dbgfilter"); where the year is not known or
+ * not among them the values are shown without counting towards a verdict, and [UNVERIFIED_NOTE] says so. With no
+ * dashboard source the worst verdict is DIFFERENCES ([io.carreader.core.mileage.VerdictLimit.NO_DASHBOARD]).
  * - Mileage-since-service, distance-to-oil-change and particulate-filter distances: not lifetime totals.
  */
 class StellantisCounters(private val module: StellantisBrandModule) : CounterCatalog {
 
-    /** PSA: engine and gearbox keep their own totals (OBDb Peugeot 208/308/3008), the electric units of the e-208 too. */
+    /**
+     * PSA: the engine and the electric units of the e-208 return a total under the same identifier D49C, the
+     * gearbox under its own D802 (OBDb Peugeot 208/308/3008). No source says whether D49C is a count each unit
+     * keeps or the total it receives over the network; one identifier with one scaling on four units reads like
+     * the second, so its readings are one [NETWORK_ODOMETER] witness together, not four.
+     */
     internal val entries: List<ObdbCounterEntry> = listOf(
-        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ENGINE, 0xD49C),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ENGINE, 0xD49C, sharedSignal = NETWORK_ODOMETER),
         ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.GEARBOX, 0xD802),
-        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.TRACTION_BATTERY, 0xD49C),
-        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ELECTRIC_POWERTRAIN, 0xD49C),
-        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ELECTRIC_MOTOR, 0xD49C),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.TRACTION_BATTERY, 0xD49C, sharedSignal = NETWORK_ODOMETER),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ELECTRIC_POWERTRAIN, 0xD49C, sharedSignal = NETWORK_ODOMETER),
+        ObdbCounterEntry(CounterRole.TOTAL, PsaPlatform.ELECTRIC_MOTOR, 0xD49C, sharedSignal = NETWORK_ODOMETER),
     )
 
     override fun notes(vehicle: VehicleContext): List<String> {
@@ -45,6 +51,9 @@ class StellantisCounters(private val module: StellantisBrandModule) : CounterCat
     }
 
     companion object {
+        /** [CounterSource.sharedSignal] of DID D49C. */
+        const val NETWORK_ODOMETER = "psa.D49C"
+
         const val CLUSTER_NOTE = "The instrument cluster's mileage is not read: no public source gives its address on Stellantis cars, so module totals are compared with each other."
         const val FCA_NOTE = "On FCA-platform cars no public mileage identifier is verified for the engine or other units yet, so only the OBD-II odometer can be read."
         const val UNVERIFIED_NOTE = "The module totals come from community data verified for some model years only: a difference between them is a reason to look closer, not a proof."

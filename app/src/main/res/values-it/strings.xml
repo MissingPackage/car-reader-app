@@ -514,7 +514,7 @@
     <string name="mileage_verdict_consistent_title">Nessuna differenza trovata</string>
     <string name="mileage_verdict_suspicious_title">Possibili chilometri scalati</string>
     <string name="mileage_verdict_nodata_title">Valori insufficienti per il confronto</string>
-    <string name="mileage_verdict_nodata_body">Si sono potute leggere meno di due altre centraline con un proprio conteggio dei chilometri, quindi non si può dire nulla sui chilometri di questa auto. I valori che ripetono soltanto quello del cruscotto non contano.</string>
+    <string name="mileage_verdict_nodata_body">Si sono potute confrontare meno di due altre centraline con un proprio conteggio dei chilometri, quindi non si può dire nulla sui chilometri di questa auto. I valori che ripetono soltanto quello di riferimento e i chilometri registrati in eventi passati non contano.</string>
     <string name="mileage_no_dashboard">Il quadro strumenti non ha dato il chilometraggio: le altre centraline sono confrontate con il valore più alto.</string>
     <string name="mileage_disclaimer">È un\'indicazione, non una prova. Le centraline copiano i chilometri in momenti diversi, e una centralina sostituita tiene i chilometri dell\'auto da cui proviene. Differenze fino a %1$s sono considerate normali. Prima di fidarsi di un avviso, farlo confermare da un\'officina.</string>
     <string name="mileage_section_dashboard">Quadro strumenti (cruscotto)</string>
@@ -555,7 +555,7 @@
         <item quantity="other">%1$d centraline registrano più chilometri del cruscotto, di oltre %2$s. Di norma nessuna centralina supera il quadro strumenti: il contachilometri potrebbe essere stato scalato.</item>
     </plurals>
     <string name="mileage_verdict_differences_title">Alcuni valori non coincidono</string>
-    <string name="mileage_verdict_differences_body">Non tutti i valori coincidono (vedi le righe evidenziate), ma la differenza riguarda una sola centralina o centraline sotto il cruscotto. Una centralina sostituita tiene i chilometri dell\'auto da cui proviene: da sola non indica chilometri scalati.</string>
+    <string name="mileage_verdict_differences_body">Non tutti i valori coincidono (vedi le righe evidenziate), ma non nel modo tipico dei chilometri scalati: servono due o più centraline sopra un valore del cruscotto su cui l\'app può contare. Una centralina sostituita tiene i chilometri dell\'auto da cui proviene, e alcune centraline vengono aggiornate meno spesso.</string>
     <string name="connect_demo_lancia_ypsilon">Demo: Lancia Ypsilon</string>
     <string name="connect_demo_toyota_yaris">Demo: Toyota Yaris Hybrid</string>
     <string name="connect_demo_toyota_corolla">Demo: Toyota Corolla Hybrid (UK, in miglia)</string>
@@ -633,11 +633,16 @@
     <string name="value_off">Spento</string>
     <string name="value_yes">Sì</string>
     <string name="value_no">No</string>
+    <string name="value_out_of_range">%1$s (fuori dall\'intervallo previsto)</string>
+    <string name="value_unknown_unit">%1$s (unità di misura non riconosciuta)</string>
+    <string name="value_unknown_code">Sconosciuto (%1$s)</string>
+    <string name="value_unknown_unit_code">%1$s (codice di unità sconosciuto: %2$s)</string>
     <string name="note_ford_second_bus_quiet">Hanno risposto solo le centraline del gruppo motopropulsore. L\'adattatore ha ascoltato il secondo bus della presa diagnostica (pin 3 e 11) a 125, 500 e 250 kbit/s senza sentire traffico, quindi lì non è stato inviato nulla: questa auto non ha un bus su quei pin, oppure era a riposo (quadro non del tutto acceso). I dati OBD-II standard qui sopra restano validi.</string>
     <string name="note_ford_second_hs">Su questa auto il secondo bus della presa diagnostica (pin 3 e 11) lavora a %1$s kbit/s: è un secondo bus veloce, non il vecchio MS-CAN. La velocità è stata misurata ascoltando, prima di inviare qualsiasi cosa, e le centraline sono state interrogate a quella velocità.</string>
     <string name="note_ford_second_hs_silent">Su questa auto il secondo bus della presa diagnostica (pin 3 e 11) lavora a %1$s kbit/s: è un secondo bus veloce, non il vecchio MS-CAN. La velocità è stata misurata ascoltando, prima di inviare qualsiasi cosa, e le centraline sono state interrogate a quella velocità. Nessuno degli indirizzi noti per il secondo bus ha risposto.</string>
     <string name="mileage_note_ford_second_bus_quiet">Sul secondo bus della presa diagnostica (pin 3 e 11) non si è sentito traffico, quindi il quadro strumenti non è stato interrogato lì. Se questo modello tiene il quadro su quel bus, manca il totale del cruscotto e si confrontano solo i valori delle altre centraline.</string>
-    <string name="note_stla_production_bus">Nessuna delle centraline che l\'app può interrogare senza rischi ha risposto. La presa diagnostica di questa auto è collegata direttamente a un bus CAN in funzione (l\'app ha prima ascoltato e ha sentito i messaggi dell\'auto), quindi sono stati inviati solo identificativi riservati alla diagnosi: gli indirizzi noti per altre piattaforme Stellantis non sono stati provati, perché su un bus così potrebbero disturbare altre centraline. Le piattaforme Fiat, Alfa Romeo, Lancia e Opel più vecchie usano indirizzi che nessuna fonte pubblica indica. I dati OBD-II standard qui sopra restano validi.</string>
+    <string name="note_stla_production_bus">Nessuna delle centraline che l\'app può interrogare senza rischi ha risposto. La presa diagnostica di questa auto è collegata direttamente a un bus CAN in funzione (l\'app ha prima ascoltato e ha sentito i messaggi dell\'auto), quindi sono stati inviati solo identificativi riservati alla diagnosi: gli altri indirizzi che l\'app conosce per le piattaforme Stellantis non sono stati provati, perché su un bus così potrebbero disturbare altre centraline. I modelli costruiti sulla piattaforma di un altro costruttore e le piattaforme Fiat, Alfa Romeo, Lancia e Opel più vecchie usano indirizzi che nessuna fonte pubblica indica. I dati OBD-II standard qui sopra restano validi.</string>
+    <string name="note_stla_body_units_held">Le centraline di pressione gomme, luci e telematica non sono state interrogate. I loro indirizzi sono identificativi ordinari, noti solo per alcuni modelli Jeep, e l\'app non ha potuto confermare che la presa diagnostica di questa auto sia dietro un gateway (ha sentito lì i messaggi dell\'auto, oppure l\'adattatore non sa ascoltare), quindi ha interrogato solo le centraline motore e cambio, i cui indirizzi sono riservati alla diagnosi.</string>
     <string name="note_stla_not_listened">Nessuna delle centraline che l\'app può interrogare senza rischi ha risposto. L\'adattatore non è riuscito ad ascoltare il bus dell\'auto, quindi l\'app non ha potuto capire se la presa è dietro un gateway e ha inviato solo identificativi riservati alla diagnosi. I dati OBD-II standard qui sopra restano validi.</string>
     <string name="note_mb_renault_based">Questo furgone (Citan o Classe T) è costruito su una piattaforma Renault: a parte le centraline OBD-II standard, le sue centraline non usano gli indirizzi Mercedes-Benz. Il quadro strumenti non è stato interrogato e non vengono proposte misure Mercedes-Benz. I dati OBD-II standard restano disponibili.</string>
     <string name="mileage_note_mb_renault_based">Questo furgone (Citan o Classe T) è costruito su una piattaforma Renault e il suo quadro strumenti non usa l\'indirizzo Mercedes-Benz, quindi il totale del cruscotto non si è potuto leggere da una centralina e su questa auto il confronto dei chilometri non è ancora possibile.</string>
@@ -655,8 +660,12 @@
     <string name="fit_model_conflict">Modelli diversi leggono questo identificativo in modi diversi; questo è uno dei modi.</string>
     <string name="fit_year_unverified">La tabella non è stata verificata per l\'anno modello di questa auto.</string>
     <string name="fit_year_unknown">La tabella è verificata solo per alcuni anni modello, e l\'anno modello di questa auto non è noto.</string>
-    <string name="mileage_copy">Una copia del valore del cruscotto: non conta come seconda fonte.</string>
+    <string name="mileage_copy">Ripete il valore con cui tutto viene confrontato: non conta come seconda fonte.</string>
     <string name="mileage_fit_unverified">Letto con una riga di tabella non verificata per questa auto.</string>
+    <string name="mileage_fit_not_counted">Letto con una riga di tabella non verificata per questa auto, e nessun valore verificato lo conferma: è mostrato, ma non viene contato.</string>
+    <string name="mileage_fit_confirmed">Letto con una riga di tabella non verificata per questa auto; dà lo stesso valore di una verificata, quindi viene contato.</string>
+    <string name="mileage_limit_no_dashboard">Più di una centralina non coincide, ma il quadro strumenti non ha dato un chilometraggio con cui confrontarle, quindi non viene segnalato come contachilometri scalato.</string>
+    <string name="mileage_limit_unverified">Alcuni valori sono stati letti con righe di tabella non verificate per questa auto e che nessun valore verificato dell\'auto conferma. Sono mostrati, ma non contano per questo risultato.</string>
     <string name="about_tables_title">Tabelle dei segnali in questa versione</string>
     <string name="about_table_row">%1$s, commit %2$s</string>
 </resources>

@@ -69,14 +69,34 @@ class StellantisBrandModuleTest {
             module.scanNotes(car("W0VBD6EA5MG123456", traffic = 40), emptyList()),
         )
         assertEquals(listOf(StellantisBrandModule.NOT_LISTENED_NOTE), module.scanNotes(car("W0VBD6EA5MG123456"), emptyList()))
-        // A PSA-brand car is PSA whatever was heard.
-        assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("VF3LBHNSZNS123456", traffic = 40)).map { it.id })
+        // A PSA-brand car is PSA behind its gateway, and when the adapter cannot listen. With the car's own traffic
+        // on the connector it is not a PSA-architecture car (a joint-venture model under a PSA-brand WMI): no PSA id
+        // is sent, and the note says why.
+        assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("VF3LBHNSZNS123456", traffic = 0)).map { it.id })
+        assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("VF3LBHNSZNS123456")).map { it.id })
+        assertTrue(module.choosePlatforms(car("VF3LBHNSZNS123456")).certain)
+        assertTrue(module.ecus(car("VF3LBHNSZNS123456", traffic = 40)).isEmpty())
+        assertFalse(module.choosePlatforms(car("VF3LBHNSZNS123456", traffic = 40)).certain)
+        assertEquals(
+            listOf(StellantisBrandModule.PRODUCTION_BUS_NOTE),
+            module.scanNotes(car("VF3LBHNSZNS123456", traffic = 40), emptyList()),
+        )
         // North America: FCA 11-bit units only, never PSA ids on that bus.
         for (vin in listOf("1C4HJXEN5LW123456", "1C6JJTBG0LL123456", "3C4NJDCB5LT123456")) {
             val choice = module.choosePlatforms(car(vin))
             assertEquals(listOf(StellantisPlatformId.FCA), choice.platforms.map { it.id }, vin)
             assertTrue(choice.certain && module.ecus(car(vin)).none { it.address.requestId in 0x6A0..0x6BF || it.address.requestId == 0x752 })
             assertTrue(module.supports(car(vin)), vin)
+        }
+        // The body units of the North American Jeeps have ordinary ids, and the same WMIs cover models no table
+        // describes: they are asked only behind a measured gateway. Engine and transmission are always asked.
+        val obdRange = listOf(FcaPlatform.ENGINE_11, FcaPlatform.TRANSMISSION_11)
+        assertEquals(FcaPlatform.standard, module.ecus(car("1C4HJXEN5LW123456", traffic = 0)))
+        assertTrue(module.scanNotes(car("1C4HJXEN5LW123456", traffic = 0), emptyList()).none { it == StellantisBrandModule.BODY_UNITS_HELD_NOTE })
+        for (traffic in listOf(null, 40)) {
+            val vehicle = car("1C4HJXEN5LW123456", traffic = traffic)
+            assertEquals(obdRange, module.ecus(vehicle), "traffic $traffic")
+            assertTrue(StellantisBrandModule.BODY_UNITS_HELD_NOTE in module.scanNotes(vehicle, emptyList()), "traffic $traffic")
         }
         assertTrue(module.ecus(car("ZFA3340000P712345", can = false)).isEmpty())
         assertEquals(listOf(StellantisBrandModule.NO_CAN_NOTE), module.scanNotes(car("ZFA3340000P712345", can = false), emptyList()))

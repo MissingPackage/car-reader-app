@@ -140,14 +140,14 @@ class ScaledDataItem(
      */
     val counterCeiling: Double? get() = format.allOnesValue?.let(display::convert)
 
-    /** The table's unit is not one this app knows: the number is shown bare and [LiveValue.state] says so. */
+    /** The table's unit is not one this app knows: the number is shown bare, with a remark, and [LiveValue.state] says so. */
     val unknownUnit: Boolean get() = !display.known
 
     override fun decode(data: ByteArray): LiveValue {
         val raw = format.extractRaw(data)
         format.enumMap?.let { map ->
             val label = map[raw]
-            return LiveValue(key, name, raw.toDouble(), unit, label ?: "Unknown ($raw)", state = if (label == null) ValueState.UNKNOWN_CODE else ValueState.OK)
+            return LiveValue(key, name, raw.toDouble(), unit, label ?: CoreMessages.VALUE_UNKNOWN_CODE.text(raw), state = if (label == null) ValueState.UNKNOWN_CODE else ValueState.OK)
         }
         val scaled = format.scale(raw) ?: return LiveValue(key, name, null, unit, CoreMessages.VALUE_NOT_AVAILABLE.text(), state = ValueState.NOT_AVAILABLE)
         if (SignalUnits.isBoolean(format.unit)) {
@@ -158,8 +158,8 @@ class ScaledDataItem(
         val number = formatNumber(value, display.decimals(format)) + if (unit.isEmpty()) "" else " $unit"
         return when {
             // Outside the range the table gives: shown as read, never moved to the limit.
-            format.outOfRange(scaled) -> LiveValue(key, name, value, unit, "$number (out of range)", state = ValueState.OUT_OF_RANGE)
-            unknownUnit -> LiveValue(key, name, value, unit, number, state = ValueState.UNKNOWN_UNIT)
+            format.outOfRange(scaled) -> LiveValue(key, name, value, unit, CoreMessages.VALUE_OUT_OF_RANGE.text(number), state = ValueState.OUT_OF_RANGE)
+            unknownUnit -> LiveValue(key, name, value, unit, CoreMessages.VALUE_UNKNOWN_UNIT.text(number), state = ValueState.UNKNOWN_UNIT)
             else -> LiveValue(key, name, value, unit, number)
         }
     }

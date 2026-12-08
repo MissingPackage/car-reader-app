@@ -51,8 +51,12 @@ class StellantisBrandModule(
      *   ([VehicleContext.obdBusIsolated]: no unasked traffic on pins 6/14), where only the gateway hears them.
      *
      * The rules:
-     * - PSA-brand WMI: PSA, certain (these cars reach the connector through the BSI or a gateway);
-     * - North American WMI: FCA only;
+     * - PSA-brand WMI: PSA, unless the listen heard the car's own traffic on the connector. A PSA-architecture
+     *   car reaches the connector through the BSI or a gateway, so traffic there means a model built on another
+     *   maker's platform under a PSA-brand WMI (city cars and vans made in joint ventures), and no PSA id is sent.
+     *   When the adapter cannot listen, the WMI decides;
+     * - North American WMI: FCA only; the body units with ordinary 11-bit ids are asked only behind a gateway
+     *   ([FcaPlatform.ecus]), the OBD-range engine and transmission always;
      * - 29-bit OBD bus: FCA;
      * - other FCA-brand WMI (European Fiat, Alfa Romeo, Lancia, Jeep): the FCA 29-bit units always, and the PSA
      *   units too when the connector is behind a gateway (the PSA-based Jeep Avenger, Fiat 600, Lancia Ypsilon
@@ -66,7 +70,8 @@ class StellantisBrandModule(
         val wmi = vehicle.vin?.wmi
         val psaWhenIsolated = if (vehicle.obdBusIsolated) listOf(StellantisPlatformId.PSA) else emptyList()
         val (wanted, certain) = when {
-            wmi != null && wmi in PSA_WMIS -> listOf(StellantisPlatformId.PSA) to true
+            wmi != null && wmi in PSA_WMIS ->
+                if (carriesTraffic(vehicle)) emptyList<StellantisPlatformId>() to false else listOf(StellantisPlatformId.PSA) to true
             wmi != null && wmi.first() in NORTH_AMERICA -> listOf(StellantisPlatformId.FCA) to true
             vehicle.extendedCan -> listOf(StellantisPlatformId.FCA) to true
             wmi == null -> emptyList<StellantisPlatformId>() to false
@@ -76,12 +81,21 @@ class StellantisBrandModule(
         return PlatformChoice(platforms.filter { it.id in wanted && it.ecus(vehicle).isNotEmpty() }, certain)
     }
 
+    /** The listen on pins 6/14 was taken and heard frames nobody asked for: the connector is on a production bus. */
+    private fun carriesTraffic(vehicle: VehicleContext): Boolean = vehicle.obdBus?.quiet == false
+
     /** PSA request ids were held back because pins 6/14 carry unasked traffic (or could not be listened to). */
     fun psaHeldBack(vehicle: VehicleContext): Boolean {
         val wmi = vehicle.vin?.wmi ?: return false
-        if (!vehicle.canBus || vehicle.extendedCan || vehicle.obdBusIsolated) return false
-        return wmi !in PSA_WMIS && wmi.first() !in NORTH_AMERICA
+        if (!vehicle.canBus || vehicle.obdBusIsolated) return false
+        if (wmi in PSA_WMIS) return carriesTraffic(vehicle)
+        return !vehicle.extendedCan && wmi.first() !in NORTH_AMERICA
     }
+
+    /** The North American body units were not asked: their ids are ordinary ones and no gateway was measured. */
+    fun bodyUnitsHeldBack(vehicle: VehicleContext): Boolean =
+        vehicle.canBus && !vehicle.extendedCan && FcaPlatform.northAmerican(vehicle) && !vehicle.obdBusIsolated &&
+            vehicle.vin?.wmi !in PSA_WMIS
 
     override fun scanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> {
         if (!vehicle.canBus) return listOf(NO_CAN_NOTE)
@@ -93,12 +107,13 @@ class StellantisBrandModule(
         val held = psaHeldBack(vehicle)
         val finding = if (choice.platforms.isEmpty()) GatewayFinding.ONLY_OPEN_UNITS_ANSWERED
         else SecureGatewayCheck.assess(reports, open, obdReachable = vehicle.vin != null)
-        return when (finding) {
+        val bodyHeld = if (bodyUnitsHeldBack(vehicle)) listOf(BODY_UNITS_HELD_NOTE) else emptyList()
+        return bodyHeld + when (finding) {
             GatewayFinding.ACCESS_DENIED -> listOf(GATEWAY_DENIED_NOTE)
             GatewayFinding.ONLY_OPEN_UNITS_ANSWERED -> listOf(
                 when {
-                    choice.certain -> GATEWAY_SILENT_NOTE
                     held -> if (vehicle.obdBus == null) NOT_LISTENED_NOTE else PRODUCTION_BUS_NOTE
+                    choice.certain -> GATEWAY_SILENT_NOTE
                     else -> UNKNOWN_UNITS_NOTE
                 },
             )
@@ -126,10 +141,16 @@ class StellantisBrandModule(
 
         const val PRODUCTION_BUS_NOTE = "None of the control units this app can safely ask answered. This car's " +
             "diagnostic connector sits directly on a working CAN bus (the app listened first and heard the car's own " +
-            "messages), so only identifiers reserved for diagnostics were sent: the addresses known for other " +
-            "Stellantis platforms were not tried, because on such a bus they could disturb other units. Older Fiat, " +
-            "Alfa Romeo, Lancia and Opel platforms use addresses no public source names. Standard OBD-II data above " +
-            "is still valid."
+            "messages), so only identifiers reserved for diagnostics were sent: the other addresses this app knows " +
+            "for Stellantis platforms were not tried, because on such a bus they could disturb other units. Models " +
+            "built on another maker's platform and older Fiat, Alfa Romeo, Lancia and Opel platforms use addresses " +
+            "no public source names. Standard OBD-II data above is still valid."
+
+        const val BODY_UNITS_HELD_NOTE = "The tire pressure, lighting and telematics units were not asked. Their " +
+            "addresses are ordinary identifiers known from a few Jeep models only, and the app could not confirm " +
+            "that this car's diagnostic connector is behind a gateway (it heard the car's own messages there, or " +
+            "the adapter cannot listen), so it asked only the engine and transmission units, whose addresses are " +
+            "reserved for diagnostics."
 
         const val NOT_LISTENED_NOTE = "None of the control units this app can safely ask answered. The adapter " +
             "could not listen to the car's bus, so the app could not tell whether the connector is behind a gateway " +

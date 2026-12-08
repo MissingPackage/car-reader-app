@@ -63,6 +63,12 @@ class MileageEndToEndTest {
 
         val check = MileageAnalyzer().analyze(readings)
         assertEquals(MileageVerdict.CONSISTENT, check.verdict, "findings: ${check.findings}")
+        // OBDb has not verified several Passat rows for this model year (the cluster's high-resolution total, the
+        // engine's and the gearbox's): each gives the value a verified row gives, so the car bears them out.
+        val unverified = readings.filter { it.status == ReadingStatus.OK && it.source.role != CounterRole.OPERATING_TIME && !it.source.fit.verified }
+        assertTrue(unverified.any { it.source.id == "vag.PASSAT_ODO_MILEAGE_HR" }, "unverified: ${unverified.map { it.source.id }}")
+        assertTrue(MileageAnalyzer().confirmed(readings).containsAll(unverified.filter { it.source.role != CounterRole.EVENT_STAMP }))
+        assertTrue(check.limits.isEmpty())
         val avg = assertNotNull(check.averageSpeed)
         assertEquals("vag.PASSAT_DRIVE_TIME", avg.hoursSource.source.id)
         assertEquals(87_412.38 / 2_050.0, avg.kmh, 1e-6)
