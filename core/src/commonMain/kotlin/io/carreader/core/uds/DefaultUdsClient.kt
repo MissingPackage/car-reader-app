@@ -69,6 +69,21 @@ class DefaultUdsClient(
         return parseDtcRecords(response)
     }
 
+    override suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> {
+        var refused: NegativeResponseException? = null
+        // 0x00: identified 2-byte codes with status, the standard request; 0x02 is what some makers answer instead.
+        for (statusRequest in KWP_STATUS_REQUESTS) {
+            val response = try {
+                exchange(target, byteArrayOf(SID_KWP_READ_DTC.toByte(), statusRequest.toByte(), (KWP_ALL_GROUPS shr 8).toByte(), KWP_ALL_GROUPS.toByte()))
+            } catch (e: NegativeResponseException) {
+                if (e.nrc == 0x12 || e.nrc == 0x31) { refused = e; continue }
+                throw e
+            }
+            return parseKwpDtcRecords(response)
+        }
+        throw refused ?: NegativeResponseException(SID_KWP_READ_DTC, 0x11)
+    }
+
     override suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int) {
         exchange(
             target,
@@ -134,6 +149,7 @@ class DefaultUdsClient(
         const val SID_READ_DID = 0x22
         const val SID_TESTER_PRESENT = 0x3E
         const val REPORT_DTC_BY_STATUS_MASK = 0x02
+        private val KWP_STATUS_REQUESTS = listOf(0x00, 0x02)
         private const val NEGATIVE_RESPONSE = 0x7F
         private const val POSITIVE_OFFSET = 0x40
         private const val NRC_BUSY_REPEAT = 0x21
@@ -142,17 +158,42 @@ class DefaultUdsClient(
         /**
          * Parses a positive 0x59 0x02 response: `59 02 <availability mask> (<DTC hi> <DTC mid> <DTC lo> <status>)*`.
          * A trailing incomplete record (some ECUs pad or truncate) is ignored.
+         *
+         * The availability mask names the status bits the unit implements. A bit it does not implement carries no
+         * information whatever its value, so it is cleared from every status: a unit without "confirmed" must not
+         * show confirmed faults. A mask of zero (units that leave the byte empty) is taken as "not stated".
          */
         fun parseDtcRecords(response: ByteArray): List<UdsDtcRecord> {
             if (response.size < 3) throw UdsProtocolException("ReadDTCInformation response too short: ${response.toHex()}")
+            val available = response.u8(2).takeIf { it != 0 } ?: 0xFF
             val records = ArrayList<UdsDtcRecord>()
             var i = 3
             while (i + 4 <= response.size) {
                 val dtc = (response.u8(i) shl 16) or (response.u8(i + 1) shl 8) or response.u8(i + 2)
-                records += UdsDtcRecord(dtc, response.u8(i + 3))
+                records += UdsDtcRecord(dtc, response.u8(i + 3) and available)
                 i += 4
             }
             return records
+        }
+
+        const val SID_KWP_READ_DTC = 0x18
+        private const val KWP_ALL_GROUPS = 0xFF00
+
+        /**
+         * Parses a positive KWP2000 0x58 response: `58 <number of DTCs> (<DTC hi> <DTC lo> <status>)*`
+         * (ISO 14230-3 readDiagnosticTroubleCodesByStatus, 2-byte codes). A response whose length does not fit
+         * that layout is refused rather than guessed at.
+         */
+        fun parseKwpDtcRecords(response: ByteArray): List<KwpDtcRecord> {
+            if (response.size < 2) throw UdsProtocolException("KWP2000 DTC response too short: ${response.toHex()}")
+            val count = response.u8(1)
+            if (response.size - 2 < count * 3) {
+                throw UdsProtocolException("KWP2000 DTC response announces $count codes but holds ${(response.size - 2) / 3}: ${response.toHex()}")
+            }
+            return List(count) { n ->
+                val i = 2 + n * 3
+                KwpDtcRecord((response.u8(i) shl 8) or response.u8(i + 1), response.u8(i + 2))
+            }
         }
     }
 }

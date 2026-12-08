@@ -17,6 +17,9 @@ data class Dtc(
     /** Which ECU reported it, e.g. "7E8" or "01 Engine". */
     val ecu: String? = null,
 ) {
+    /** Where the fault stands, from the UDS status bits; null when the unit reported no status (OBD-II, KWP2000). */
+    val state: DtcState? get() = statusByte?.let(DtcState::of)
+
     val isConfirmed: Boolean? get() = statusByte?.let { it and 0x08 != 0 }
     val isTestFailed: Boolean? get() = statusByte?.let { it and 0x01 != 0 }
     val isMilOn: Boolean? get() = statusByte?.let { it and 0x80 != 0 }
@@ -55,6 +58,39 @@ enum class ValueState {
     UNKNOWN_CODE,
 
     ON, OFF, YES, NO,
+}
+
+/**
+ * Where a fault stands, in the order a reader cares about. One state per code: the strongest that applies.
+ * From the ISO 14229 status bits: testFailed 0x01, testFailedThisOperationCycle 0x02, pendingDTC 0x04,
+ * confirmedDTC 0x08, testFailedSinceLastClear 0x20.
+ */
+enum class DtcState {
+    /** The test is failing now (testFailed). */
+    ACTIVE,
+
+    /** Stored in the fault memory (confirmedDTC), the test is not failing at the moment. */
+    CONFIRMED,
+
+    /** Seen in this or the last driving cycle, not yet confirmed (pendingDTC or failed this cycle). */
+    PENDING,
+
+    /** Failed at some point since the memory was last cleared and passed since: it came and went. */
+    HISTORIC,
+
+    /** Listed by the unit with no fault bit set. */
+    NOT_FAILED,
+    ;
+
+    companion object {
+        fun of(status: Int): DtcState = when {
+            status and 0x01 != 0 -> ACTIVE
+            status and 0x08 != 0 -> CONFIRMED
+            status and 0x06 != 0 -> PENDING
+            status and 0x20 != 0 -> HISTORIC
+            else -> NOT_FAILED
+        }
+    }
 }
 
 /** Readiness monitor (service 01 PID 01). */

@@ -13,12 +13,15 @@ import io.carreader.brands.mercedes.data.ObdbMercedesGLK
 import io.carreader.brands.mercedes.data.ObdbMercedesMClass
 import io.carreader.brands.mercedes.data.ObdbMercedesSClass
 import io.carreader.core.brand.EcuDescriptor
+import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.GenericDtcText
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.obdb.ObdbBrandModule
 import io.carreader.core.brand.obdb.ObdbCounterEntry
+import io.carreader.core.brand.obdb.ObdbTable
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterRole
+import io.carreader.core.vin.Vin
 
 /**
  * Mercedes-Benz passenger cars and vans, read-only, UDS on 11-bit CAN. Every unit address comes from the bundled
@@ -30,6 +33,11 @@ import io.carreader.core.mileage.CounterRole
  * (7E0 DID 016B) is still flagged as under investigation in every Mercedes set and is not bundled, so the check
  * shows the dashboard value without a comparison ([COUNTER_NOTE]).
  *
+ * The Citan and T-Class vans (model codes 415 and 420 in VIN positions 4 to 6) are built on the Renault Kangoo:
+ * their body and cluster electronics are Renault's and do not use Mercedes-Benz addresses. On them only the
+ * legislated OBD unit range (7E0 to 7E7, which every car reserves for diagnostics) is asked, the cluster id 60A is
+ * never sent and no Mercedes-Benz table is applied ([RENAULT_BASED_NOTE]).
+ *
  * smart cars are served by their own module (brands/smart): the fortwo / forfour 453 shares its electronics with
  * the Renault Twingo, not with Mercedes-Benz.
  */
@@ -39,8 +47,18 @@ class MercedesBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : Ob
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 
-    override fun units(vehicle: VehicleContext): List<EcuDescriptor> =
-        if (vehicle.canBus && !vehicle.extendedCan) ALL_UNITS else emptyList()
+    override fun units(vehicle: VehicleContext): List<EcuDescriptor> = when {
+        !vehicle.canBus || vehicle.extendedCan -> emptyList()
+        renaultBased(vehicle.vin) -> ALL_UNITS.filter { it.address.requestId in openUnits }
+        else -> ALL_UNITS
+    }
+
+    /** No Mercedes-Benz table describes a Renault-built van: it gets no measurements rather than foreign ones. */
+    override fun modelTables(vehicle: VehicleContext): List<ObdbTable>? =
+        if (renaultBased(vehicle.vin)) emptyList() else null
+
+    override fun brandScanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> =
+        if (renaultBased(vehicle.vin)) listOf(RENAULT_BASED_NOTE) else emptyList()
 
     override fun unreachableNote(vehicle: VehicleContext): String? = when {
         !vehicle.canBus -> NO_CAN_NOTE
@@ -54,7 +72,8 @@ class MercedesBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : Ob
         ObdbCounterEntry(CounterRole.DASHBOARD, INSTRUMENT_CLUSTER, 0x0001, label = "Odometer, instrument cluster"),
     )
 
-    override fun counterNotes(vehicle: VehicleContext): List<String> = listOf(COUNTER_NOTE)
+    override fun counterNotes(vehicle: VehicleContext): List<String> =
+        listOf(if (renaultBased(vehicle.vin)) RENAULT_BASED_COUNTER_NOTE else COUNTER_NOTE)
 
     companion object {
         const val ID = "mercedes"
@@ -75,6 +94,22 @@ class MercedesBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : Ob
             ObdbMercedesGLC, ObdbMercedesGLE, ObdbMercedesGLK, ObdbMercedesMClass, ObdbMercedesEQA, ObdbMercedesEQB,
             ObdbMercedesEQV,
         )
+
+        /**
+         * Model codes (VIN positions 4 to 6) of the vans built on the Renault Kangoo: Citan W415 (2012 on, VINs
+         * WDF415...) and Citan / T-Class W420 (2021 on, VINs W1V420...).
+         */
+        private val RENAULT_BASED_MODEL_CODES = setOf("415", "420")
+
+        fun renaultBased(vin: Vin?): Boolean = vin != null && vin.vds.take(3) in RENAULT_BASED_MODEL_CODES
+
+        const val RENAULT_BASED_NOTE = "This van (Citan or T-Class) is built on a Renault platform: apart from the " +
+            "standard OBD-II units, its control units do not use Mercedes-Benz addresses. The instrument cluster was " +
+            "not asked and no Mercedes-Benz measurements are offered. Standard OBD-II data is still available."
+
+        const val RENAULT_BASED_COUNTER_NOTE = "This van (Citan or T-Class) is built on a Renault platform and its " +
+            "instrument cluster does not use the Mercedes-Benz address, so the dashboard total could not be read " +
+            "from a control unit and no mileage comparison is possible on this car yet."
 
         const val NO_CAN_NOTE = "This car does not use CAN for diagnostics: Mercedes-Benz control units on the older " +
             "K-line are not supported yet. Standard OBD-II data is still available."

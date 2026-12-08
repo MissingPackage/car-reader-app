@@ -111,6 +111,8 @@ class SessionTrackingUdsClient(
     override suspend fun readDtcsByStatus(target: EcuAddress, statusMask: Int): List<UdsDtcRecord> =
         tracked(target) { inner.readDtcsByStatus(target, statusMask) }
 
+    override suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> = tracked(target) { inner.readKwpDtcs(target) }
+
     override suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int) =
         tracked(target) { inner.clearDiagnosticInformation(target, group) }
 

@@ -123,23 +123,24 @@ abstract class UdsBrandModule(
             emptyList()
         }
         var dtcError: String? = null
-        val dtcs = try {
+        val faults = try {
             readDtcs(ecu, state)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             dtcError = e.message ?: e::class.simpleName
             errors += "DTC read failed: ${e.message}"
-            emptyList()
+            FaultRead(FaultMemory.UDS, emptyList())
         }
         if (state.extended) {
             try { uds.leaveExtendedSession(address) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         return EcuReport(
-            ecu, present = true, identification = identification, dtcs = dtcs,
+            ecu, present = true, identification = identification, dtcs = faults.dtcs,
             error = errors.joinToString("; ").ifEmpty { null },
             accessDenied = probeDenied || state.accessDenied,
             dtcError = dtcError,
+            faultMemory = faults.memory,
         )
     }
 
@@ -198,7 +199,9 @@ abstract class UdsBrandModule(
         return out
     }
 
-    private suspend fun readDtcs(ecu: EcuDescriptor, state: ScanState): List<Dtc> {
+    private class FaultRead(val memory: FaultMemory, val dtcs: List<Dtc>)
+
+    private suspend fun readDtcs(ecu: EcuDescriptor, state: ScanState): FaultRead {
         val masks = dtcStatusMasks(ecu).ifEmpty { listOf(0xFF) }
         var lastError: NegativeResponseException? = null
         for (mask in masks) {
@@ -206,13 +209,34 @@ abstract class UdsBrandModule(
                 state.withSessionFallback { state.uds.readDtcsByStatus(state.address, mask) }
             } catch (e: NegativeResponseException) {
                 if (e.nrc == NRC_OUT_OF_RANGE || e.nrc == NRC_INVALID_FORMAT) { lastError = e; continue }
+                // The unit does not know the UDS service at all: it speaks KWP2000 (units of the 2000s kept it
+                // on CAN). Its own answer says so, so it is asked the KWP2000 way.
+                if (e.nrc == NRC_SERVICE_NOT_SUPPORTED) return readKwpDtcs(ecu, state, e)
                 throw e
             }
             // Report only records with a fault bit (testFailed, ...ThisCycle, pending, confirmed, ...SinceLastClear):
             // many ECUs list every supported DTC as "not yet tested" (0x50) after a clear.
-            return records.filter { it.status and mask and FAULT_BITS != 0 }.map { toDtc(ecu, it) }
+            return FaultRead(FaultMemory.UDS, records.filter { it.status and mask and FAULT_BITS != 0 }.map { toDtc(ecu, it) })
         }
         throw lastError ?: IllegalStateException("No status mask accepted")
+    }
+
+    /**
+     * KWP2000 fault memory (service 0x18). The codes are shown; the KWP2000 status byte has another layout than
+     * the UDS one and is not interpreted, so these faults carry no state. When the unit refuses this service too,
+     * the UDS refusal [udsRefusal] is what the report shows.
+     */
+    private suspend fun readKwpDtcs(ecu: EcuDescriptor, state: ScanState, udsRefusal: NegativeResponseException): FaultRead {
+        val records = try {
+            state.uds.readKwpDtcs(state.address)
+        } catch (e: NegativeResponseException) {
+            throw udsRefusal
+        }
+        val dtcs = records.map { record ->
+            val code = DtcCodec.format(record.dtc)
+            Dtc(code = code, source = DtcSource.ECU, description = describeDtc(ecu, code, null), ecu = "${ecu.code} ${ecu.name}")
+        }
+        return FaultRead(FaultMemory.KWP2000, dtcs)
     }
 
     private fun toDtc(ecu: EcuDescriptor, record: UdsDtcRecord): Dtc {
@@ -264,6 +288,7 @@ abstract class UdsBrandModule(
     }
 
     companion object {
+        private const val NRC_SERVICE_NOT_SUPPORTED = 0x11
         private const val NRC_INVALID_FORMAT = 0x13
         private const val NRC_OUT_OF_RANGE = 0x31
         /**

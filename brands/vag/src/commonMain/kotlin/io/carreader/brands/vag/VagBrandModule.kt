@@ -80,7 +80,7 @@ class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBra
         val VAG_WMIS = setOf(
             "WVW", "WV1", "WV2", "WV3", "1VW", "3VW", "9BW", "AAV", "XW8",
             "WAU", "WA1", "WUA", "TRU",
-            "TMB", "VSS", "VS6",
+            "TMB", "VSS",
         )
     }
 }

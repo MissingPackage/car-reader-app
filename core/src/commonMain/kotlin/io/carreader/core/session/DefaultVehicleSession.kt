@@ -5,6 +5,7 @@ import io.carreader.core.brand.BrandRegistry
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
+import io.carreader.core.brand.FaultMemory
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.guard.AuditLog
 import io.carreader.core.guard.ConfirmationPort
@@ -307,6 +308,9 @@ class DefaultVehicleSession(
         }
         if (!report.present) throw LinkException(report.error ?: "the control unit did not answer")
         report.dtcError?.let { throw LinkException("the fault memory could not be read: $it") }
+        // The clear request of this app is the UDS one (14 FF FF FF). A KWP2000 unit takes another form of it,
+        // which nothing here has been checked against, so its memory is read and left alone.
+        if (report.faultMemory == FaultMemory.KWP2000) throw LinkException(KWP_CLEAR_UNSUPPORTED)
         return ClearRecords.ecu(report).also { info("fault memory clear ${ecu.code}, records read: $it") }
     }
 
@@ -348,6 +352,9 @@ class DefaultVehicleSession(
 
         /** The year this code was written: the phone's clock cannot be earlier, whatever it says. */
         const val BUILD_YEAR = 2026
+
+        const val KWP_CLEAR_UNSUPPORTED =
+            "this unit keeps its fault memory the KWP2000 way; clearing it is not supported"
     }
 
     private fun info(text: String) = traffic.record(TrafficEntry(clock(), Direction.INFO, text))

@@ -64,6 +64,34 @@ class UdsBrandModuleTest {
     }
 
     @Test
+    fun unitThatDoesNotKnowTheUdsServiceIsAskedTheKwpWay() = runTest {
+        val link = ScriptedLink()
+            .on(0x7E0, "22 F1 87", "7F 22 11")
+            .on(0x7E0, "19 02 FF", "7F 19 11")
+            .on(0x7E0, "18 00 FF 00", "58 02 03 01 E1 12 34 A0")
+        val report = TestBrand().scan(engine, DefaultUdsClient(link))
+        assertTrue(report.present)
+        assertNull(report.dtcError)
+        assertEquals(FaultMemory.KWP2000, report.faultMemory)
+        assertEquals(listOf("P0301", "P1234"), report.dtcs.map { it.code })
+        // The KWP2000 status byte has another layout: no UDS state is derived from it.
+        assertTrue(report.dtcs.all { it.statusByte == null && it.state == null })
+        assertEquals("Cylinder 1 misfire detected", report.dtcs[0].description)
+    }
+
+    @Test
+    fun unitThatKnowsNeitherServiceReportsTheUdsRefusal() = runTest {
+        val link = ScriptedLink()
+            .on(0x7E0, "22 F1 87", "7F 22 11")
+            .on(0x7E0, "19 02 FF", "7F 19 11")
+            .on(0x7E0, "18 00 FF 00", "7F 18 11")
+        val report = TestBrand().scan(engine, DefaultUdsClient(link))
+        assertTrue(report.present)
+        assertEquals(FaultMemory.UDS, report.faultMemory)
+        assertTrue("0x19" in report.dtcError!!, report.dtcError)
+    }
+
+    @Test
     fun scanAbsentEcu() = runTest {
         val link = ScriptedLink()
         val report = TestBrand().scan(gateway, DefaultUdsClient(link))

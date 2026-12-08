@@ -20,6 +20,9 @@ data class UdsDtcRecord(val dtc: Int, val status: Int) {
     val failureType: Int get() = dtc and 0xFF
 }
 
+/** One KWP2000 fault record: a 2-byte code in SAE J2012 layout and the unit's status byte (ISO 14230-3). */
+data class KwpDtcRecord(val dtc: Int, val status: Int)
+
 /** ISO 14229 negative response, with the NRC name for logs and UI. */
 class NegativeResponseException(val serviceId: Int, val nrc: Int) :
     Exception("Negative response to 0x${serviceId.toString(16)}: 0x${nrc.toString(16)} ${Nrc.name(nrc)}")
@@ -83,6 +86,12 @@ interface UdsClient {
 
     /** 0x19 0x02 with [statusMask]. */
     suspend fun readDtcsByStatus(target: EcuAddress, statusMask: Int = 0xFF): List<UdsDtcRecord>
+
+    /**
+     * KWP2000 0x18 ReadDiagnosticTroubleCodesByStatus, all groups: what a unit that does not know UDS 0x19 is
+     * asked instead. Clients that cannot send it refuse it as "service not supported".
+     */
+    suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> = throw NegativeResponseException(0x18, 0x11)
 
     /** 0x14 with group 0xFFFFFF (all). Must run inside WriteGuard.execute. */
     suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int = 0xFFFFFF)

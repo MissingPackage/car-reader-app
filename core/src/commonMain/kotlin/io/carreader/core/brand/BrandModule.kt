@@ -121,7 +121,18 @@ data class EcuReport(
     val accessDenied: Boolean = false,
     /** Why the fault memory could not be read, when it could not: [dtcs] is then empty without meaning "no faults". */
     val dtcError: String? = null,
+    /** Which fault memory service the unit answered; a KWP2000 memory is read, never cleared. */
+    val faultMemory: FaultMemory = FaultMemory.UDS,
 )
+
+/** The service a unit gives its fault memory with. */
+enum class FaultMemory {
+    /** ISO 14229 ReadDTCInformation (0x19): 3-byte codes with the UDS status byte. */
+    UDS,
+
+    /** ISO 14230 ReadDiagnosticTroubleCodesByStatus (0x18): 2-byte codes, status not interpreted. */
+    KWP2000,
+}
 
 /**
  * Port: everything brand-specific. A new brand = a new implementation (usually extending [UdsBrandModule]),
