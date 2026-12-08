@@ -55,11 +55,19 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   request is retried once with a larger STmin.
  * - UDS "response pending" (`7F <sid> 78`): an ECU that needs time says so and answers later. STN chips and
  *   genuine ELM327 v2.x keep listening by themselves (the final answer comes in the same exchange). An adapter
- *   that gives up first leaves only the pending notice: the driver then makes it as patient as it can be
- *   (adaptive timing off, `ATST FF`) and asks again, read-only requests ([isRepeatable]) only, for at most
- *   [PENDING_BUDGET_MS] of elapsed time (dispatcher time: real time in the app, virtual time in tests). Any
- *   other service (clears, writes, routines...) is never repeated: the request fails with a [LinkException]
- *   saying its result is unknown.
+ *   that gives up first leaves only the pending notice, while the unit keeps working and will put its answer on
+ *   the bus unasked. The driver then waits the way the standard asks a tester to: it listens ([awaitLateAnswers],
+ *   `STMA` / `ATMA`, acknowledging frames as the bus node it already is) and sends nothing while the unit says it
+ *   is busy or may still be working (P2* = [PENDING_BUDGET_MS] of silence). It asks again, read-only requests
+ *   ([isRepeatable]) only and with the adapter at its most patient (adaptive timing off, `ATST FF`), in three
+ *   cases: the first frame of a long answer was heard (the unit is ready, and only a request with flow control
+ *   can fetch the rest), the unit stayed silent for the whole P2* time, or the adapter cannot listen. A unit that
+ *   answers "busy, repeat request" (`7F <sid> 21`) to that is waited for again, not reported as failed. Any other
+ *   service (clears, writes, routines...) is never repeated: the request fails with a [LinkException] saying its
+ *   result is unknown.
+ * - A long answer that arrives cut short ([IncompleteAnswerException]) may be the adapter's adaptive timing
+ *   (`ATAT1`) ending the wait between two frames of a slow unit: a read-only request is asked once more with
+ *   adaptive timing off and the longest timeout before it is reported as failed.
  *
  * Buses ([selectBus]): the adapter's bus is tracked as known or unknown, never assumed. Every switch marks it
  * unknown first and runs to its end even when the caller is cancelled; it counts only once the adapter reported
@@ -212,7 +220,20 @@ class ElmLink(
 
         val finals = LinkedHashMap<Int?, MutableList<EcuResponse>>()
         val waiting = LinkedHashSet<Int?>()
-        collect(parsed, target, sid, firstRound = true, finals, waiting)
+        try {
+            collect(parsed, target, sid, firstRound = true, finals, waiting)
+        } catch (e: IncompleteAnswerException) {
+            // A long answer cut short. Adaptive timing may have ended the wait between two frames: measure it by
+            // asking once more with adaptive timing off and the longest timeout. Read-only requests only.
+            if (!isRepeatable(payload)) throw e
+            channel.note("${e.message}: asking once more with adaptive timing off", Direction.ERROR)
+            waitLonger()
+            parsed = exchange(payload, maxOf(idle, LONGEST_ADAPTER_TIMEOUT_MS + ADAPTER_MARGIN_MS))
+            checkErrors(parsed, payload)
+            finals.clear()
+            waiting.clear()
+            collect(parsed, target, sid, firstRound = true, finals, waiting)
+        }
         if (waiting.isEmpty()) return@withLock finals.values.flatten()
 
         val who = { waiting.joinToString { it?.toString(16) ?: "?" } }
@@ -223,22 +244,139 @@ class ElmLink(
                     "the ECU: its result is unknown",
             )
         }
-        // The adapter stopped listening before the final answer: make it wait as long as it can, then ask again.
-        channel.note("Response pending from ${who()} and the adapter stopped listening: asking again with its longest timeout")
-        waitLonger()
-        val patientIdle = maxOf(idle, LONGEST_ADAPTER_TIMEOUT_MS + ADAPTER_MARGIN_MS)
-        // Budget in elapsed (dispatcher) time, not in an estimate of what each round costs.
-        val done = withTimeoutOrNull(PENDING_BUDGET_MS) {
-            while (waiting.isNotEmpty()) {
-                delay(PENDING_RETRY_DELAY_MS)
-                val again = exchange(payload, patientIdle)
-                checkErrors(again, payload)
-                collect(again, target, sid, firstRound = false, finals, waiting)
-            }
-            true
-        }
-        if (done == null) throw LinkException("ECU ${who()} still busy (response pending) after $PENDING_BUDGET_MS ms")
+        channel.note("Response pending from ${who()} and the adapter stopped listening: listening for the answer")
+        awaitLateAnswers(target, payload, sid, idle, finals, waiting)
         finals.values.flatten()
+    }
+
+    /** What one listening window after a pending notice showed. */
+    private enum class Late {
+        /** Frames of the awaited units arrived and were taken (final answers); some unit may still be awaited. */
+        HEARD,
+
+        /** The first frame of a long answer: the unit is done, the rest needs a request with flow control. */
+        READY,
+
+        /** Another pending notice: the unit is still working. */
+        BUSY,
+
+        SILENT,
+
+        /** The adapter cannot monitor, or cannot keep up with this bus. */
+        DEAF,
+    }
+
+    /**
+     * After the adapter gave up on a pending answer: listens for it, and asks again only when listening cannot
+     * deliver it (see the class comment). Bounded by [MAX_PENDING_WINDOWS] listening windows and
+     * [MAX_PENDING_REASKS] repeated requests.
+     */
+    private suspend fun awaitLateAnswers(
+        target: EcuAddress,
+        payload: ByteArray,
+        sid: Int,
+        idle: Long,
+        finals: MutableMap<Int?, MutableList<EcuResponse>>,
+        waiting: MutableSet<Int?>,
+    ) {
+        val who = { waiting.joinToString { it?.toString(16) ?: "?" } }
+        val patientIdle = maxOf(idle, LONGEST_ADAPTER_TIMEOUT_MS + ADAPTER_MARGIN_MS)
+        var canListen = protocol?.isCan == true
+        var windows = 0
+        var silentMs = 0L
+        var asked = 0
+        while (waiting.isNotEmpty()) {
+            val late = if (canListen) listenForLate(target, sid, finals, waiting) else Late.DEAF
+            if (waiting.isEmpty()) break
+            when (late) {
+                Late.BUSY, Late.HEARD -> {
+                    silentMs = 0
+                    if (++windows >= MAX_PENDING_WINDOWS) throw LinkException("ECU ${who()} still busy (response pending) after ${windows * PENDING_LISTEN_MS} ms")
+                    continue
+                }
+                Late.SILENT -> {
+                    silentMs += PENDING_LISTEN_MS
+                    // A unit may stay silent for P2* between two notices: until then it may still be working.
+                    if (silentMs < PENDING_BUDGET_MS) continue
+                }
+                Late.DEAF -> {
+                    canListen = false
+                    delay(PENDING_RETRY_DELAY_MS)
+                }
+                Late.READY -> Unit
+            }
+            if (asked >= MAX_PENDING_REASKS) throw LinkException("ECU ${who()} still busy (response pending) after $asked repeated requests")
+            asked++
+            silentMs = 0
+            channel.note(
+                when (late) {
+                    Late.READY -> "The answer of ${who()} is ready and long: asking again to fetch it"
+                    Late.DEAF -> "The adapter cannot listen for the answer of ${who()}: asking again with its longest timeout"
+                    else -> "No answer from ${who()} within $PENDING_BUDGET_MS ms of the pending notice: asking again"
+                },
+            )
+            waitLonger()
+            val again = exchange(payload, patientIdle)
+            checkErrors(again, payload)
+            collect(again, target, sid, firstRound = false, finals, waiting)
+        }
+    }
+
+    /**
+     * One window of [PENDING_LISTEN_MS] listening on the bus the request went to. The adapter acknowledges what
+     * it hears (`STCMM 1` / `ATCSM 0`): it is a node of this bus at the bus's own bit rate, and a unit that sits
+     * alone with it behind a gateway would repeat its frame for want of an acknowledge. Silent listening, which
+     * the measurements of an unknown bus rely on, is put back before returning.
+     */
+    private suspend fun listenForLate(
+        target: EcuAddress,
+        sid: Int,
+        finals: MutableMap<Int?, MutableList<EcuResponse>>,
+        waiting: MutableSet<Int?>,
+    ): Late {
+        val p = profile ?: return Late.DEAF
+        val st = p.supportsStCommands
+        if (st) optional("STCMM1") else optional("ATCSM0")
+        val command = if (st) "STMA" else "ATMA"
+        val reply = try {
+            monitor(command, PENDING_LISTEN_MS)
+        } finally {
+            withContext(NonCancellable) {
+                try {
+                    if (st) optional("STCMM0") else optional("ATCSM1")
+                } catch (e: Exception) {
+                    channel.note("Silent listening not restored: ${e.message}", Direction.ERROR)
+                }
+            }
+        }
+        // Whether monitoring keeps the adapter's receive filter is not something to rely on: set it again next time.
+        addressing.invalidate()
+        if (!reply.promptSeen) throw LinkException("The adapter did not leave monitoring ($command)")
+        val statuses = ElmResponseParser.parse(reply.lines.filter { ElmResponseParser.statusOf(it) != null }, protocol).statuses
+        if (ElmStatus.UNKNOWN_COMMAND in statuses) return Late.DEAF
+        val heard = reply.lines.mapNotNull { ElmResponseParser.parseMonitored(it) }.filter { it.id in waiting }
+        val result = IsoTpReassembler.reassemble(ownFrames(heard, target))
+        var outcome = if (ElmStatus.BUFFER_FULL in statuses) Late.DEAF else Late.SILENT
+        for (m in result.messages) {
+            if (m.sourceId !in waiting) continue
+            if (isPending(m.payload, sid)) {
+                outcome = Late.BUSY
+            } else {
+                waiting -= m.sourceId
+                finals.getOrPut(m.sourceId) { ArrayList() } += EcuResponse(m.sourceId, m.payload)
+                if (outcome != Late.BUSY) outcome = Late.HEARD
+            }
+        }
+        // A first frame whose rest never came: monitoring sends no flow control, so the unit stopped there.
+        if (result.incomplete.any { it.sourceId in waiting }) outcome = Late.READY
+        return outcome
+    }
+
+    /** Under extended addressing the frames of [target] start with its address byte: checked and removed. */
+    private fun ownFrames(frames: List<CanFrame>, target: EcuAddress): List<CanFrame> {
+        val ext = target.extendedAddress ?: return frames
+        return frames.filter { it.data.isNotEmpty() && (it.data[0].toInt() and 0xFF) == ext.response }
+            .map { CanFrame(it.id, it.data.copyOfRange(1, it.data.size)) }
     }
 
     override suspend fun readBatteryVoltage(): Double? = mutex.withLock {
@@ -699,6 +837,9 @@ class ElmLink(
             if (!firstRound && m.sourceId !in waiting) continue
             if (isPending(m.payload, sid)) {
                 if (m.sourceId !in finals) waiting += m.sourceId
+            } else if (!firstRound && isBusy(m.payload, sid)) {
+                // "Busy, repeat request" to a request repeated while the unit was still working: keep waiting.
+                channel.note("ECU ${m.sourceId?.toString(16) ?: "?"} is busy with the first request (7F ${sid.toString(16).uppercase()} 21)")
             } else {
                 waiting -= m.sourceId
                 finals.getOrPut(m.sourceId) { ArrayList() } += m
@@ -781,7 +922,7 @@ class ElmLink(
             for (inc in result.incomplete) {
                 val text = "Incomplete multi-frame answer from 0x${inc.sourceId.toString(16)}: ${inc.receivedLength} of ${inc.expectedLength} bytes (${inc.reason})"
                 if (resolved?.functional == false && result.messages.none { it.sourceId == inc.sourceId }) {
-                    throw LinkException("$text. Flow control not accepted by the ECU?")
+                    throw IncompleteAnswerException("$text. Flow control not accepted by the ECU, or the adapter stopped listening too early")
                 }
                 channel.note(text, Direction.ERROR)
             }
@@ -793,6 +934,9 @@ class ElmLink(
 
     private fun isPending(payload: ByteArray, sid: Int): Boolean =
         payload.size >= 3 && (payload[0].toInt() and 0xFF) == 0x7F && (payload[1].toInt() and 0xFF) == sid && (payload[2].toInt() and 0xFF) == 0x78
+
+    private fun isBusy(payload: ByteArray, sid: Int): Boolean =
+        payload.size >= 3 && (payload[0].toInt() and 0xFF) == 0x7F && (payload[1].toInt() and 0xFF) == sid && (payload[2].toInt() and 0xFF) == 0x21
 
     private suspend fun refreshProtocol() {
         val reply = cmd("ATDPN", COMMAND_TIMEOUT_MS)
@@ -870,9 +1014,16 @@ class ElmLink(
         const val ADAPTER_MARGIN_MS = 300L
         /** `ATST FF`: 255 x 4 ms. */
         const val LONGEST_ADAPTER_TIMEOUT_MS = 1020L
-        /** ISO 14229-2 P2* (enhanced response timing): how long an ECU may keep a request pending. */
+        /** ISO 14229-2 P2* (enhanced response timing): how long an ECU may stay silent after a pending notice. */
         const val PENDING_BUDGET_MS = 5000L
-        const val PENDING_RETRY_DELAY_MS = 250L
+        /** One listening window for a late answer. */
+        const val PENDING_LISTEN_MS = 1000L
+        /** Listening windows in which a unit may keep saying it is busy before the request fails. */
+        const val MAX_PENDING_WINDOWS = 30
+        /** Times a read-only request is sent again after a pending notice. */
+        const val MAX_PENDING_REASKS = 3
+        /** Pause before asking again through an adapter that cannot listen. */
+        const val PENDING_RETRY_DELAY_MS = 1000L
         /** STN preset for pins 3/11: ISO 15765, 11-bit, 125 kbit/s unless `STPBR` says otherwise. */
         const val SECOND_BUS_PRESET = 53
         const val MS_CAN_BIT_RATE = 125_000
@@ -910,3 +1061,6 @@ class ElmLink(
         fun isRepeatable(payload: ByteArray): Boolean = payload.isNotEmpty() && ReadOnlyServices.isReadOnly(payload)
     }
 }
+
+/** A multi-frame answer of which only a part arrived. */
+class IncompleteAnswerException(message: String) : LinkException(message)

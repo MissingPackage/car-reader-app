@@ -26,6 +26,12 @@ interface SimEcu {
     val responseExtendedAddress: Int? get() = extendedAddress
 
     fun handle(request: ByteArray): List<ByteArray>
+
+    /**
+     * What the unit puts on the bus by itself since it was last asked: the answer it announced with a pending
+     * notice (`7F <sid> 78`), or another notice while it is still working. Taking them means they were sent.
+     */
+    fun lateAnswers(): List<ByteArray> = emptyList()
 }
 
 /** Simulated CAN buses: an adapter talks to one at a time. */
@@ -38,6 +44,9 @@ enum class SimBus { HS_CAN, SECOND_CAN }
 interface EcuBehavior {
     fun accepts(request: ByteArray): Boolean
     fun respond(request: ByteArray): List<ByteArray>
+
+    /** See [SimEcu.lateAnswers]. */
+    fun lateAnswers(): List<ByteArray> = emptyList()
 }
 
 /**
@@ -65,12 +74,15 @@ class ComposedEcu(
         return owner.respond(request)
     }
 
+    override fun lateAnswers(): List<ByteArray> = behaviors.flatMap { it.lateAnswers() }
+
     inline fun <reified T : EcuBehavior> behavior(): T? = behaviors.filterIsInstance<T>().firstOrNull()
 }
 
 /** ISO 14229 negative response codes the simulator uses. */
 object Nrcs {
     const val SERVICE_NOT_SUPPORTED = 0x11
+    const val BUSY_REPEAT_REQUEST = 0x21
     const val SUB_FUNCTION_NOT_SUPPORTED = 0x12
     const val INCORRECT_LENGTH = 0x13
     const val CONDITIONS_NOT_CORRECT = 0x22

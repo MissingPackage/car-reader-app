@@ -21,6 +21,12 @@ data class SimAdapterProfile(
      * only when that time is long enough ([SimTransport.PATIENT_TIMEOUT]).
      */
     val waitsForPending: Boolean = true,
+    /**
+     * With adaptive timing on (`ATAT1`/`ATAT2`, the default) the adapter ends its wait before a slow unit has sent
+     * every consecutive frame: only the first [adaptiveTimingKeepsFrames] frames of a long answer arrive. Null for
+     * an adapter that never does this. `ATAT0` cures it.
+     */
+    val adaptiveTimingKeepsFrames: Int? = null,
 ) {
     companion object {
         /** The app's own simulator identity: classified as SIMULATOR (certified) by the driver. */

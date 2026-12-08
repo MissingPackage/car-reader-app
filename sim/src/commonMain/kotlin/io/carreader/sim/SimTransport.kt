@@ -80,6 +80,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
     private var secondRate = SimScenario.MS_CAN_BIT_RATE
     /** `STCMM`: 0 receive only (default), 1 normal node (acknowledges), 2 receive all. */
     private var monitorMode = 0
+    private var adaptiveTiming = true
     private var monitoring = false
     private val swallow = ArrayList<String>()
     private val reject = ArrayList<String>()
@@ -207,6 +208,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         receiveFilter = null; fcHeader = null; fcData = null; fcMode = 0; timeout = 0x32
         bus = SimBus.HS_CAN; ceaTarget = null; cerReceive = TESTER; cafFormat = 0; cafTarget = 0
         secondRate = SimScenario.MS_CAN_BIT_RATE; monitorMode = 0; monitoring = false
+        adaptiveTiming = true
     }
 
     private fun at(c: String): List<String> {
@@ -215,6 +217,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         if (flag != null) {
             val on = flag.groupValues[2] != "0"
             when (flag.groupValues[1]) {
+                "AT" -> adaptiveTiming = on
                 "E" -> echo = on
                 "L" -> linefeeds = on
                 "S" -> spaces = on
@@ -324,9 +327,18 @@ class SimTransport(val scenario: SimScenario) : Transport {
         }
         val ids = scenario.backgroundTraffic[bus].orEmpty()
         val pad = scenario.canPadding.toByte()
-        return List(MONITOR_ROUNDS) { round ->
+        val traffic = List(MONITOR_ROUNDS) { round ->
             ids.map { id -> formatId(id, id > 0x7FF) + sep() + bytesText(ByteArray(8) { i -> if (i == 0) round.toByte() else pad }) }
         }.flatten()
+        // Units that announced an answer with a pending notice send it now. A listener sends no flow control, so
+        // of a long answer only the first frame comes; the unit gives up there and is idle again.
+        val late = scenario.ecus.filter { it.bus == bus }.flatMap { ecu ->
+            ecu.lateAnswers().map { answer ->
+                val first = segment(answer, ecu.responseExtendedAddress).first()
+                formatId(ecu.responseId, ecu.responseId > 0x7FF) + sep() + bytesText(first)
+            }
+        }
+        return traffic + late
     }
 
     /** `STCAF 0`, `STCAF 1,tt`, `STCAF 2,tt`. */
@@ -497,6 +509,14 @@ class SimTransport(val scenario: SimScenario) : Transport {
             // Under extended addressing the adapter drops frames that do not start with the byte it expects.
             if (ext != null && ecu.responseExtendedAddress != ext.second) continue
             var answers = ecu.handle(payload)
+            // An adapter that handles pending notices keeps listening until the unit has finished.
+            if (scenario.adapter.waitsForPending) {
+                var more = ecu.lateAnswers()
+                while (more.isNotEmpty()) {
+                    answers = answers + more
+                    more = ecu.lateAnswers()
+                }
+            }
             if (functional) answers = answers.filter { it.isEmpty() || it[0] != 0x7F.toByte() }
             if (!scenario.adapter.waitsForPending && timeout < PATIENT_TIMEOUT) {
                 // The adapter's timeout ends while the ECU is still working: everything after the notice is lost.
@@ -509,6 +529,11 @@ class SimTransport(val scenario: SimScenario) : Transport {
                 val frames = segment(a, ecu.responseExtendedAddress).map { Frame(ecu.responseId, it) }
                 if (frames.size > 1 && !flowControlReaches(ecu, extended)) {
                     messages += frames.take(1) // the ECU waits for a flow control frame that never comes
+                    break
+                }
+                val kept = scenario.adapter.adaptiveTimingKeepsFrames
+                if (kept != null && adaptiveTiming && frames.size > kept) {
+                    messages += frames.take(kept) // the adapter stopped waiting between two frames
                     break
                 }
                 messages += frames

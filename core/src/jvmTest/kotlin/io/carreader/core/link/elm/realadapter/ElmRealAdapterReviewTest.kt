@@ -363,4 +363,38 @@ class ElmRealAdapterReviewTest {
         assertEquals(2, t.sent.count { it == "22F187" })
         assertTrue("ATFCSD30000A" in t.sent, "sent ${t.sent}")
     }
+
+    /**
+     * An absent unit, probed with a 500 ms timeout: the adapter prints NO DATA only when its own 500 ms have run
+     * out, and a wireless link delivers that line later still. The driver must wait for it (adapter time plus a
+     * margin, worked out in one place) and report "no answer", not lose the race, resynchronize and misreport.
+     */
+    @Test
+    fun noDataThatArrivesAfterTheAdapterTimeoutIsStillNoAnswer() = runTest {
+        ignitionOn = true
+        var adapterTimeoutMs = 200L
+        val t = TimelineElm(vclock()).also { tr ->
+            tr.handler = { c ->
+                when {
+                    c.startsWith("ATST") -> { adapterTimeoutMs = c.removePrefix("ATST").toLong(16) * 4; listOf(0L to "OK\r\r>") }
+                    // The whole adapter timeout, then 250 ms in transit.
+                    c == "22F187" -> listOf(adapterTimeoutMs + 250 to "NO DATA\r\r>")
+                    c == "22F190" -> listOf(60L to "7E8 05 62 F1 90 41 42 00 00 \r\r>")
+                    else -> cloneHandler(c)
+                }
+            }
+        }
+        val link = ElmLink(t)
+        link.initialize()
+        val absent = link.request(EcuAddress(0x714, 0x77E), byteArrayOf(0x22, 0xF1.toByte(), 0x87.toByte()), RequestOptions(timeoutMs = 500))
+        assertTrue(absent.isEmpty())
+        assertEquals(1, t.sent.count { it == "22F187" })
+        val before = t.sent.size
+        // The next request gets its own answer, with no resynchronization in between.
+        val next = link.request(EcuAddress.OBD_ENGINE, byteArrayOf(0x22, 0xF1.toByte(), 0x90.toByte()), RequestOptions(timeoutMs = 500))
+        assertEquals(0x62, next.single().payload[0].toInt())
+        assertFalse(t.sent.drop(before).any { it == "ATE0" || it == " " }, "resynchronized: ${t.sent.drop(before)}")
+        assertEquals(500L, adapterTimeoutMs)
+        assertTrue(ElmLink.ADAPTER_MARGIN_MS >= 250)
+    }
 }

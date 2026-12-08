@@ -24,6 +24,12 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
  * Response pending: [pendingCount] `7F <sid> 78` messages precede each answer in the same exchange;
  * the first [pendingRepeats] requests get ONLY `7F <sid> 78` (the answer comes on a later re-send),
  * which exercises a driver that must re-issue the request.
+ *
+ * Deferred answers, what a slow real unit does: the first [deferredAnswers] requests get `7F <sid> 78` at once and
+ * the answer later, unasked ([lateAnswers]), after [latePendingNotices] further notices. An adapter that waits
+ * for pending answers delivers it in the same exchange; one that gave up only shows it to a listener. While the
+ * answer is outstanding the unit is busy: the same request again gets `7F <sid> 21` (busyRepeatRequest,
+ * [busyAnswers] counts them) [busyBeforeDone] times, after which the unit has finished unheard and answers anew.
  */
 class UdsEcu(
     val dids: Map<Int, ByteArray> = emptyMap(),
@@ -36,7 +42,19 @@ class UdsEcu(
     val availabilityMask: Int = 0xFF,
     var pendingCount: Int = 0,
     var pendingRepeats: Int = 0,
+    var deferredAnswers: Int = 0,
+    var latePendingNotices: Int = 0,
+    var busyBeforeDone: Int = 1,
 ) : EcuBehavior {
+    private var late: ByteArray? = null
+    private var lateSid = 0
+    private var noticesLeft = 0
+    private var busyLeft = 0
+
+    /** `7F <sid> 21` answers given to a request repeated while the unit was still working. */
+    var busyAnswers = 0
+        private set
+
     val dtcs = dtcs.toMutableList()
     var session = 0x01
         private set
@@ -47,6 +65,22 @@ class UdsEcu(
 
     override fun respond(request: ByteArray): List<ByteArray> {
         val sid = request.u8(0)
+        if (late != null && sid != 0x3E) {
+            if (busyLeft > 0) {
+                busyLeft--
+                busyAnswers++
+                return listOf(negative(sid, Nrcs.BUSY_REPEAT_REQUEST))
+            }
+            late = null // finished and sent its answer while nobody listened
+        }
+        if (deferredAnswers > 0 && sid != 0x3E) {
+            deferredAnswers--
+            late = answer(request) ?: return emptyList()
+            lateSid = sid
+            noticesLeft = latePendingNotices
+            busyLeft = busyBeforeDone
+            return listOf(negative(sid, Nrcs.RESPONSE_PENDING))
+        }
         if (pendingRepeats > 0 && sid != 0x3E) {
             pendingRepeats--
             return listOf(negative(sid, Nrcs.RESPONSE_PENDING))
@@ -54,6 +88,16 @@ class UdsEcu(
         val answer = answer(request) ?: return emptyList()
         if (sid == 0x3E || pendingCount == 0) return listOf(answer)
         return List(pendingCount) { negative(sid, Nrcs.RESPONSE_PENDING) } + listOf(answer)
+    }
+
+    override fun lateAnswers(): List<ByteArray> {
+        val answer = late ?: return emptyList()
+        if (noticesLeft > 0) {
+            noticesLeft--
+            return listOf(negative(lateSid, Nrcs.RESPONSE_PENDING))
+        }
+        late = null
+        return listOf(answer)
     }
 
     private fun answer(request: ByteArray): ByteArray? {

@@ -181,7 +181,8 @@ class ElmLinkTest {
         val t = stnAdapter().on("22F190", "7E8 03 7F 22 78")
         val link = ElmLink(t).also { it.initialize() }
         assertFailsWith<LinkException> { link.request(EcuAddress.OBD_ENGINE, "22 F1 90".hexToBytes()) }
-        assertTrue(t.sentCount("22F190") in 10..30)
+        // The request, then a bounded number of repeats: a unit that never finishes is not asked forever.
+        assertEquals(1 + ElmLink.MAX_PENDING_REASKS, t.sentCount("22F190"))
     }
 
     @Test
