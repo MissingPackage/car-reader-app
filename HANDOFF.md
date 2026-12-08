@@ -1,48 +1,60 @@
 # Handoff
 
-**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.7 (UI in English with an Italian translation; all other repo content in English) (2026-12-08): phase 1
-(standard OBD-II) + phase 2 for the VW group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus
-and Ford (docs/TOYOTA_FORD.md), Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check; field
-test pending on a VW Passat and an Audi Q5, no Stellantis, Toyota, Ford, Mercedes-Benz or smart car tested yet.
-**Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model.
-0.1.5, 0.1.6 (Mercedes-Benz / smart) and 0.1.7 (Ford MS-CAN, Toyota tire pressure monitor via CAN extended
-addressing) have not had their adversarial review yet (the owner runs it at the end of the batch).
+**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.8 (2026-12-08; UI in English with an
+Italian translation, all other repo content in English): phase 1 (standard OBD-II) + read-only phase 2 for the VW
+group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus and Ford (docs/TOYOTA_FORD.md),
+Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check. 0.1.8 fixes the findings of the
+adversarial review of 0.1.3-0.1.7 (one critical, five high, ten medium, thirteen low).
+**Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model,
+both written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
 
 ## State
-- main e144d82; release https://github.com/MissingPackage/car-reader-app/releases/tag/v0.1.0
-  (APK sha256 ad10a1cc4521fbf3da4a7224b735c320c092a47ea54066383583114a46a18038, signed with app/debug.keystore).
-- 251 JVM tests green (core, sim, brands/vag, app incl. 26 Paparazzi renders). Lint 0 errors.
-- Each batch had an adversarial review; all critical and important findings fixed.
+- Tests: JVM tests of core, sim and the six brand modules, app unit tests incl. Paparazzi renders (goldens are
+  not committed). The full command is in the README.
+- Builds handed out are release builds signed with a private key kept outside the repository (README, Build).
+- Licence: OBDb-derived tables are CC BY-SA 4.0; no licence chosen yet for the rest (LICENSES.md).
+
+## What 0.1.8 changed in behaviour
+- The second CAN bus (Ford, pins 3/11) and the Stellantis platform are chosen from what the driver measured by
+  listening; nothing is transmitted on a bus or with ids that were not verified first.
+- `10 03` only with a stated reason, once per unit, audited. Clearing fault codes reads and saves the records
+  first; KWP2000 fault memories are read and never cleared.
+- Mileage: "no differences found" needs two independent units besides the reference; copies of one network value
+  (Ford DD01) count once. Values are never clamped; a counter's ceiling is its field width.
+- Each value says how well its table row fits the car (`DataFit`); every brand is on `ObdbBrandModule`.
+- Texts have codes (`core/text`), the app translates by code.
 
 ## Toyota / Ford follow-ups
-- Done (2026-12-08): Ford MS-CAN via OBDLink MX/MX+/EX (`STP 53`, `EcuAddress.bus`), Toyota tire pressure
-  monitor 750/2A via CAN extended addressing (`EcuAddress.extendedAddress`, `STCAF` / `ATCEA`), 0x21 repeated after
-  "response pending". All verified on the simulator only.
-- Toyota units that refuse UDS 0x19: KWP2000 DTC service, no public source for its layout on CAN yet.
-- Real logs decide: Ford 726 DD01 as a dashboard value; whether old MS-CAN clusters answer 404C / 6180; that an
-  OBDLink prints the extended address byte with headers on (ELM327 datasheet says so); Toyota identification DIDs
-  on pre-2019 units.
+- Done (2026-12-08): Ford second bus via OBDLink MX/MX+/EX, bit rate measured by listening (`EcuAddress.bus`,
+  `VehicleContext.secondBus`), Toyota tire pressure monitor 750/2A via CAN extended addressing
+  (`EcuAddress.extendedAddress`, `STCAF` with `ATCEA` fallback). All verified on the simulator only.
+- Units that refuse UDS 0x19 with 0x11 are asked the ISO 14230-3 way (0x18); whether Toyota's older units answer
+  that form on CAN is not documented.
+- Real logs decide: Ford 726 DD01 as a dashboard value and whether the DD01 values elsewhere follow the cluster;
+  whether old MS-CAN clusters answer 404C / 6180; what pins 3/11 carry on each model; that an OBDLink prints the
+  extended address byte with headers on (ELM327 datasheet says so); Toyota identification DIDs on pre-2019 units.
 
 ## Mercedes-Benz / smart follow-ups
 - OBDb Mercedes data is thin: only rows not flagged `dbg` are bundled (12 models). The engine odometer copy (7E0
   DID 016B) is `dbg`, so the Mercedes mileage check has the cluster total only and no comparison.
 - smart: every OBDb row is `dbg`, so no live data and no counters; identification and DTCs only. Platform from VIN
   positions 4-6 (451 Mercedes-style, 453 Renault-based); unknown model or no VIN: no smart unit probed.
+- Citan / T-Class (model codes 415, 420) are Renault-built: OBD unit range only, no Mercedes table.
 - Real logs decide: Mercedes 016B and EQA/EQB units 624 / 662, 2021+ Mercedes on 11-bit CAN, smart 453 Renault
-  units' DTC and identification services; smart #1 / #3 (Geely) WMI and addresses.
+  units' DTC and identification services, smart 451 KWP2000 fault memory; smart #1 / #3 (Geely) WMI and addresses.
 
 ## Stellantis follow-ups
-- A real Stellantis log decides: platform choice for European FCA brands on 11-bit CAN, gateway behaviour
+- A real Stellantis log decides: what the listen on pins 6/14 finds on each platform, gateway behaviour
   (0x33/0x34 vs silence), whether PSA units answer the ISO F1xx identification DIDs.
 - Cluster (dashboard) and ABS/airbag addresses for PSA and FCA: no public source yet.
-- Migrate brands/vag to the shared core OBDb parser (core/brand/obdb, format 2) and tools/obdb generator.
 
 ## Next (in order)
 1. Collect the tester's shared logs (Passat, Q5). Check: adapter classification, protocol, VAG scan presence,
    0x78 handling, BLE GATT layout if BLE.
 2. Fix what the real logs show; add their traces as simulator scenarios (regression from real data).
-3. Follow-ups: extended-session caching for VAG live reads (2 ignored tests in UdsReviewTest), KWP2000/VW TP2.0 transport for pre-MQB cars (needs an EcuAddress transport field),
-   Paparazzi goldens are not committed (verify only works locally).
+3. Follow-ups: KWP2000/VW TP2.0 transport for pre-MQB cars (needs an EcuAddress transport field), model year for
+   European VINs (no public rule: position 10 is not reliable outside the VW group), Paparazzi goldens are not
+   committed (verify only works locally), a licence for the code.
 4. Phase 3 (writes) only after real-car evidence: per-brand gateway research (VW SFD) first.
 
 ## Fog
