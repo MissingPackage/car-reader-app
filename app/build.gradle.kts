@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.paparazzi)
 }
 
+/** A release signing value: Gradle property `carReader.<name>` or environment variable `CAR_READER_<NAME>`. */
+fun releaseSigning(name: String): String? =
+    providers.gradleProperty("carReader.$name").orNull
+        ?: providers.environmentVariable("CAR_READER_" + name.replace(Regex("([A-Z])"), "_$1").uppercase()).orNull
+
 android {
     namespace = "io.carreader.app"
     compileSdk = 35
@@ -12,24 +17,39 @@ android {
         applicationId = "io.carreader.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.1.7"
+        versionCode = 9
+        versionName = "0.1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
-        // Committed debug key: every machine signs debug builds the same way, so a new APK updates the
-        // installed app instead of failing with a signature conflict. Not a release key.
+        // Committed debug key, for development only: every machine signs debug builds the same way. Anyone can
+        // sign with it, so an APK given to other people is never a debug build.
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The key of the APKs that are handed out. It lives outside the repository: its location and passwords
+        // come from ~/.gradle/gradle.properties (carReader.keystore...) or the environment (CAR_READER_KEYSTORE...).
+        // Without it a release build stays unsigned and cannot be installed.
+        releaseSigning("keystore")?.let { store ->
+            create("release") {
+                storeFile = file(store)
+                storePassword = releaseSigning("keystorePassword")
+                keyAlias = releaseSigning("keyAlias")
+                keyPassword = releaseSigning("keyPassword")
+            }
+        }
     }
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("debug")
+        }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
