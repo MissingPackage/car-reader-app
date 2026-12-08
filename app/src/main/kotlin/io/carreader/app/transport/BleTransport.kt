@@ -69,7 +69,7 @@ class BleTransport(
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     connectSignal.complete(if (status == BluetoothGatt.GATT_SUCCESS) STATUS_DISCONNECTED else status)
                     pending?.signal?.complete(STATUS_DISCONNECTED)
-                    incoming.close(TransportException("The BLE adapter disconnected (GATT status $status)"))
+                    incoming.close(TransportException(TransportMessages.BLE_DISCONNECTED_STATUS.text(status)))
                 }
             }
         }
@@ -112,7 +112,7 @@ class BleTransport(
                 log.info("BLE connected to ${device.address} on attempt ${attempt + 1} of $CONNECT_ATTEMPTS")
                 return
             } catch (e: RetryableBleException) {
-                lastError = TransportException(e.message ?: "BLE connection failed", e)
+                lastError = TransportException(e.message ?: TransportMessages.BLE_FAILED.text(), e)
                 closeGatt()
                 if (attempt < CONNECT_ATTEMPTS - 1) {
                     log.info("BLE attempt ${attempt + 1} failed (${e.message}): retrying in $RETRY_DELAY_MS ms")
@@ -123,7 +123,7 @@ class BleTransport(
                 throw e
             }
         }
-        throw lastError ?: TransportException("BLE connection failed")
+        throw lastError ?: TransportException(TransportMessages.BLE_FAILED.text())
     }
 
     private suspend fun connectOnce() {
@@ -132,15 +132,15 @@ class BleTransport(
         mtu = DEFAULT_MTU
         val g = withContext(Dispatchers.Main) {
             device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
-        } ?: throw TransportException("This phone could not open a BLE connection")
+        } ?: throw TransportException(TransportMessages.BLE_CANNOT_OPEN.text())
         gatt = g
         val status = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { connectSignal.await() }
-            ?: throw RetryableBleException("The BLE adapter did not answer (timeout)")
-        if (status != BluetoothGatt.GATT_SUCCESS) throw RetryableBleException("BLE connection failed (GATT status $status)")
+            ?: throw RetryableBleException(TransportMessages.BLE_TIMEOUT.text())
+        if (status != BluetoothGatt.GATT_SUCCESS) throw RetryableBleException(TransportMessages.BLE_FAILED_STATUS.text(status))
 
         delay(SETTLE_MS)
         val discovered = gattMutex.withLock { operation(Op.DISCOVER_SERVICES, DISCOVERY_TIMEOUT_MS) { it.discoverServices() } }
-        if (discovered != BluetoothGatt.GATT_SUCCESS) throw RetryableBleException("BLE service discovery failed (status $discovered)")
+        if (discovered != BluetoothGatt.GATT_SUCCESS) throw RetryableBleException(TransportMessages.BLE_DISCOVERY_FAILED.text(discovered))
 
         val services = g.services.map { s ->
             GattServiceInfo(s.uuid, s.characteristics.map { GattCharInfo(it.uuid, it.properties) })
@@ -149,7 +149,7 @@ class BleTransport(
             log.info("BLE service ${svc.uuid}: " + svc.characteristics.joinToString { "${it.uuid} [${BleUartProfile.describeProperties(it.properties)}]" })
         }
         val selection = BleUartProfile.select(services)
-            ?: throw TransportException("No serial (UART) service found on this BLE device: is it an OBD adapter?")
+            ?: throw TransportException(TransportMessages.BLE_NO_UART.text())
         selectedProfile = selection
         log.info("BLE UART profile: service ${selection.service}, notify ${selection.notify}, write ${selection.write}")
         val service = g.getService(selection.service)
@@ -161,7 +161,7 @@ class BleTransport(
         log.info("BLE MTU $mtu (requested $REQUESTED_MTU, status $mtuStatus)")
 
         if (!g.setCharacteristicNotification(notifyChar, true)) {
-            throw TransportException("Could not enable notifications on the BLE adapter")
+            throw TransportException(TransportMessages.BLE_NO_NOTIFICATIONS.text())
         }
         notifyChar.getDescriptor(BleUartProfile.CCCD)?.let { cccd ->
             val value = if (notifyChar.properties and BleUartProfile.PROPERTY_NOTIFY != 0) {
@@ -171,7 +171,7 @@ class BleTransport(
             }
             val result = gattMutex.withLock { operation(Op.WRITE_DESCRIPTOR, DESCRIPTOR_TIMEOUT_MS) { writeDescriptorCompat(it, cccd, value) } }
             if (result != BluetoothGatt.GATT_SUCCESS) {
-                throw TransportException("Could not subscribe to the BLE adapter (status $result)")
+                throw TransportException(TransportMessages.BLE_NO_SUBSCRIPTION.text(result))
             }
         }
 
@@ -186,7 +186,7 @@ class BleTransport(
      * the stack refused to start it (busy), [STATUS_TIMEOUT] when no callback arrived. Call under [gattMutex].
      */
     private suspend fun operation(op: Op, timeoutMs: Long, start: (BluetoothGatt) -> Boolean): Int {
-        val g = gatt ?: throw TransportException("Not connected")
+        val g = gatt ?: throw TransportException(TransportMessages.NOT_CONNECTED.text())
         val p = PendingOp(op)
         pending = p
         try {
@@ -198,7 +198,7 @@ class BleTransport(
     }
 
     override suspend fun write(data: ByteArray) {
-        val characteristic = writeChar ?: throw TransportException("Not connected")
+        val characteristic = writeChar ?: throw TransportException(TransportMessages.NOT_CONNECTED.text())
         val chunkSize = (mtu - ATT_OVERHEAD).coerceAtLeast(DEFAULT_MTU - ATT_OVERHEAD)
         val type = if (writeWithResponse) {
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -219,8 +219,8 @@ class BleTransport(
                         status == BluetoothGatt.GATT_SUCCESS -> break
                         status == STATUS_TIMEOUT && !writeWithResponse -> break // queued locally, no ack expected
                         status == STATUS_NOT_STARTED && attempts++ < WRITE_RETRIES -> delay(BUSY_RETRY_MS)
-                        status == STATUS_DISCONNECTED -> throw TransportException("The BLE adapter disconnected")
-                        else -> throw TransportException("BLE write failed (status $status)")
+                        status == STATUS_DISCONNECTED -> throw TransportException(TransportMessages.BLE_DISCONNECTED.text())
+                        else -> throw TransportException(TransportMessages.BLE_WRITE_FAILED.text(status))
                     }
                 }
                 offset = end
@@ -229,7 +229,7 @@ class BleTransport(
     }
 
     override suspend fun read(timeoutMs: Long): ByteArray =
-        ChannelReader.read(incoming, timeoutMs, closedMessage = "BLE connection closed")
+        ChannelReader.read(incoming, timeoutMs, closedMessage = TransportMessages.BLE_CLOSED.text())
 
     override suspend fun close() {
         closeGatt()

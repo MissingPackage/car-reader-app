@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 8 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 19 of the 19 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,24 +18,24 @@ internal object ObdbMercedesCClass : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-60A|481|0001|||||CCLASS_ODO_IC|Trips|Odometer|0|24|0|0|||||16777215|||kilometers||22
-7E0|7E8|2017|||||CCLASS_RADIATOR_T|Engine|Radiator temperature|0|16|0|0|27|32|32||55327|||fahrenheit||22
-7E0|7E8|2030|||||CCLASS_FUEL_TANK_LEVEL|Fuel|Fuel tank level|0|16|0|0|0.099934824||||6549|||liters||22
-7E0|7E8|2071|||||CCLASS_FUEL_RAIL_P|Fuel|Fuel rail pressure|0|16|0|0|0.4998701||||32758|||kilopascal||22
-7E0|7E8|2095|||||CCLASS_EOT|Engine|Engine oil temperature|0|8|0|0|27|20|-54|-54|290|||fahrenheit||22
-7E1|7E9|30|||||CCLASS_TQ_CONV_SLIP|Transmission|Torque converter slip|8|8|0|0|||||255|||rpm||21
-7E1|7E9|30|||||CCLASS_CURRENT_GEAR|Transmission|Current gear|80|8|0|0|||||255|||scalar||21
-7E1|7E9|30|||||CCLASS_ATF_T_VAR_1|Transmission|Transmission fluid temperature, variant 1|88|8|0|0|9|5|-58|-58|401|||fahrenheit||21
-7E1|7E9|34|||||CCLASS_ATF_T_VAR_3|Transmission|Transmission fluid temperature, variant 3|72|16|1|0||10||-3276|3276|||celsius||21
-7E2|7EA|2001|||||CCLASS_TIRE_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||CCLASS_TIRE_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||CCLASS_TIRE_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||CCLASS_TIRE_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2002|||||CCLASS_LON_ACC|Orientation|Longitudinal acceleration|8|16|1|0||20000||-1.63|1.63|||gravity||22
-7E2|7EA|2002|||||CCLASS_LAT_ACC|Orientation|Lateral acceleration|24|16|1|0|15.625|1000||-512|511|||gravity||22
-7E2|7EA|2002|||||CCLASS_YAW_RATE|Orientation|Yaw rate|48|16|1|0|2|32767||-2|2|||radians||22
-7E2|7EA|2002|||||CCLASS_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0||10||-3276.8|3276.7|||degrees||22
-7E2|7EA|2002|||||CCLASS_MCYL_BRAKE_P|Control|Master brake cylinder pressure|96|16|1|0||65.35883831||-501.34|501.34|||bars||22
-7E2|7EA|2002|||||CCLASS_BRAKE_VACUUM_P|Control|Brake booster vacuum pressure|144|16|0|0||1000|||65|||bars||22
+60A|481|0001|||||CCLASS_ODO_IC|Trips|Odometer|0|24|0|0|||||16777215|||kilometers||22||2014|2012|
+7E0|7E8|2017|||||CCLASS_RADIATOR_T|Engine|Radiator temperature|0|16|0|0|27|32|32||55327|||fahrenheit||22||2015|2013|
+7E0|7E8|2030|||||CCLASS_FUEL_TANK_LEVEL|Fuel|Fuel tank level|0|16|0|0|0.099934824||||6549|||liters||22||2015|2013|
+7E0|7E8|2071|||||CCLASS_FUEL_RAIL_P|Fuel|Fuel rail pressure|0|16|0|0|0.4998701||||32758|||kilopascal||22||2015|2012|
+7E0|7E8|2095|||||CCLASS_EOT|Engine|Engine oil temperature|0|8|0|0|27|20|-54|-54|290|||fahrenheit||22||2015|2012|
+7E1|7E9|30|||||CCLASS_TQ_CONV_SLIP|Transmission|Torque converter slip|8|8|0|0|||||255|||rpm||21||2014|2012|
+7E1|7E9|30|||||CCLASS_CURRENT_GEAR|Transmission|Current gear|80|8|0|0|||||255|||scalar||21||2014|2012|
+7E1|7E9|30|||||CCLASS_ATF_T_VAR_1|Transmission|Transmission fluid temperature, variant 1|88|8|0|0|9|5|-58|-58|401|||fahrenheit||21||2014|2012|
+7E1|7E9|34|||||CCLASS_ATF_T_VAR_3|Transmission|Transmission fluid temperature, variant 3|72|16|1|0||10||-3276|3276|||celsius||21||2014|2012|
+7E2|7EA|2001|||||CCLASS_TIRE_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2001|||||CCLASS_TIRE_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2001|||||CCLASS_TIRE_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2001|||||CCLASS_TIRE_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2002|||||CCLASS_LON_ACC|Orientation|Longitudinal acceleration|8|16|1|0||20000||-1.63|1.63|||gravity||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2002|||||CCLASS_LAT_ACC|Orientation|Lateral acceleration|24|16|1|0|15.625|1000||-512|511|||gravity||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2002|||||CCLASS_YAW_RATE|Orientation|Yaw rate|48|16|1|0|2|32767||-2|2|||radians||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2002|||||CCLASS_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0||10||-3276.8|3276.7|||degrees||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2002|||||CCLASS_MCYL_BRAKE_P|Control|Master brake cylinder pressure|96|16|1|0||65.35883831||-501.34|501.34|||bars||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
+7E2|7EA|2002|||||CCLASS_BRAKE_VACUUM_P|Control|Brake booster vacuum pressure|144|16|0|0||1000|||65|||bars||22||2020|2001|2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013
 """
 }

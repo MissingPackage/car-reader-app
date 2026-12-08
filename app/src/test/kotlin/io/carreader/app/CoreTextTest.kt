@@ -1,6 +1,7 @@
 package io.carreader.app
 
 import io.carreader.app.ui.CoreText
+import io.carreader.app.transport.TransportMessages
 import io.carreader.app.ui.TextRes
 import io.carreader.brands.vag.VagBrandModule
 import io.carreader.brands.vag.VagEcus
@@ -8,6 +9,7 @@ import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.DtcDescriptions
 import io.carreader.core.obd2.DtcSource
 import io.carreader.core.obd2.StandardPids
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.uds.FailureTypes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -31,34 +33,11 @@ class CoreTextTest {
     }
 
     @Test
-    fun everyVagControlUnitHasALocalizedName() {
-        val missing = VagEcus.all.filter { CoreText.ecuNameRes(it.code, it.name) == null }.map { "${it.code} ${it.name}" }
-        assertEquals("VAG control units without a localized name", emptyList<String>(), missing)
-        assertEquals(TextRes(R.string.ecu_vag_01), CoreText.ecuNameRes("01", "Engine"))
-        // Same code from another brand with another name: not translated as a VAG unit.
-        assertNull(CoreText.ecuNameRes("01", "Powertrain"))
-    }
-
-    @Test
-    fun everyToyotaAndFordControlUnitAndNoteIsLocalized() {
-        val units = io.carreader.brands.toyota.ToyotaBrandModule.ALL_UNITS + io.carreader.brands.ford.FordBrandModule.ALL_UNITS +
-            io.carreader.brands.ford.FordBrandModule.MS_CAN_UNITS
-        val missing = units.filter { CoreText.ecuNameRes(it.code, it.name) == null }.map { "${it.code} ${it.name}" }
-        assertEquals("Toyota/Ford control units without a localized name", emptyList<String>(), missing)
-        for (note in listOf(io.carreader.brands.toyota.ToyotaBrandModule.CLUSTER_NOTE, io.carreader.brands.ford.FordBrandModule.MS_CAN_COUNTER_NOTE, io.carreader.brands.ford.FordBrandModule.MS_CAN_COUNTER_READ_NOTE)) {
-            assertTrue(note, CoreText.counterNoteRes(note) != null)
-        }
-    }
-
-    @Test
-    fun everyMercedesAndSmartControlUnitAndNoteIsLocalized() {
-        val units = io.carreader.brands.mercedes.MercedesBrandModule.ALL_UNITS +
-            io.carreader.brands.smart.SmartPlatform.entries.flatMap { it.units }
-        val missing = units.filter { CoreText.ecuNameRes(it.code, it.name) == null }.map { "${it.code} ${it.name}" }
-        assertEquals("Mercedes/smart control units without a localized name", emptyList<String>(), missing)
-        for (note in listOf(io.carreader.brands.mercedes.MercedesBrandModule.COUNTER_NOTE, io.carreader.brands.smart.SmartBrandModule.COUNTER_NOTE)) {
-            assertTrue(note, CoreText.counterNoteRes(note) != null)
-        }
+    fun controlUnitNamesAreTranslatedByTheirMessage() {
+        assertEquals(TextRes(R.string.unit_engine), CoreText.ecuNameRes("Engine"))
+        assertEquals(TextRes(R.string.ecu_vag_17), CoreText.ecuNameRes(VagEcus.INSTRUMENTS.name))
+        // A name no module declares is shown as it is.
+        assertNull(CoreText.ecuNameRes("Powertrain"))
     }
 
     @Test
@@ -73,44 +52,83 @@ class CoreTextTest {
     }
 
     @Test
+    fun remarksOnAValueAreTranslatedAndKeepTheNumber() {
+        // What a decoded value says beyond its number comes from the core as a message, not as English text.
+        val format = io.carreader.core.brand.SignalFormat(bitLength = 8, max = 100.0, unit = "percent")
+        val item = io.carreader.core.brand.ScaledDataItem("k", "n", 0x1234, format)
+        val over = item.decode(byteArrayOf(0xFF.toByte()))
+        assertEquals(io.carreader.core.obd2.ValueState.OUT_OF_RANGE, over.state)
+        assertEquals(TextRes(R.string.value_out_of_range, listOf("255 %")), CoreText.messageRes(over.text))
+        val gear = io.carreader.core.brand.ScaledDataItem("k", "n", 0x1234, io.carreader.core.brand.SignalFormat(bitLength = 8, enumMap = mapOf(1L to "D")))
+        assertEquals(TextRes(R.string.value_unknown_code, listOf("9")), CoreText.messageRes(gear.decode(byteArrayOf(9)).text))
+        val odd = io.carreader.core.brand.ScaledDataItem("k", "n", 0x1234, io.carreader.core.brand.SignalFormat(bitLength = 8, unit = "furlongs"))
+        assertEquals(TextRes(R.string.value_unknown_unit, listOf("7")), CoreText.messageRes(odd.decode(byteArrayOf(7)).text))
+        assertEquals(TextRes(R.string.value_unknown_unit_code, listOf("120000", "3")), CoreText.messageRes(CoreMessages.VALUE_UNKNOWN_UNIT_CODE.text(120000L, 3L)))
+        // A plain value is no message and is shown as it is.
+        assertNull(CoreText.messageRes(item.decode(byteArrayOf(50)).text))
+    }
+
+    @Test
     fun connectionAndTransportMessagesAreMapped() {
-        assertEquals(TextRes(R.string.msg_initializing), CoreText.messageRes("Initializing adapter"))
+        assertEquals(TextRes(R.string.msg_initializing), CoreText.messageRes(CoreMessages.INITIALIZING.text()))
         assertEquals(
             TextRes(R.string.msg_connection_lost, listOf(TextRes(R.string.msg_ble_disconnected))),
-            CoreText.messageRes("Connection lost: The BLE adapter disconnected"),
+            CoreText.messageRes(CoreMessages.CONNECTION_LOST.text(TransportMessages.BLE_DISCONNECTED.text())),
         )
         assertEquals(
             TextRes(R.string.msg_connection_lost, listOf("something new")),
             CoreText.messageRes("Connection lost: something new"),
         )
-        assertEquals(
-            TextRes(R.string.msg_no_answer_rounds, listOf("5")),
-            CoreText.messageRes("No answer from the car for 5 consecutive rounds (ignition off or adapter lost?)"),
-        )
-        assertEquals(TextRes(R.string.msg_ble_timeout), CoreText.messageRes("The BLE adapter did not answer (timeout)"))
+        assertEquals("something new", CoreText.lostCause("Connection lost: something new"))
+        assertEquals("not that message", CoreText.lostCause("not that message"))
+        assertEquals(TextRes(R.string.msg_no_answer_rounds, listOf("5")), CoreText.messageRes(CoreMessages.NO_ANSWER_ROUNDS.text(5)))
         assertEquals(
             TextRes(R.string.msg_wifi_unreachable, listOf("192.168.0.10:35000", "connect timed out")),
-            CoreText.messageRes("Cannot reach the Wi-Fi adapter at 192.168.0.10:35000 (connect timed out)"),
+            CoreText.messageRes(TransportMessages.WIFI_UNREACHABLE.text("192.168.0.10:35000", "connect timed out")),
         )
         assertEquals(
             TextRes(R.string.msg_bt_failed, listOf("OBDII", "secure SPP: read failed; insecure SPP: read failed")),
-            CoreText.messageRes("Bluetooth connection to OBDII failed (secure SPP: read failed; insecure SPP: read failed)"),
+            CoreText.messageRes(TransportMessages.BT_FAILED.text("OBDII", "secure SPP: read failed; insecure SPP: read failed")),
         )
+        // The status variant is not taken for the plain one, nor the other way round.
+        assertEquals(TextRes(R.string.msg_ble_disconnected_status, listOf("19")), CoreText.messageRes(TransportMessages.BLE_DISCONNECTED_STATUS.text(19)))
         assertNull(CoreText.messageRes("Something the app does not know"))
     }
 
     @Test
-    fun scanErrorsAreSplitAndMapped() {
-        assertEquals(listOf(TextRes(R.string.scan_error_failed)), CoreText.scanErrorRes("Scan failed"))
-        assertEquals(listOf(TextRes(R.string.note_vag_tp20)), CoreText.scanErrorRes(VagBrandModule.TP20_NOTE))
+    fun guardTextsAreMappedWithTheirValues() {
+        assertEquals(TextRes(R.string.check_battery, listOf("12.0")), CoreText.messageRes(CoreMessages.CHECK_BATTERY.text(12.0)))
+        assertEquals(TextRes(R.string.reason_moving, listOf("42")), CoreText.messageRes(CoreMessages.MOVING.text(42)))
+        // A check that could not run: its name and the cause are messages of their own.
+        assertEquals(
+            TextRes(R.string.reason_not_verified, listOf(TextRes(R.string.check_engine_off), TextRes(R.string.msg_ble_closed))),
+            CoreText.messageRes(CoreMessages.NOT_VERIFIED.text(CoreMessages.CHECK_ENGINE_OFF.text(), TransportMessages.BLE_CLOSED.text())),
+        )
+        assertEquals(
+            TextRes(R.string.reason_evidence_unreadable, listOf(TextRes(R.string.clear_memory_unreadable, listOf(TextRes(R.string.msg_no_response, listOf("714")))))),
+            CoreText.messageRes(CoreMessages.EVIDENCE_UNREADABLE.text(CoreMessages.CLEAR_MEMORY_UNREADABLE.text(CoreMessages.NO_RESPONSE.text("714")))),
+        )
+    }
+
+    @Test
+    fun scanErrorsAreMappedOneByOne() {
+        assertEquals(listOf(TextRes(R.string.scan_error_failed)), CoreText.scanErrorRes(listOf(CoreMessages.SCAN_FAILED.text())))
+        assertEquals(listOf(TextRes(R.string.note_vag_tp20)), CoreText.scanErrorRes(listOf(VagBrandModule.TP20_NOTE)))
         assertEquals(
             listOf(
                 TextRes(R.string.scan_error_identification, listOf("timeout; retry")),
                 TextRes(R.string.scan_error_dtcs, listOf(TextRes(R.string.msg_ble_closed))),
             ),
-            CoreText.scanErrorRes("Identification failed: timeout; retry; DTC read failed: BLE connection closed"),
+            CoreText.scanErrorRes(listOf(CoreMessages.IDENTIFICATION_FAILED.text("timeout; retry"), CoreMessages.DTC_READ_FAILED.text(TransportMessages.BLE_CLOSED.text()))),
         )
-        assertEquals(listOf(TextRes(R.string.scan_error_unsupported_protocol, listOf("KWP2000"))), CoreText.scanErrorRes("KWP2000 control units are not supported yet"))
+        assertEquals(
+            listOf(TextRes(R.string.scan_error_unsupported_protocol, listOf("KWP2000"))),
+            CoreText.scanErrorRes(listOf(CoreMessages.UNSUPPORTED_PROTOCOL.text("KWP2000"))),
+        )
+        assertEquals(
+            listOf(TextRes(R.string.scan_error_dtcs, listOf(TextRes(R.string.msg_negative_response, listOf("19", "33", "securityAccessDenied"))))),
+            CoreText.scanErrorRes(listOf(CoreMessages.DTC_READ_FAILED.text(CoreMessages.NEGATIVE_RESPONSE.text("19", "33", "securityAccessDenied")))),
+        )
     }
 
     @Test

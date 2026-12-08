@@ -1,14 +1,17 @@
 package io.carreader.core.brand
 
+import io.carreader.core.link.BusUnavailableException
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.DtcCodec
 import io.carreader.core.obd2.DtcDescriptions
 import io.carreader.core.obd2.DtcSource
 import io.carreader.core.obd2.LiveValue
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.uds.FailureTypes
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.NoResponseException
+import io.carreader.core.uds.SessionReason
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.uds.UdsDtcRecord
 import io.carreader.core.uds.UdsSession
@@ -39,8 +42,12 @@ data class IdentificationDid(val label: String, val did: Int, val format: IdForm
  * [ecuCatalog], [identificationDids], [dataCatalog] and optionally [describeManufacturerDtc]; the scan,
  * identification, DTC conversion and data reading algorithms live here.
  *
- * Reads work in the default session; the extended session (0x10 03) is opened only when the ECU refuses a
- * read with "not supported in active session" / "out of range", or when a [ScaledDataItem] requires it.
+ * Reads work in the default session. The extended session (0x10 03) is opened only where there is a stated reason
+ * ([SessionReason]): the unit answered "service / sub-function not supported in the active session" (0x7F, 0x7E),
+ * or the [ScaledDataItem] being read declares that it needs it. "Request out of range" (0x31) and "conditions not
+ * correct" (0x22) are the ordinary answers to an identifier a unit does not have: they never open a session. The
+ * session state belongs to the connection, not to one read ([UdsClient.enterExtendedSession]): a scan hands each
+ * unit back in the default session, and the session does the same when live data or the mileage check ends.
  */
 abstract class UdsBrandModule(
     private val genericText: GenericDtcText = GenericDtcText.Sae,
@@ -49,6 +56,9 @@ abstract class UdsBrandModule(
     protected abstract fun ecuCatalog(vehicle: VehicleContext): List<EcuDescriptor>
 
     protected abstract val identificationDids: List<IdentificationDid>
+
+    /** The labels of the identification values a scan can show (each a declared message). */
+    val identificationLabels: List<String> get() = identificationDids.map { it.label }
 
     protected abstract fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem>
 
@@ -84,7 +94,7 @@ abstract class UdsBrandModule(
 
     override suspend fun scan(ecu: EcuDescriptor, uds: UdsClient): EcuReport {
         if (ecu.protocol != EcuProtocol.UDS) {
-            return EcuReport(ecu, present = false, error = "${ecu.protocol} control units are not supported yet")
+            return EcuReport(ecu, present = false, error = CoreMessages.UNSUPPORTED_PROTOCOL.text(ecu.protocol))
         }
         val address = ecu.address
         val probe = (uds as? UdsTimeoutAdjustable)?.withTimeout(probeTimeoutMs) ?: uds
@@ -99,8 +109,11 @@ abstract class UdsBrandModule(
             null
         } catch (e: CancellationException) {
             throw e
+        } catch (e: BusUnavailableException) {
+            // The bus of this unit is not there or not reachable: the unit was not asked, which is not a failure.
+            return EcuReport(ecu, present = false, error = e.message)
         } catch (e: Exception) {
-            return EcuReport(ecu, present = false, error = "Probe failed: ${e.message}")
+            return EcuReport(ecu, present = false, error = CoreMessages.PROBE_FAILED.text(e.message))
         }
 
         val state = ScanState(uds, address)
@@ -110,24 +123,30 @@ abstract class UdsBrandModule(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            errors += "Identification failed: ${e.message}"
+            errors += CoreMessages.IDENTIFICATION_FAILED.text(e.message)
             emptyList()
         }
-        val dtcs = try {
+        var dtcError: String? = null
+        val faults = try {
             readDtcs(ecu, state)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            errors += "DTC read failed: ${e.message}"
-            emptyList()
+            dtcError = e.message ?: e::class.simpleName
+            errors += CoreMessages.DTC_READ_FAILED.text(e.message)
+            FaultRead(FaultMemory.UDS, emptyList())
         }
         if (state.extended) {
-            try { uds.startSession(address, UdsSession.DEFAULT) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            try { uds.leaveExtendedSession(address) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         return EcuReport(
-            ecu, present = true, identification = identification, dtcs = dtcs,
+            ecu, present = true, identification = identification, dtcs = faults.dtcs,
             error = errors.joinToString("; ").ifEmpty { null },
+            errors = errors,
             accessDenied = probeDenied || state.accessDenied,
+            dtcError = dtcError,
+            faultMemory = faults.memory,
+            memoryRecords = faults.records,
         )
     }
 
@@ -136,7 +155,7 @@ abstract class UdsBrandModule(
             return null // a service this module does not send
         }
         val state = ScanState(uds, ecu.address)
-        if ((item as? ScaledDataItem)?.requiredSession == UdsSession.EXTENDED.id) state.enterExtended()
+        if ((item as? ScaledDataItem)?.requiredSession == UdsSession.EXTENDED.id) state.enterExtended(SessionReason.DECLARED_BY_TABLE)
         return try {
             val data = state.withSessionFallback {
                 when (item.service) {
@@ -186,7 +205,10 @@ abstract class UdsBrandModule(
         return out
     }
 
-    private suspend fun readDtcs(ecu: EcuDescriptor, state: ScanState): List<Dtc> {
+    /** [dtcs] are the faults to show; [records] is everything the unit returned, with the status as sent. */
+    private class FaultRead(val memory: FaultMemory, val dtcs: List<Dtc>, val records: List<Dtc> = dtcs)
+
+    private suspend fun readDtcs(ecu: EcuDescriptor, state: ScanState): FaultRead {
         val masks = dtcStatusMasks(ecu).ifEmpty { listOf(0xFF) }
         var lastError: NegativeResponseException? = null
         for (mask in masks) {
@@ -194,13 +216,38 @@ abstract class UdsBrandModule(
                 state.withSessionFallback { state.uds.readDtcsByStatus(state.address, mask) }
             } catch (e: NegativeResponseException) {
                 if (e.nrc == NRC_OUT_OF_RANGE || e.nrc == NRC_INVALID_FORMAT) { lastError = e; continue }
+                // The unit does not know the UDS service at all: it speaks KWP2000 (units of the 2000s kept it
+                // on CAN). Its own answer says so, so it is asked the KWP2000 way.
+                if (e.nrc == NRC_SERVICE_NOT_SUPPORTED) return readKwpDtcs(ecu, state, e)
                 throw e
             }
             // Report only records with a fault bit (testFailed, ...ThisCycle, pending, confirmed, ...SinceLastClear):
             // many ECUs list every supported DTC as "not yet tested" (0x50) after a clear.
-            return records.filter { it.status and mask and FAULT_BITS != 0 }.map { toDtc(ecu, it) }
+            return FaultRead(
+                FaultMemory.UDS,
+                dtcs = records.filter { it.status and mask and FAULT_BITS != 0 }.map { toDtc(ecu, it) },
+                records = records.map { toDtc(ecu, it).copy(statusByte = it.rawStatus) },
+            )
         }
         throw lastError ?: IllegalStateException("No status mask accepted")
+    }
+
+    /**
+     * KWP2000 fault memory (service 0x18). The codes are shown; the KWP2000 status byte has another layout than
+     * the UDS one and is not interpreted, so these faults carry no state. When the unit refuses this service too,
+     * the UDS refusal [udsRefusal] is what the report shows.
+     */
+    private suspend fun readKwpDtcs(ecu: EcuDescriptor, state: ScanState, udsRefusal: NegativeResponseException): FaultRead {
+        val records = try {
+            state.uds.readKwpDtcs(state.address)
+        } catch (e: NegativeResponseException) {
+            throw udsRefusal
+        }
+        val dtcs = records.map { record ->
+            val code = DtcCodec.format(record.dtc)
+            Dtc(code = code, source = DtcSource.ECU, description = describeDtc(ecu, code, null), ecu = "${ecu.code} ${ecu.name}")
+        }
+        return FaultRead(FaultMemory.KWP2000, dtcs)
     }
 
     private fun toDtc(ecu: EcuDescriptor, record: UdsDtcRecord): Dtc {
@@ -224,11 +271,11 @@ abstract class UdsBrandModule(
         var accessDenied = false
             private set
 
-        suspend fun enterExtended(): Boolean {
+        suspend fun enterExtended(reason: SessionReason): Boolean {
             if (extended) return true
             if (extendedFailed) return false
             return try {
-                uds.startSession(address, UdsSession.EXTENDED)
+                uds.enterExtendedSession(address, reason)
                 extended = true
                 true
             } catch (e: CancellationException) {
@@ -243,7 +290,7 @@ abstract class UdsBrandModule(
             try {
                 block()
             } catch (e: NegativeResponseException) {
-                if (!extended && e.nrc in SESSION_NRCS && enterExtended()) block() else throw e
+                if (!extended && e.nrc in SESSION_NRCS && enterExtended(SessionReason.REQUESTED_BY_UNIT)) block() else throw e
             }
         } catch (e: NegativeResponseException) {
             if (recordRefusal && e.nrc in ACCESS_DENIED_NRCS) accessDenied = true
@@ -252,9 +299,14 @@ abstract class UdsBrandModule(
     }
 
     companion object {
+        private const val NRC_SERVICE_NOT_SUPPORTED = 0x11
         private const val NRC_INVALID_FORMAT = 0x13
         private const val NRC_OUT_OF_RANGE = 0x31
-        private val SESSION_NRCS = setOf(0x7F, 0x7E, 0x31, 0x22)
+        /**
+         * serviceNotSupportedInActiveSession and subFunctionNotSupportedInActiveSession: the only answers by which a
+         * unit says that another session is needed.
+         */
+        private val SESSION_NRCS = setOf(0x7F, 0x7E)
 
         /** ISO 14229-1 securityAccessDenied (0x33) and authenticationRequired (0x34, 2020 edition). */
         val ACCESS_DENIED_NRCS: Set<Int> = setOf(0x33, 0x34)

@@ -1,5 +1,7 @@
 package io.carreader.core.obd2
 
+import io.carreader.core.text.CoreMessages
+
 /**
  * Standard service 01 PIDs (SAE J1979 / ISO 15031-5). Formulas follow the public "OBD-II PIDs" table:
  * A, B, C, D are the data bytes after the PID echo.
@@ -24,8 +26,8 @@ object StandardPids {
             requireLength(data)
             val a = data[0].toInt() and 0xFF
             val b = data[1].toInt() and 0xFF
-            val s1 = states[a] ?: "Unknown ($a)"
-            return label(if (b == 0) s1 else "System 1: $s1; system 2: ${states[b] ?: "Unknown ($b)"}")
+            val s1 = states[a] ?: CoreMessages.VALUE_UNKNOWN_CODE.text(a)
+            return label(if (b == 0) s1 else "System 1: $s1; system 2: ${states[b] ?: CoreMessages.VALUE_UNKNOWN_CODE.text(b)}")
         }
     }
 

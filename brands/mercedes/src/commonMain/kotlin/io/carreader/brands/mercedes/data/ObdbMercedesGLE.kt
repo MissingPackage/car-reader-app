@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 17 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 22 of the 22 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,27 +18,27 @@ internal object ObdbMercedesGLE : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7E0|7E8|2030|||||GLE_FUEL_TANK_LEVEL|Fuel|Fuel tank level|0|16|0|0|0.099934824||||6549|||liters||22
-7E0|7E8|2071|||||GLE_FUEL_RAIL_P|Fuel|Fuel rail pressure|0|16|0|0|0.4998701||||32758|||kilopascal||22
-7E0|7E8|2095|||||GLE_EOT|Engine|Engine oil temperature|0|8|0|0|27|20|-54|-54|290|||fahrenheit||22
-7E1|7E9|0230|||||GLE_ATF_T_VAR_2|Transmission|Transmission fluid temperature, variant 2|88|8|0|0|9|5|-58|-58|401|||fahrenheit||22
-7E5||2005|||||GLE_AUX_V|Battery|12 V battery voltage|0|8|0|0|25.9|255|||25.9|||volts||22
-7E5||6050|||||GLE_HV_SOC|Battery|HV battery state of charge|0|16|0|0||100|||100|||percent||22
-7E5||6053|||||GLE_7E5_6053_RAW|Electrical|Power module read 6053, raw|0|16|0|0|||||65535|||scalar||22
-7E5||6071|||||GLE_7E5_6071_RAW|Electrical|Power module read 6071, raw|0|16|0|0|||||65535|||scalar||22
-7E5||6075|||||GLE_48V_V|Battery|48V system voltage|0|16|0|0||40|||1638.375|||volts||22
-7E5|7ED|2006|||||GLE_KLEMME_87_FEEDBACK|Engine|Terminal 87 feedback|0|16|0|0|19531|1000000|||1279|||volts||22
-7E5|7ED|3008|||||GLE_KLEMME_15_STAT|Engine|Terminal 15 status|7|1|0|0|||||1|||offon||22
-7E5|7ED|D027|||||GLE_KLEMME_87_STAT|Engine|Terminal 87 status|7|1|0|0|||||1|||offon||22
-7E2|7EA|2001|||||GLE_TIRE_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||GLE_TIRE_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||GLE_TIRE_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||GLE_TIRE_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2002|||||GLE_LON_ACC|Orientation|Longitudinal acceleration|8|16|1|0||20000||-1.63|1.63|||gravity||22
-7E2|7EA|2002|||||GLE_LAT_ACC|Orientation|Lateral acceleration|24|16|1|0|15.625|1000||-512|511|||gravity||22
-7E2|7EA|2002|||||GLE_YAW_RATE|Orientation|Yaw rate|48|16|1|0|2|32767||-2|2|||radians||22
-7E2|7EA|2002|||||GLE_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0||10||-3276.8|3276.7|||degrees||22
-7E2|7EA|2002|||||GLE_MCYL_BRAKE_P|Control|Master brake cylinder pressure|96|16|1|0||65.35883831||-501.34|501.34|||bars||22
-7E2|7EA|2002|||||GLE_BRAKE_VACUUM_P|Control|Brake booster vacuum pressure|144|16|0|0||1000|||65|||bars||22
+7E0|7E8|2030|||||GLE_FUEL_TANK_LEVEL|Fuel|Fuel tank level|0|16|0|0|0.099934824||||6549|||liters||22||2023|2021|
+7E0|7E8|2071|||||GLE_FUEL_RAIL_P|Fuel|Fuel rail pressure|0|16|0|0|0.4998701||||32758|||kilopascal||22||2023|2021|
+7E0|7E8|2095|||||GLE_EOT|Engine|Engine oil temperature|0|8|0|0|27|20|-54|-54|290|||fahrenheit||22||2023|2021|
+7E1|7E9|0230|||||GLE_ATF_T_VAR_2|Transmission|Transmission fluid temperature, variant 2|88|8|0|0|9|5|-58|-58|401|||fahrenheit||22||2023|2021|
+7E5||2005|||||GLE_AUX_V|Battery|12 V battery voltage|0|8|0|0|25.9|255|||25.9|||volts||22||2023|2019|2021
+7E5||6050|||||GLE_HV_SOC|Battery|HV battery state of charge|0|16|0|0||100|||100|||percent||22||2023|2019|2021
+7E5||6053|||||GLE_7E5_6053_RAW|Electrical|Power module read 6053, raw|0|16|0|0|||||65535|||scalar||22||2023|2019|2021
+7E5||6071|||||GLE_7E5_6071_RAW|Electrical|Power module read 6071, raw|0|16|0|0|||||65535|||scalar||22||2023|2019|2021
+7E5||6075|||||GLE_48V_V|Battery|48V system voltage|0|16|0|0||40|||1638.375|||volts||22||2023|2019|2021
+7E5|7ED|2006|||||GLE_KLEMME_87_FEEDBACK|Engine|Terminal 87 feedback|0|16|0|0|19531|1000000|||1279|||volts||22||2023|2021|
+7E5|7ED|3008|||||GLE_KLEMME_15_STAT|Engine|Terminal 15 status|7|1|0|0|||||1|||offon||22||2023|2021|
+7E5|7ED|D027|||||GLE_KLEMME_87_STAT|Engine|Terminal 87 status|7|1|0|0|||||1|||offon||22||2023|2021|
+7E2|7EA|2001|||||GLE_TIRE_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2023|2019|2021
+7E2|7EA|2001|||||GLE_TIRE_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2023|2019|2021
+7E2|7EA|2001|||||GLE_TIRE_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2023|2019|2021
+7E2|7EA|2001|||||GLE_TIRE_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2023|2019|2021
+7E2|7EA|2002|||||GLE_LON_ACC|Orientation|Longitudinal acceleration|8|16|1|0||20000||-1.63|1.63|||gravity||22||2023|2019|2021
+7E2|7EA|2002|||||GLE_LAT_ACC|Orientation|Lateral acceleration|24|16|1|0|15.625|1000||-512|511|||gravity||22||2023|2019|2021
+7E2|7EA|2002|||||GLE_YAW_RATE|Orientation|Yaw rate|48|16|1|0|2|32767||-2|2|||radians||22||2023|2019|2021
+7E2|7EA|2002|||||GLE_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0||10||-3276.8|3276.7|||degrees||22||2023|2019|2021
+7E2|7EA|2002|||||GLE_MCYL_BRAKE_P|Control|Master brake cylinder pressure|96|16|1|0||65.35883831||-501.34|501.34|||bars||22||2023|2019|2021
+7E2|7EA|2002|||||GLE_BRAKE_VACUUM_P|Control|Brake booster vacuum pressure|144|16|0|0||1000|||65|||bars||22||2023|2019|2021
 """
 }

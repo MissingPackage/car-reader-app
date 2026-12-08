@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/toyota/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 130 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax
+// flattened to one line per signal, 29-bit ids written in full. 451 of the 451 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.toyota.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,459 +18,459 @@ internal object ObdbToyotaCamry : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0, C1)
 
     private const val C0 = """
-700|708|0103|||||CAMRY_ENG_ODO_RAW|Trips|Odometer, in the cluster's unit|8|24|0|0|||||16777215|||scalar||22|
-700|708|0103|||||CAMRY_ENG_ODO_UNIT|Trips|Odometer unit|0|8|0|0||||||||scalar|1=Kilometers;2=Miles|22|
-700|708|1002|||||CAMRY_12V_V|Battery|Battery voltage|0|16|0|0|12.207|10000|||79|||volts||22|
-700|708|1017||2018|||CAMRY_INJ_VOL|Engine|Injection volume|0|16|0|0||3200|||20|||liters||22|
-700|708|1018|||||CAMRY_INJECTOR_PORT|Engine|Injector port|0|16|0|0||1000|||65.535|||milliseconds||22|
-700|708|1019|||||CAMRY_INJECTION|Engine|Injection|0|8|0|0||||||||scalar|1=Direct;2=Both|22|
-700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_IDLE_BANK_1|Engine|A/F ratio learned idle, bank 1|0|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_LOW_BANK_1|Engine|A/F ratio learned low, bank 1|8|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_MID_1_BANK_1|Engine|A/F ratio learned mid 1, bank 1|16|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_MID_2_BANK_1|Engine|A/F ratio learned mid 2, bank 1|24|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_HIGH_BANK_1|Engine|A/F ratio learned high, bank 1|32|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|1041|||||CAMRY_ECT_IGN|Engine|Engine coolant temperature, at ignition|0|8|0|0|62.5|100|-40|-40|119.375|||celsius||22|
-700|708|1041|||||CAMRY_ECT_INIT|Engine|Engine coolant temperature, initial|8|8|0|0|62.5|100|-40|-40|119.375|||celsius||22|
-700|708|1043||2018|||CAMRY_EWP_TARGET_VSS|Engine|Electric water pump target speed|0|8|0|0|25||||6375|||rpm||22|
-700|708|1043||2018|||CAMRY_EWP_RPM|Engine|Electric water pump RPM|8|8|0|0|25||||6375|||rpm||22|
-700|708|1046|||||CAMRY_COOLING_FAN_DUTY_RATIO|Engine|Cooling fan duty ratio|0|8|0|0|127.5|255|||127.5|||percent||22|
-700|708|1059|||||CAMRY_ACCEL_PEDAL|Control|Accelerator pedal|0|8|0|0||1.42|-28.873||100|||percent||22|
-700|708|105C||2018|||CAMRY_KNOCK_CORRECT_LEARNED_VALUE|Engine|Knock correction, learned value|0|16|0|0|312.5|10000|-1024|-1024|1023|||scalar||22|
-700|708|105C||2018|||CAMRY_KNOCK_FEEDBACK_VALUE|Engine|Knock feedback value|16|16|0|0|312.5|10000|-1024|-1024|1023|||scalar||22|
-700|708|105E||2018|||CAMRY_ECU_INTERNAL_T|Engine|Internal temperature|0|8|0|0|||-40|-40|215|||celsius||22|
-700|708|1062||2018|||CAMRY_EXHAUST_VVT_OCV_CONTROL_DUTY|Engine|Exhaust VVT oil control valve control duty|0|16|0|0|400|65535|||400|||percent||22|
-700|708|106A|||||CAMRY_FUEL_PUMP_DUTY_RATIO|Fuel|Fuel pump duty ratio|0|16|0|0|0.0609756098||||3996|||kilopascal||22|
-700|708|106C|||||CAMRY_DIST_SINCE_BAT_DISC|Battery|Distance since last battery cable disconnection|0|16|0|0|||||65535|||kilometers||22|
-700|708|106F||2018|||CAMRY_INTAKE_VVT_TARGET_ANGLE_B1|Engine|Intake VVT target angle B1|0|16|0|0|639.9|65535|||639.9|||degrees||22|
-700|708|1071||2018|||CAMRY_EXHAUST_VVT_TARGET_ANGLE_B1|Engine|Exhaust VVT target angle B1|0|16|0|0|639.9|65535|||639.9|||degrees||22|
-700|708|1074||2018|||CAMRY_EOP|Engine|Engine oil pressure|0|16|0|0|10|128|||5119.92|||kilopascal||22|
-700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_1|Engine|Idle spark advance control, cylinder 1|0|8|0|0|6.25|100|||15.9375|||degrees||22|
-700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_2|Engine|Idle spark advance control, cylinder 2|8|8|0|0|6.25|100|||15.9375|||degrees||22|
-700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_3|Engine|Idle spark advance control, cylinder 3|16|8|0|0|6.25|100|||15.9375|||degrees||22|
-700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_4|Engine|Idle spark advance control, cylinder 4|24|8|0|0|6.25|100|||15.9375|||degrees||22|
-700|708|107B||2018|||CAMRY_EOT|Engine|Intake air temperature|192|8|0|0|||-40|-40|215|||celsius||22|
-700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_1|Engine|Rough idle, cylinder 1|0|8|0|0|||||255|||degrees||22|
-700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_2|Engine|Rough idle, cylinder 2|8|8|0|0|||||255|||degrees||22|
-700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_3|Engine|Rough idle, cylinder 3|16|8|0|0|||||255|||degrees||22|
-700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_4|Engine|Rough idle, cylinder 4|24|8|0|0|||||255|||degrees||22|
-700|708|1087||2018|||CAMRY_INTAKE_VVT_CHANGE_ANGLE_BANK_1|Engine|Intake VVT change angle, bank 1|0|16|0|0|639.9|65535|||639.9|||degrees||22|
-700|708|1088||2016|||CAMRY_EXHAUST_VVT_ANGLE_B1|Engine|Exhaust VVT change angle, bank 1|0|16|0|0|639.9|65535|||639.9|||degrees||22|
-700|708|1089||2016|||CAMRY_EXHAUST_VVT_HOLD_LEARN_B1|Engine|Exhaust VVT hold learn value, bank 1|0|16|0|0|399.9|65535|||399.9|||percent||22|
-700|708|108A||2016|||CAMRY_VVT_IE_DUTY_RATIO_BANK_1|Engine|Variable valve timing duty ratio, bank 1|0|16|0|0|399.9|65535|-200|-200|199|||percent||22|
-700|708|108D||2016|||CAMRY_INTAKE_VVT_OVER_RET_LEARN_B1|Engine|Intake VVT most over-retarded learn value, bank 1|0|16|0|0|639.99|65535|||639.99|||degrees||22|
-700|708|108F||2016|||CAMRY_EXHAUST_VVT_OVER_ADV_LEARN_B1|Engine|Exhaust VVT timing most over-advanced learn value, bank 1|0|16|0|0|639.99|65535|||639.99|||degrees||22|
-700|708|10A2|||||CAMRY_AF_LEARN_IDLE_PORT_B1|Engine|A/F ratio learn value idle, bank 1|0|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|10A2|||||CAMRY_AF_LEARN_LOW_PORT_B1|Engine|A/F ratio learn value low, bank 1|8|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|10A2|||||CAMRY_AF_LEARN_MID1_PORT_B1|Engine|A/F ratio learn value mid.1, bank 1|16|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|10A2|||||CAMRY_AF_LEARN_MID2_PORT_B1|Engine|A/F ratio learn value mid.2, bank 1|24|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|10A2|||||CAMRY_AF_LEARN_HIGH_PORT_B1|Engine|A/F ratio learn value high, bank 1|32|8|0|0|100|255|-50|-50|50|||percent||22|
-700|708|10A5||2018|||CAMRY_MISFIRE_CNT|Engine|Misfire count, all cylinders|0|8|0|0|||||255|||scalar||22|
-700|708|10A7|||||CAMRY_MISFIRE_CYL1|Engine|Misfire count, cylinder 1|0|8|0|0|||||255|||scalar||22|
-700|708|10A7|||||CAMRY_MISFIRE_CYL2|Engine|Misfire count, cylinder 2|8|8|0|0|||||255|||scalar||22|
-700|708|10A7|||||CAMRY_MISFIRE_CYL3|Engine|Misfire count, cylinder 3|16|8|0|0|||||255|||scalar||22|
-700|708|10A7|||||CAMRY_MISFIRE_CYL4|Engine|Misfire count, cylinder 4|24|8|0|0|||||255|||scalar||22|
-700|708|10AA||2018|||CAMRY_MISFIRE_LOAD|Engine|Misfire load|0|8|0|0|510|255|||510|||percent||22|
-700|708|10AA||2018|||CAMRY_MISFIRE_RPM|Engine|Misfire RPM|24|8|0|0|6375|255|||6375|||rpm||22|
-700|708|10AA||2018|||CAMRY_MISFIRE_MARGIN|Engine|Misfire margin|32|8|0|0|||-128|-128|127|||rpm||22|
-700|708|10CD||2018|||CAMRY_LFP|Fuel|Low fuel pressure|0|16|0|0||10|-3276.8||3276.7|||kilopascal||22|
-700|708|15FA|||||CAMRY_ALT_DUTY_CYCLE|Engine|Alternator output duty cycle|0|16|0|0||164|||399|||percent||22|
-700|708|1620|||||CAMRY_AT_LOCK_UP_STATE|Transmission|Lock up state|7|1|0|0|||||1|||offon||22|
-700|708|1621|||||CAMRY_GEAR|Transmission|Gear|0|8|0|0|||||255|||scalar||22|
-700|708|1627|||||CAMRY_ATF_T_PAN_V3|Transmission|Transmission fluid temperature, pan var.3|0|16|0|0||256|-40|-40|215|||celsius||22|
-700|708|1F2F|||||CAMRY_FLI|Fuel|Fuel level|0|8|0|0|100|255|||100|||percent||22|
-700|708|1F3C||2018|||CAMRY_CAT_T_11|Engine.Catalyst|Catalyst temperature, bank 1 sensor 1|0|16|0|0||10|-40|-40|6513.5|||celsius||22|
-700|708|1F3E||2018|||CAMRY_CAT_T_12|Engine.Catalyst|Catalyst temperature, bank 1 sensor 2|0|16|0|0||10|-40|-40|6513.5|||celsius||22|
-700|708|1F46||2016|||CAMRY_AMBIENT_T|Climate|Ambient temperature|0|8|0|0|||-40|-40|215|||celsius||22|
-700|708|1F5C||2018|||CAMRY_EOT_V2|Engine|Engine oil temperature, variation 2|0|8|0|0|||-40|-40|215|||celsius||22|
-700|708|1F6D||2016|||CAMRY_HFP_TARGET|Fuel|High fuel pressure, target|8|16|0|0|10||||655350|||kilopascal||22|
-700|708|1F6D||2016|||CAMRY_HFP_ACTUAL|Fuel|High fuel pressure, actual|24|16|0|0|10||||655350|||kilopascal||22|
-700|708|1F6D||2016|||CAMRY_LOW_FUEL_PRESSURE|Fuel|Low fuel pressure|64|16|0|0|10||||655350|||kilopascal||22|
-700|708|2827||2016|||CAMRY_ELECTRIC_WATER_PUMP|Engine|Electric water pump|0|8|0|0|40||||10200|||rpm||22|
-700|708|2829||2016|||CAMRY_ELECTRIC_THERMOSTAT_DUTY_RATIO|Engine|Electric thermostat duty ratio|0|8|0|0|||||255|||percent||22|
-700|708|282C||2016|||CAMRY_COOLANT_VALVE_1_CLOSE|Engine|Coolant water route switching valve 1, closed?|15|1|0|0|||||1|||noyes||22|
-700|708|2843||2016|||CAMRY_VVT_IE_OPENING_ANGLE_BANK_1|Engine|Variable valve timing opening angle bank 1|0|8|0|0|||||255|||percent||22|
-700|708|2847||2016|||CAMRY_COOLANT_VALVE_2_CLOSE|Engine|Coolant water route switching valve 2, closed?|15|1|0|0|||||1|||noyes||22|
-700|708|2848||2018|||CAMRY_EOP_CONTROL_VALVE|Engine|Engine oil pressure control valve|0|16|0|0|0.0762939||||4999.9207|||milliamps||22|
-701|709|0103|||||CAMRY_ODO_RAW|Trips|Odometer, in the cluster's unit|8|24|0|0|||||16777215|||scalar||22|
-701|709|0103|||||CAMRY_ODO_UNIT|Trips|Odometer unit|0|8|0|0||||||||scalar|1=Kilometers;2=Miles|22|
-701|709|1620||2016|||CAMRY_LOCK_UP_STATE|Engine|Lock up state|7|1|0|0|||||1|||offon||22|
-701|709|1627||2018|||CAMRY_ATF_T_PAN|Transmission|Transmission fluid temperature, pan|0|16|0|0||256|-40|-40|215|||celsius||22|
-701|709|162B||2016|||CAMRY_ATF_THERMAL_DEGRAD_EST|Engine|Automatic transmission fluid thermal degradation estimate|0|16|0|0|||||65535|||scalar||22|
-750||2021|||||CAMRY_TID_1|Tires|Tire 1 position|0|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A
-750||2021|||||CAMRY_TID_2|Tires|Tire 2 position|8|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A
-750||2021|||||CAMRY_TID_3|Tires|Tire 3 position|16|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A
-750||2021|||||CAMRY_TID_4|Tires|Tire 4 position|24|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A
-750|758|16||2013|||CAMRY_TIRE_T_FL|Tires|Front left tire temperature|0|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16||2013|||CAMRY_TIRE_T_FR|Tires|Front right tire temperature|8|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16||2013|||CAMRY_TIRE_T_RL|Tires|Rear left tire temperature|16|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16||2013|||CAMRY_TIRE_T_RR|Tires|Rear right tire temperature|24|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16||2013|||CAMRY_TIRE_T_SPARE|Tires|Spare tire temperature|32|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|30||2013|||CAMRY_TIRE_P_FL|Tires|Front left tire pressure|0|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30||2013|||CAMRY_TIRE_P_FR|Tires|Front right tire pressure|8|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30||2013|||CAMRY_TIRE_P_RL|Tires|Rear left tire pressure|16|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30||2013|||CAMRY_TIRE_P_RR|Tires|Rear right tire pressure|24|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30||2013|||CAMRY_TIRE_P_SPARE|Tires|Spare tire pressure|32|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|1004|||||CAMRY_TT_1_750|Tires|Front right tire temperature|0|8|0|0|||-40|-30|100|-30||celsius||22|2A
-750|758|1004|||||CAMRY_TT_2_750|Tires|Rear right tire temperature|8|8|0|0|||-40|-30|100|-30||celsius||22|2A
-750|758|1004|||||CAMRY_TT_3_750|Tires|Front left tire temperature|16|8|0|0|||-40|-30|100|-30||celsius||22|2A
-750|758|1004|||||CAMRY_TT_4_750|Tires|Rear left tire temperature|24|8|0|0|||-40|-30|100|-30||celsius||22|2A
-750|758|1004|||||CAMRY_TT_5_750|Tires|Spare tire temperature|32|8|0|0|||-40|-30|100|-30||celsius||22|2A
-750|758|1005|||||CAMRY_TP_1|Tires|Front right tire pressure|8|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A
-750|758|1005|||||CAMRY_TP_2|Tires|Rear right tire pressure|24|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A
-750|758|1005|||||CAMRY_TP_3|Tires|Front left tire pressure|40|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A
-750|758|1005|||||CAMRY_TP_4|Tires|Rear left tire pressure|56|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A
-750|758|1005|||||CAMRY_TP_5|Tires|Spare tire pressure|72|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A
-780|788|04|||||CAMRY_BUCKLE_RS|Seatbelts|Buckle switch, right side|24|8|0|0|||||255|||scalar||21|
-780|788|04|||||CAMRY_BUCKLE_LS|Seatbelts|Buckle switch, left side|32|8|0|0|||||255|||scalar||21|
-7B0|7B8|03|||||CAMRY_TIRE_FR_SPD|Movement|Front right wheel speed|0|8|0|0|32|25|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||CAMRY_TIRE_FL_SPD|Movement|Front left wheel speed|8|8|0|0|32|25|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||CAMRY_TIRE_RR_SPD|Movement|Rear right wheel speed|16|8|0|0|32|25|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||CAMRY_TIRE_RL_SPD|Movement|Rear left wheel speed|24|8|0|0|32|25|||326.4|||kilometersPerHour||21|
-7B0|7B8|05|||||CAMRY_DECEL|Orientation|Deceleration|0|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21|
-7B0|7B8|05|||||CAMRY_DECEL_2|Orientation|Deceleration 2|8|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21|
-7B0|7B8|06|||||CAMRY_YAW_1|Orientation|Yaw rate, sensor 1|0|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|06|||||CAMRY_YAW_2|Orientation|Yaw rate, sensor 2|8|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|1D|||||CAMRY_RESERVOIR_WARNING_SW|ECU|Reservoir warning|1|1|0|0|||||1|||offon||21|
-7B0|7B8|1D|||||CAMRY_MAIN_IDLE_SW|ECU|Main idle|2|1|0|0|||||1|||offon||21|
-7B0|7B8|1F|||||CAMRY_STOP_LIGHT_SW|Lights|Stop light|0|1|0|0|||||1|||offon||21|
-7B0|7B8|1F|||||CAMRY_PARKING_BRAKE_SW|Control|Parking brake|1|1|0|0|||||1|||offon||21|
-7B0|7B8|21|||||CAMRY_VEHICLE_SPEED_7B0|Movement|Vehicle speed, 7B0|0|8|0|0|326.4|255|||326.4|||kilometersPerHour||21|
-7B0|7B8|3C|||||CAMRY_STOP_LIGHT_RELAY|Lights|Stop light relay|0|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||CAMRY_ABS_WARN|Control|Anti-lock braking system warning light|0|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||CAMRY_BRAKE_WARN|Control|Brake warning light|1|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||CAMRY_SLIP_WARN|Control|Slip indicator light|2|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||CAMRY_BUZZER|Control|Buzzer|3|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||CAMRY_ECB_WARN|Control|Electronic control brake warning light|6|1|0|0|||||1|||offon||21|
-7B0|7B8|42|||||CAMRY_FR_WHEEL_ACCELERATION|Movement|Front right wheel acceleration|0|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||CAMRY_FL_WHEEL_ACCELERATION|Movement|Front left wheel acceleration|8|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||CAMRY_RR_WHEEL_ACCELERATION|Movement|Rear right wheel acceleration|16|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||CAMRY_RL_WHEEL_ACCELERATION|Movement|Rear left wheel acceleration|24|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|46|||||CAMRY_ZP_DEC|Orientation|Zero point of deceleration|0|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|46|||||CAMRY_ZP_DEC2|Orientation|Zero point of deceleration 2|8|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|46|||||CAMRY_ZP_YAW|Orientation|Zero point of yaw rate|16|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|47|||||CAMRY_LAT_G|Orientation|Lateral g|0|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|47|||||CAMRY_LNG_G|Orientation|Forward and rearward g|8|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|47|||||CAMRY_YAW|Orientation|Yaw rate value|16|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|47|||||CAMRY_STEERING_ANGLE|Control|Steering angle value|24|16|0|0||10|-3276.8|-3276.8|3276.7|||degrees||21|
-7B0|7B8|5A|||||CAMRY_TRC_TRAC_CTRL|Control.Traction|Traction control, status|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||CAMRY_TRC_TRAC_ENGINE_CTRL|Control.Traction|Traction control, engine status|1|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||CAMRY_TRC_TRAC_BRAKE_CTRL|Control.Traction|Traction control, brake status|2|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||CAMRY_FR_WHEEL_VSC_CTRL|Control.Traction|Front right wheel vehicle stability control status|8|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||CAMRY_FL_WHEEL_VSC_CTRL|Control.Traction|Front left wheel vehicle stability control status|9|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||CAMRY_RR_WHEEL_VSC_CTRL|Control.Traction|Rear right wheel vehicle stability control status|10|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||CAMRY_RL_WHEEL_VSC_CTRL|Control.Traction|Rear left wheel vehicle stability control status|11|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_FR_WHEEL_ABS_CTRL|Tires|Front right wheel ABS status|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_FL_WHEEL_ABS_CTRL|Tires|Front left wheel ABS status|1|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_RR_WHEEL_ABS_CTRL|Tires|Rear right wheel ABS status|2|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_RL_WHEEL_ABS_CTRL|Tires|Rear left wheel ABS status|3|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_RR_WHEEL_EBD_CTRL|Tires|Rear right wheel electronic brake force distribution status|6|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_RL_WHEEL_EBD_CTRL|Tires|Rear left wheel electronic brake force distribution status|7|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_BA_CTRL|ECU|Brake assist status|11|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||CAMRY_PBA_CTRL|ECU|Predictive brake assist status|12|1|0|0|||||1|||offon||21|
-7B0|7B8|A1|||||CAMRY_ZERO_POINT_OF_YAW_RATE|Orientation|Zero point of yaw rate|0|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|A6|||||CAMRY_INSPECTION_MODE|ECU|Inspection mode|0|1|0|0|||||1|||offon||21|
-7B0|7B8|BC|||||CAMRY_HAZARD_SWITCH_HISTORY|Lights|Hazard switch history|2|1|0|0||||||||scalar|0=Incomplete;1=Complete|21|
-7B0|7B8|BE|||||CAMRY_FR_WHEEL_SPEED_OPEN|Movement|Front right wheel speed open|0|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_FL_WHEEL_SPEED_OPEN|Movement|Front left wheel speed open|1|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_RR_WHEEL_SPEED_OPEN|Movement|Rear right wheel speed open|2|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_RL_WHEEL_SPEED_OPEN|Movement|Rear left wheel speed open|3|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_YAW_RATE_OPEN|Orientation|Yaw rate open error?|5|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||CAMRY_DECELERATION_OPEN|Orientation|Deceleration open|6|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_MASTER_CYLINDER_OPEN|Engine|Master cylinder open|8|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_STROKE_OPEN|Engine|Stroke open|10|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_FR_WHEEL_CYLINDER_OPEN|Tires|Front right wheel cylinder open|12|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_ACCUMULATOR_OPEN|Engine|Accumulator open|16|1|0|0|||||1|||offon||21|
-7B0|7B8|BE|||||CAMRY_HV_COMMUNICATION_OPEN|Engine|HV communication open|17|1|0|0|||||1|||offon||21|
-7B0|7B8|1006|||||CAMRY_MASTER_CYL_TEMP|Engine|Master cylinder sensor temperature|0|8|0|0|||-80|-20|100|||celsius||22|
-7B3|7BB|1004|||||CAMRY_STEERING_ANGLE_7B3|Control|Steering angle|0|16|1|0|1.5|||-410|410|||degrees||22|
-7C0|7C8|12||2028|2017||CAMRY_TAIL_CANCEL_LIGHT|Lights|Tail cancel SW|2|1|0|0|||||1|||offon||21|
-7C0|7C8|12||2028|2017||CAMRY_P_SEATBELT_BUCKLE_LIGHT|Lights|P-seatbelt buckle SW|8|1|0|0|||||1|||offon||21|
-7C0|7C8|12||2028|2017||CAMRY_CHECK_ENGINE_LIGHT|Lights|Check engine SW|15|1|0|0|||||1|||offon||21|
-7C0|7C8|12||2028|2017||CAMRY_EOP_LIGHT|Lights|Oil pressure switch|35|1|0|0|||||1|||offon||21|
-7C0|7C8|13||2028|2017||CAMRY_BAT_V|Battery|Battery voltage|0|8|0|0||10|||25.5|||volts||21|
-7C0|7C8|21||2028|2017||CAMRY_VSS|Movement|Speed|0|8|0|0|||||255|||kilometersPerHour||21|
-7C0|7C8|23||2028|2017||CAMRY_ECT_7C0|Engine|Engine coolant temperature|0|8|0|0||2|||127.5|||celsius||21|
-7C0|7C8|29|||2017||CAMRY_FUEL_INPUT|Fuel|Fuel input|0|8|0|0|||||255|||liters||21|
-7C0|7C8|41||2028|2017||CAMRY_OIL_CHANGE_ODO|Fluids|Distance since oil change|0|8|0|0|2514600|15625|||41038.272|||kilometers||21|
-7C0|7C8|68||2028|2011||CAMRY_RHEOSTAT|Lights|Rheostat|0|8|0|0|||||255|||scalar||21|
-7C0|7C8|A1||2028|2017||CAMRY_KEY_REMIND_SOUND|Control|Key remind sound|0|8|0|0|||||255|||scalar||21|
-7C0|7C8|A7|||||CAMRY_SEAT_BELT_BEEP_DRIVER|Seatbelts|Seat belt beep, driver|0|1|0|0|||||1|||offon||21|
-7C0|7C8|A7|||||CAMRY_SEAT_BELT_BEEP_PASSENGER|Seatbelts|Seat belt beep, passenger|1|1|0|0|||||1|||offon||21|
-7C0|7C8|A7|||||CAMRY_SEAT_BELT_BEEP_REMINDER|Seatbelts|Seat belt beep, reminder|2|1|0|0|||||1|||offon||21|
-7C0|7C8|AC|||||CAMRY_REVERSE_BEEP|Seatbelts|Reverse beep|1|1|0|0|||||1|||onoff||21|
-7C0|7C8|1021|||||CAMRY_BATTERY_VOLTAGE_7C0|Electrical|B+ battery voltage|0|8|0|0||10|||20|0||volts||22|
-7C0|7C8|1022||2018|||CAMRY_FUEL_LEVEL|Fuel|Fuel level|0|16|0|0||100|||655.35||655.35|liters||22|
-7C4|7CC|21|||||CAMRY_CABIN_T|Climate|Cabin temperature|0|8|0|0|63.75|255|-6.5|-6.5|57.25|||celsius||21|
-7C4|7CC|22|||||CAMRY_AAT_7C4|Climate|Ambient air temperature|0|8|0|0|89.25|255|-23.3|-23.3|65.95|||celsius||21|
-7C4|7CC|24|||||CAMRY_SOLAR_DRIVER|Climate|Solar sensor, driver side|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|26|||||CAMRY_ECT|Engine|Engine coolant temperature|0|8|0|0|89.25|255|1.3|1.3|90.55|||celsius||21|
-7C4|7CC|29|||||CAMRY_T_DRIVER|Climate|Set temperature, driver side|0|8|0|0|||||255|||celsius||21|
-7C4|7CC|3C|||||CAMRY_BLOWER_MOTOR_SPEED_LEVEL|Climate|Blower motor speed level|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|3D|||||CAMRY_ADJUSTED_AMBIENT_T|Climate|Adjusted ambient temperature|0|8|0|0|81.6|255|-30.8|-30.8|50.8|||celsius||21|
-7C4|7CC|41|||||CAMRY_AIR_MIX_SERVO_TARG_D|Engine|Air mix servo target pulse, driver|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|41|||||CAMRY_AIR_MIX_SERVO_ACT_D|Engine|Air mix servo, actual pulse, d|8|8|0|0|||||255|||scalar||21|
-7C4|7CC|43|||||CAMRY_AIR_OUTLET_SERVO_PULSE_D|Climate|Air outlet servo pulse, driver|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|43|||||CAMRY_AIR_OUTLET_SERVO_ACTU_PULSE_D|Climate|Air outlet servo actual pulse, driver|8|8|0|0|||||255|||scalar||21|
-7C4|7CC|44|||||CAMRY_AIR_INLET_DAMPER_TARGET_PULSE|Climate|Air inlet damper target pulse|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|44|||||CAMRY_AIR_INLET_DAMPER_ACTUAL_PULSE|Climate|Air inlet damper actual pulse|8|8|0|0|||||255|||scalar||21|
-7C4|7CC|4B|||||CAMRY_EVAP_FIN_THERMISTOR|Climate|Evaporator fin thermistor|0|8|0|0|89.25|255|-29.7|-29.7|59.55|||celsius||21|
-7C4|7CC|4C|||||CAMRY_EVAPORATOR_TARGET_TEMP|Engine|Evaporator target temperature|0|16|0|0||100|-327.68|-327.68|327.67|||scalar||21|
-7C4|7CC|53|||||CAMRY_REGULATOR_P|Engine|Regulator pressure|0|8|0|0|375105|25500|-456.68|-456.68|3294|||kilopascal||21|
-7D0|7D8|62|||||CAMRY_PARKING_BRAKE_2|Control|Parking brake|6|1|0|0|||||1|||offon||21|
-7E0|7E8|01|||2011||CAMRY_CALCULATED_LOAD_7E0_V2|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_VEHICLE_LOAD_V2|Engine|Vehicle load|8|16|0|0|100|65535|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_MAF_V2|Engine|Mass air flow|24|16|0|0||100|||655.35|||gramsPerSecond||21|
-7E0|7E8|01|||2011||CAMRY_MAP_V2|Engine|Manifold absolute pressure|40|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01|||2011||CAMRY_INTAKE_AIR_V2|Engine|Intake air|48|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01|||2011||CAMRY_ATMOSPHERE_PRESSURE_V2|Engine|Atmosphere pressure|56|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01|||2011||CAMRY_COOLANT_TEMP_V2|Engine|Coolant temp|64|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01|||2011||CAMRY_ENGINE_SPEED_V2|Movement|Engine speed|72|16|0|0||4|||16383.75|||rpm||21|
-7E0|7E8|01|||2011||CAMRY_VEHICLE_SPEED_V2|Movement|Vehicle speed|88|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|01|||2011||CAMRY_ENGINE_RUN_TIME_V2|Engine|Engine run time|96|16|0|0|||||65535|||seconds||21|
-7E0|7E8|01|||2011||CAMRY_THROTTLE_SENSOR_POSITION_V2|Engine|Throttle sensor position|112|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_THROTTLE_SENSOR_VOLT_V2|Engine|Throttle sensor volt %, 1|120|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_THROTTL_SENSOR_2_VOLT_V2|Engine|Throttle sensor volt %, 2|128|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_ACCEL_SENS_NO_1_VOLT_V2|Engine|Accelerator sensor volt %, 1|136|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_ACCEL_SENS_NO_2_VOLT_V2|Engine|Accelerator sensor volt %, 2|144|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_THROTTLE_MOTOR_DUTY_V2|Engine|Throttle motor duty|152|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||2011||CAMRY_WARMUP_CYCLE_CLEARED_DTC_V2|Engine|Warm-up cycles since DTCs cleared|168|8|0|0|||||255|||scalar||21|
-7E0|7E8|01|||2011||CAMRY_TIME_AFTER_DTC_CLEARED_V2|Engine|Time since DTCs cleared|184|16|0|0|||||65535|||minutes||21|
-7E0|7E8|01|||2011||CAMRY_BATTERY_VOLTAGE_V2|Battery|Battery voltage|200|16|0|0||1000|||65.535|||volts||21|
-7E0|7E8|01||2012|||CAMRY_CALCULATED_LOAD_7E0|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_VEHICLE_LOAD|Engine|Vehicle load|8|16|0|0|100|65535|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_MAF|Engine|Mass air flow|24|16|0|0||100|||655.35|||gramsPerSecond||21|
-7E0|7E8|01||2012|||CAMRY_MAP|Engine|Manifold absolute pressure|40|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01||2012|||CAMRY_ATMOSPHERE_PRESSURE|Engine|Atmosphere pressure|48|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01||2012|||CAMRY_COOLANT_TEMP|Engine|Coolant temp|56|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01||2012|||CAMRY_ENGINE_SPEED|Movement|Engine speed|64|16|0|0||4|||16383.75|||rpm||21|
-7E0|7E8|01||2012|||CAMRY_VEHICLE_SPEED|Movement|Vehicle speed|80|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|01||2012|||CAMRY_ENGINE_RUN_TIME|Engine|Engine run time|88|16|0|0|||||65535|||seconds||21|
-7E0|7E8|01||2012|||CAMRY_THROTTLE_SENSOR_POSITION|Engine|Throttle sensor position|104|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_THROTTLE_SENSOR_VOLT|Engine|Throttle sensor volt %, 1|112|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_THROTTL_SENSOR_2_VOLT|Engine|Throttle sensor volt %, 2|120|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_ACCEL_SENS_NO_1_VOLT|Engine|Accelerator sensor volt %, 1|128|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_ACCEL_SENS_NO_2_VOLT|Engine|Accelerator sensor volt %, 2|136|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_THROTTLE_MOTOR_DUTY|Engine|Throttle motor duty|144|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01||2012|||CAMRY_WARMUP_CYCLE_CLEARED_DTC|Engine|Warm-up cycles since DTCs cleared|160|8|0|0|||||255|||scalar||21|
-7E0|7E8|01||2012|||CAMRY_TIME_AFTER_DTC_CLEARED|Engine|Time since DTCs cleared|176|16|0|0|||||65535|||minutes||21|
-7E0|7E8|01||2012|||CAMRY_BATTERY_VOLTAGE|Battery|Battery voltage|192|16|0|0||1000|||65.535|||volts||21|
-7E0|7E8|03|||||CAMRY_SHORT_FT_B1S1|Engine|Short FT B1S1|16|8|0|0|200|256|-100|-100|99.218|||percent||21|
-7E0|7E8|03|||||CAMRY_LONG_FT_B1S1|Engine|Long FT B1S1|24|8|0|0|200|256|-100|-100|99.218|||percent||21|
-7E0|7E8|03|||||CAMRY_IGN_ADVANCE|Engine|Ignition advance|32|8|0|0|||||255|||degrees||21|
-7E0|7E8|03|||||CAMRY_EVAP_PURGE_DUTY|Engine|EVAP purge duty|40|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|04|||||CAMRY_TARGET_AIR_FUEL_RATIO|Fuel|Target air-fuel ratio|0|16|0|0|1.99|65535|||1.99|||scalar||21|
-7E0|7E8|04|||||CAMRY_AF_LAMBDA_B1S1|Engine|AF lambda, bank 1 sensor 1|16|16|0|0|1.99|65535|||1.99|||scalar||21|
-7E0|7E8|04|||||CAMRY_AFS_VOLTAGE_B1S1|Battery|Air fuel sensor voltage, bank 1 sensor 1|32|16|0|0|7.99|65535|||7.99|||volts||21|
-7E0|7E8|04|||||CAMRY_AFS_CURRENT_B1S1|Engine|Air fuel sensor current, bank 1 sensor 1|64|16|0|0||256|-128|-128|127.99|||milliamps||21|
-7E0|7E8|04|||||CAMRY_O2S_B1S2|Engine|O2S, bank 1 sensor 2|80|8|0|0|5|1000|||1.275|||volts||21|
-7E0|7E8|05|||||CAMRY_CATALYST_T_B1S1|Engine|Catalyst temperature B1S1|16|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|05|||||CAMRY_CATALYST_T_B1S2|Engine|Catalyst temperature B1S2|32|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|06|||||CAMRY_MIL|DTCs|MIL|0|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_NUMBER_OF_EMISSION_DTC|DTCs|Number of emission DTC|1|7|0|0|||||127|||scalar||21|
-7E0|7E8|06|||||CAMRY_COMPLETE_PARTS_MONITOR_AVAIL|DTCs|Complete parts monitor_avail|13|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_FUEL_SYSTEM_MONITOR_AVAIL|DTCs|Fuel system monitor_avail|14|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_MISFIRE_MONITOR_AVAIL|DTCs|Misfire monitor_avail|15|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_EGR_VVT_MONITOR_AVAIL|DTCs|EGR/VVT monitor_avail|16|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_O2S_A_FS_HEATER_MONITOR_AVAIL|DTCs|O2S heater monitor_avail|17|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_O2S_A_FS_MONITOR_AVAIL|DTCs|O2S monitor_avail|18|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_A_C_MONITOR_AVAIL|DTCs|A/C monitor_avail|19|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_2ND_AIR_MONITOR_AVAIL|DTCs|2nd air monitor_avail|20|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_EVAP_MONITOR_AVAIL|DTCs|EVAP monitor_avail|21|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_HEATED_CATALYST_MONITOR_AVAIL|DTCs|Heated catalyst monitor_avail|22|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_CATALYST_MONITOR_AVAIL|DTCs|Catalyst monitor_avail|23|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_EGR_VVT_MONITOR_INCMPL|DTCs|EGR/VVT monitor_incmpl|24|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_O2S_A_FS_HEATER_MONITOR_INCMPL|DTCs|O2S heater monitor_incmpl|25|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_O2S_A_FS_MONITOR_INCMPL|DTCs|O2S monitor_incmpl|26|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_A_C_MONITOR_INCMPL|DTCs|A/C monitor_incmpl|27|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_2ND_AIR_MONITOR_INCMPL|DTCs|2nd air monitor_incmpl|28|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_EVAP_MONITOR_ICMPL|DTCs|EVAP monitor_icmpl|29|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_HEATED_CATALYST_MONITOR_INCMPL|DTCs|Heated catalyst monitor_incmpl|30|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_CATALYST_MONITOR_INCMPL|DTCs|Catalyst monitor_incmpl|31|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||CAMRY_MILON_RUN_DISTANCE|DTCs|MIL ON run distance|48|16|0|0|||||65535|||kilometers||21|
-7E0|7E8|06|||||CAMRY_RUNNING_TIME_FROM_MIL_ON|DTCs|Running time from MIL ON|64|16|0|0|||||65535|||minutes||21|
-7E0|7E8|07|||||CAMRY_LTFT1_21|Engine|Long-term fuel trim, bank 1|0|8|0|0|0.7809803922||-100|-100|99.15|||percent||21|
-7E0|7E8|0D|||||CAMRY_VSS_21|Engine|Vehicle speed|0|8|0|0|||||255|||kilometersPerHour||21|
+700|708|0103|||||CAMRY_ENG_ODO_RAW|Trips|Odometer, in the cluster's unit|8|24|0|0|||||16777215|||scalar||22||2027|2019|2021
+700|708|0103|||||CAMRY_ENG_ODO_UNIT|Trips|Odometer unit|0|8|0|0||||||||scalar|1=Kilometers;2=Miles|22||2027|2019|2021
+700|708|1002|||||CAMRY_12V_V|Battery|Battery voltage|0|16|0|0|12.207|10000|||79|||volts||22||2027|2017|
+700|708|1017||2018|||CAMRY_INJ_VOL|Engine|Injection volume|0|16|0|0||3200|||20|||liters||22||2027||
+700|708|1018|||||CAMRY_INJECTOR_PORT|Engine|Injector port|0|16|0|0||1000|||65.535|||milliseconds||22||2027|2017|
+700|708|1019|||||CAMRY_INJECTION|Engine|Injection|0|8|0|0||||||||scalar|1=Direct;2=Both|22||2027|2017|
+700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_IDLE_BANK_1|Engine|A/F ratio learned idle, bank 1|0|8|0|0|100|255|-50|-50|50|||percent||22||2027||
+700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_LOW_BANK_1|Engine|A/F ratio learned low, bank 1|8|8|0|0|100|255|-50|-50|50|||percent||22||2027||
+700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_MID_1_BANK_1|Engine|A/F ratio learned mid 1, bank 1|16|8|0|0|100|255|-50|-50|50|||percent||22||2027||
+700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_MID_2_BANK_1|Engine|A/F ratio learned mid 2, bank 1|24|8|0|0|100|255|-50|-50|50|||percent||22||2027||
+700|708|102A||2018|||CAMRY_A_F_RATIO_LEARNED_HIGH_BANK_1|Engine|A/F ratio learned high, bank 1|32|8|0|0|100|255|-50|-50|50|||percent||22||2027||
+700|708|1041|||||CAMRY_ECT_IGN|Engine|Engine coolant temperature, at ignition|0|8|0|0|62.5|100|-40|-40|119.375|||celsius||22||2027|2017|
+700|708|1041|||||CAMRY_ECT_INIT|Engine|Engine coolant temperature, initial|8|8|0|0|62.5|100|-40|-40|119.375|||celsius||22||2027|2017|
+700|708|1043||2018|||CAMRY_EWP_TARGET_VSS|Engine|Electric water pump target speed|0|8|0|0|25||||6375|||rpm||22||2027||
+700|708|1043||2018|||CAMRY_EWP_RPM|Engine|Electric water pump RPM|8|8|0|0|25||||6375|||rpm||22||2027||
+700|708|1046|||||CAMRY_COOLING_FAN_DUTY_RATIO|Engine|Cooling fan duty ratio|0|8|0|0|127.5|255|||127.5|||percent||22||2027|2017|
+700|708|1059|||||CAMRY_ACCEL_PEDAL|Control|Accelerator pedal|0|8|0|0||1.42|-28.873||100|||percent||22||2025|2018|2021
+700|708|105C||2018|||CAMRY_KNOCK_CORRECT_LEARNED_VALUE|Engine|Knock correction, learned value|0|16|0|0|312.5|10000|-1024|-1024|1023|||scalar||22||2027||
+700|708|105C||2018|||CAMRY_KNOCK_FEEDBACK_VALUE|Engine|Knock feedback value|16|16|0|0|312.5|10000|-1024|-1024|1023|||scalar||22||2027||
+700|708|105E||2018|||CAMRY_ECU_INTERNAL_T|Engine|Internal temperature|0|8|0|0|||-40|-40|215|||celsius||22||2027||
+700|708|1062||2018|||CAMRY_EXHAUST_VVT_OCV_CONTROL_DUTY|Engine|Exhaust VVT oil control valve control duty|0|16|0|0|400|65535|||400|||percent||22||2027||
+700|708|106A|||||CAMRY_FUEL_PUMP_DUTY_RATIO|Fuel|Fuel pump duty ratio|0|16|0|0|0.0609756098||||3996|||kilopascal||22||2027|2017|
+700|708|106C|||||CAMRY_DIST_SINCE_BAT_DISC|Battery|Distance since last battery cable disconnection|0|16|0|0|||||65535|||kilometers||22||2027|2017|
+700|708|106F||2018|||CAMRY_INTAKE_VVT_TARGET_ANGLE_B1|Engine|Intake VVT target angle B1|0|16|0|0|639.9|65535|||639.9|||degrees||22||2027||
+700|708|1071||2018|||CAMRY_EXHAUST_VVT_TARGET_ANGLE_B1|Engine|Exhaust VVT target angle B1|0|16|0|0|639.9|65535|||639.9|||degrees||22||2027||
+700|708|1074||2018|||CAMRY_EOP|Engine|Engine oil pressure|0|16|0|0|10|128|||5119.92|||kilopascal||22||2027||
+700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_1|Engine|Idle spark advance control, cylinder 1|0|8|0|0|6.25|100|||15.9375|||degrees||22||2027||
+700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_2|Engine|Idle spark advance control, cylinder 2|8|8|0|0|6.25|100|||15.9375|||degrees||22||2027||
+700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_3|Engine|Idle spark advance control, cylinder 3|16|8|0|0|6.25|100|||15.9375|||degrees||22||2027||
+700|708|1078||2018|||CAMRY_IDLE_SAC_CYL_4|Engine|Idle spark advance control, cylinder 4|24|8|0|0|6.25|100|||15.9375|||degrees||22||2027||
+700|708|107B||2018|||CAMRY_EOT|Engine|Intake air temperature|192|8|0|0|||-40|-40|215|||celsius||22||2025||
+700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_1|Engine|Rough idle, cylinder 1|0|8|0|0|||||255|||degrees||22||2025|2017|
+700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_2|Engine|Rough idle, cylinder 2|8|8|0|0|||||255|||degrees||22||2025|2017|
+700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_3|Engine|Rough idle, cylinder 3|16|8|0|0|||||255|||degrees||22||2025|2017|
+700|708|1084||2016|||CAMRY_ROUGH_IDLE_CYL_4|Engine|Rough idle, cylinder 4|24|8|0|0|||||255|||degrees||22||2025|2017|
+700|708|1087||2018|||CAMRY_INTAKE_VVT_CHANGE_ANGLE_BANK_1|Engine|Intake VVT change angle, bank 1|0|16|0|0|639.9|65535|||639.9|||degrees||22||2027||
+700|708|1088||2016|||CAMRY_EXHAUST_VVT_ANGLE_B1|Engine|Exhaust VVT change angle, bank 1|0|16|0|0|639.9|65535|||639.9|||degrees||22||2027|2017|
+700|708|1089||2016|||CAMRY_EXHAUST_VVT_HOLD_LEARN_B1|Engine|Exhaust VVT hold learn value, bank 1|0|16|0|0|399.9|65535|||399.9|||percent||22||2027|2017|
+700|708|108A||2016|||CAMRY_VVT_IE_DUTY_RATIO_BANK_1|Engine|Variable valve timing duty ratio, bank 1|0|16|0|0|399.9|65535|-200|-200|199|||percent||22||2027|2017|
+700|708|108D||2016|||CAMRY_INTAKE_VVT_OVER_RET_LEARN_B1|Engine|Intake VVT most over-retarded learn value, bank 1|0|16|0|0|639.99|65535|||639.99|||degrees||22||2027|2017|
+700|708|108F||2016|||CAMRY_EXHAUST_VVT_OVER_ADV_LEARN_B1|Engine|Exhaust VVT timing most over-advanced learn value, bank 1|0|16|0|0|639.99|65535|||639.99|||degrees||22||2027|2017|
+700|708|10A2|||||CAMRY_AF_LEARN_IDLE_PORT_B1|Engine|A/F ratio learn value idle, bank 1|0|8|0|0|100|255|-50|-50|50|||percent||22||2027|2019|
+700|708|10A2|||||CAMRY_AF_LEARN_LOW_PORT_B1|Engine|A/F ratio learn value low, bank 1|8|8|0|0|100|255|-50|-50|50|||percent||22||2027|2019|
+700|708|10A2|||||CAMRY_AF_LEARN_MID1_PORT_B1|Engine|A/F ratio learn value mid.1, bank 1|16|8|0|0|100|255|-50|-50|50|||percent||22||2027|2019|
+700|708|10A2|||||CAMRY_AF_LEARN_MID2_PORT_B1|Engine|A/F ratio learn value mid.2, bank 1|24|8|0|0|100|255|-50|-50|50|||percent||22||2027|2019|
+700|708|10A2|||||CAMRY_AF_LEARN_HIGH_PORT_B1|Engine|A/F ratio learn value high, bank 1|32|8|0|0|100|255|-50|-50|50|||percent||22||2027|2019|
+700|708|10A5||2018|||CAMRY_MISFIRE_CNT|Engine|Misfire count, all cylinders|0|8|0|0|||||255|||scalar||22||2027||
+700|708|10A7|||||CAMRY_MISFIRE_CYL1|Engine|Misfire count, cylinder 1|0|8|0|0|||||255|||scalar||22||2027|2017|
+700|708|10A7|||||CAMRY_MISFIRE_CYL2|Engine|Misfire count, cylinder 2|8|8|0|0|||||255|||scalar||22||2027|2017|
+700|708|10A7|||||CAMRY_MISFIRE_CYL3|Engine|Misfire count, cylinder 3|16|8|0|0|||||255|||scalar||22||2027|2017|
+700|708|10A7|||||CAMRY_MISFIRE_CYL4|Engine|Misfire count, cylinder 4|24|8|0|0|||||255|||scalar||22||2027|2017|
+700|708|10AA||2018|||CAMRY_MISFIRE_LOAD|Engine|Misfire load|0|8|0|0|510|255|||510|||percent||22||2027||
+700|708|10AA||2018|||CAMRY_MISFIRE_RPM|Engine|Misfire RPM|24|8|0|0|6375|255|||6375|||rpm||22||2027||
+700|708|10AA||2018|||CAMRY_MISFIRE_MARGIN|Engine|Misfire margin|32|8|0|0|||-128|-128|127|||rpm||22||2027||
+700|708|10CD||2018|||CAMRY_LFP|Fuel|Low fuel pressure|0|16|0|0||10|-3276.8||3276.7|||kilopascal||22||2027||
+700|708|15FA|||||CAMRY_ALT_DUTY_CYCLE|Engine|Alternator output duty cycle|0|16|0|0||164|||399|||percent||22||2025|2017|
+700|708|1620|||||CAMRY_AT_LOCK_UP_STATE|Transmission|Lock up state|7|1|0|0|||||1|||offon||22||2025|2017|
+700|708|1621|||||CAMRY_GEAR|Transmission|Gear|0|8|0|0|||||255|||scalar||22||2025|2017|
+700|708|1627|||||CAMRY_ATF_T_PAN_V3|Transmission|Transmission fluid temperature, pan var.3|0|16|0|0||256|-40|-40|215|||celsius||22||2025|2017|
+700|708|1F2F|||||CAMRY_FLI|Fuel|Fuel level|0|8|0|0|100|255|||100|||percent||22||2025|2019|2021
+700|708|1F3C||2018|||CAMRY_CAT_T_11|Engine.Catalyst|Catalyst temperature, bank 1 sensor 1|0|16|0|0||10|-40|-40|6513.5|||celsius||22||2027||
+700|708|1F3E||2018|||CAMRY_CAT_T_12|Engine.Catalyst|Catalyst temperature, bank 1 sensor 2|0|16|0|0||10|-40|-40|6513.5|||celsius||22||2027||
+700|708|1F46||2016|||CAMRY_AMBIENT_T|Climate|Ambient temperature|0|8|0|0|||-40|-40|215|||celsius||22||2027|2017|
+700|708|1F5C||2018|||CAMRY_EOT_V2|Engine|Engine oil temperature, variation 2|0|8|0|0|||-40|-40|215|||celsius||22||2027||
+700|708|1F6D||2016|||CAMRY_HFP_TARGET|Fuel|High fuel pressure, target|8|16|0|0|10||||655350|||kilopascal||22||2027|2017|
+700|708|1F6D||2016|||CAMRY_HFP_ACTUAL|Fuel|High fuel pressure, actual|24|16|0|0|10||||655350|||kilopascal||22||2027|2017|
+700|708|1F6D||2016|||CAMRY_LOW_FUEL_PRESSURE|Fuel|Low fuel pressure|64|16|0|0|10||||655350|||kilopascal||22||2027|2017|
+700|708|2827||2016|||CAMRY_ELECTRIC_WATER_PUMP|Engine|Electric water pump|0|8|0|0|40||||10200|||rpm||22||2027|2017|
+700|708|2829||2016|||CAMRY_ELECTRIC_THERMOSTAT_DUTY_RATIO|Engine|Electric thermostat duty ratio|0|8|0|0|||||255|||percent||22||2025|2017|
+700|708|282C||2016|||CAMRY_COOLANT_VALVE_1_CLOSE|Engine|Coolant water route switching valve 1, closed?|15|1|0|0|||||1|||noyes||22||2027|2017|
+700|708|2843||2016|||CAMRY_VVT_IE_OPENING_ANGLE_BANK_1|Engine|Variable valve timing opening angle bank 1|0|8|0|0|||||255|||percent||22||2027|2017|
+700|708|2847||2016|||CAMRY_COOLANT_VALVE_2_CLOSE|Engine|Coolant water route switching valve 2, closed?|15|1|0|0|||||1|||noyes||22||2025|2017|
+700|708|2848||2018|||CAMRY_EOP_CONTROL_VALVE|Engine|Engine oil pressure control valve|0|16|0|0|0.0762939||||4999.9207|||milliamps||22||2027||
+701|709|0103|||||CAMRY_ODO_RAW|Trips|Odometer, in the cluster's unit|8|24|0|0|||||16777215|||scalar||22||2025|2018|2021
+701|709|0103|||||CAMRY_ODO_UNIT|Trips|Odometer unit|0|8|0|0||||||||scalar|1=Kilometers;2=Miles|22||2025|2018|2021
+701|709|1620||2016|||CAMRY_LOCK_UP_STATE|Engine|Lock up state|7|1|0|0|||||1|||offon||22||2025|2017|
+701|709|1627||2018|||CAMRY_ATF_T_PAN|Transmission|Transmission fluid temperature, pan|0|16|0|0||256|-40|-40|215|||celsius||22||2025||
+701|709|162B||2016|||CAMRY_ATF_THERMAL_DEGRAD_EST|Engine|Automatic transmission fluid thermal degradation estimate|0|16|0|0|||||65535|||scalar||22||2025|2018|
+750||2021|||||CAMRY_TID_1|Tires|Tire 1 position|0|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A|2027|2024|
+750||2021|||||CAMRY_TID_2|Tires|Tire 2 position|8|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A|2027|2024|
+750||2021|||||CAMRY_TID_3|Tires|Tire 3 position|16|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A|2027|2024|
+750||2021|||||CAMRY_TID_4|Tires|Tire 4 position|24|8|0|0||||||||scalar|1=Front left;2=Front right;3=Rear left;4=Rear right|22|2A|2027|2024|
+750|758|16||2013|||CAMRY_TIRE_T_FL|Tires|Front left tire temperature|0|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2025||2016
+750|758|16||2013|||CAMRY_TIRE_T_FR|Tires|Front right tire temperature|8|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2025||2016
+750|758|16||2013|||CAMRY_TIRE_T_RL|Tires|Rear left tire temperature|16|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2025||2016
+750|758|16||2013|||CAMRY_TIRE_T_RR|Tires|Rear right tire temperature|24|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2025||2016
+750|758|16||2013|||CAMRY_TIRE_T_SPARE|Tires|Spare tire temperature|32|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2025||2016
+750|758|30||2013|||CAMRY_TIRE_P_FL|Tires|Front left tire pressure|0|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2027||2016,2025
+750|758|30||2013|||CAMRY_TIRE_P_FR|Tires|Front right tire pressure|8|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2027||2016,2025
+750|758|30||2013|||CAMRY_TIRE_P_RL|Tires|Rear left tire pressure|16|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2027||2016,2025
+750|758|30||2013|||CAMRY_TIRE_P_RR|Tires|Rear right tire pressure|24|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2027||2016,2025
+750|758|30||2013|||CAMRY_TIRE_P_SPARE|Tires|Spare tire pressure|32|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2027||2016,2025
+750|758|1004|||||CAMRY_TT_1_750|Tires|Front right tire temperature|0|8|0|0|||-40|-30|100|-30||celsius||22|2A|2027|2024|
+750|758|1004|||||CAMRY_TT_2_750|Tires|Rear right tire temperature|8|8|0|0|||-40|-30|100|-30||celsius||22|2A|2027|2024|
+750|758|1004|||||CAMRY_TT_3_750|Tires|Front left tire temperature|16|8|0|0|||-40|-30|100|-30||celsius||22|2A|2027|2024|
+750|758|1004|||||CAMRY_TT_4_750|Tires|Rear left tire temperature|24|8|0|0|||-40|-30|100|-30||celsius||22|2A|2027|2024|
+750|758|1004|||||CAMRY_TT_5_750|Tires|Spare tire temperature|32|8|0|0|||-40|-30|100|-30||celsius||22|2A|2027|2024|
+750|758|1005|||||CAMRY_TP_1|Tires|Front right tire pressure|8|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A|2027|2024|
+750|758|1005|||||CAMRY_TP_2|Tires|Rear right tire pressure|24|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A|2027|2024|
+750|758|1005|||||CAMRY_TP_3|Tires|Front left tire pressure|40|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A|2027|2024|
+750|758|1005|||||CAMRY_TP_4|Tires|Rear left tire pressure|56|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A|2027|2024|
+750|758|1005|||||CAMRY_TP_5|Tires|Spare tire pressure|72|8|0|0||4.125|-5.6969697||56.12|0||psi||22|2A|2027|2024|
+780|788|04|||||CAMRY_BUCKLE_RS|Seatbelts|Buckle switch, right side|24|8|0|0|||||255|||scalar||21||2025|2011|2013,2014,2015,2016,2017,2018,2019,2021
+780|788|04|||||CAMRY_BUCKLE_LS|Seatbelts|Buckle switch, left side|32|8|0|0|||||255|||scalar||21||2025|2011|2013,2014,2015,2016,2017,2018,2019,2021
+7B0|7B8|03|||||CAMRY_TIRE_FR_SPD|Movement|Front right wheel speed|0|8|0|0|32|25|||326.4|||kilometersPerHour||21||2023|2006|2008,2010,2016,2021
+7B0|7B8|03|||||CAMRY_TIRE_FL_SPD|Movement|Front left wheel speed|8|8|0|0|32|25|||326.4|||kilometersPerHour||21||2023|2006|2008,2010,2016,2021
+7B0|7B8|03|||||CAMRY_TIRE_RR_SPD|Movement|Rear right wheel speed|16|8|0|0|32|25|||326.4|||kilometersPerHour||21||2023|2006|2008,2010,2016,2021
+7B0|7B8|03|||||CAMRY_TIRE_RL_SPD|Movement|Rear left wheel speed|24|8|0|0|32|25|||326.4|||kilometersPerHour||21||2023|2006|2008,2010,2016,2021
+7B0|7B8|05|||||CAMRY_DECEL|Orientation|Deceleration|0|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21||2021|2010|2016,2017
+7B0|7B8|05|||||CAMRY_DECEL_2|Orientation|Deceleration 2|8|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21||2021|2010|2016,2017
+7B0|7B8|06|||||CAMRY_YAW_1|Orientation|Yaw rate, sensor 1|0|8|0|0|||-128|-128|127|||scalar||21||2021|2010|2016,2017
+7B0|7B8|06|||||CAMRY_YAW_2|Orientation|Yaw rate, sensor 2|8|8|0|0|||-128|-128|127|||scalar||21||2021|2010|2016,2017
+7B0|7B8|1D|||||CAMRY_RESERVOIR_WARNING_SW|ECU|Reservoir warning|1|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|1D|||||CAMRY_MAIN_IDLE_SW|ECU|Main idle|2|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|1F|||||CAMRY_STOP_LIGHT_SW|Lights|Stop light|0|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|1F|||||CAMRY_PARKING_BRAKE_SW|Control|Parking brake|1|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|21|||||CAMRY_VEHICLE_SPEED_7B0|Movement|Vehicle speed, 7B0|0|8|0|0|326.4|255|||326.4|||kilometersPerHour||21||2021|2006|2008,2010,2016,2017
+7B0|7B8|3C|||||CAMRY_STOP_LIGHT_RELAY|Lights|Stop light relay|0|1|0|0|||||1|||offon||21||2021|2010|2012,2014,2015,2016,2017
+7B0|7B8|3D|||||CAMRY_ABS_WARN|Control|Anti-lock braking system warning light|0|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|3D|||||CAMRY_BRAKE_WARN|Control|Brake warning light|1|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|3D|||||CAMRY_SLIP_WARN|Control|Slip indicator light|2|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|3D|||||CAMRY_BUZZER|Control|Buzzer|3|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|3D|||||CAMRY_ECB_WARN|Control|Electronic control brake warning light|6|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|42|||||CAMRY_FR_WHEEL_ACCELERATION|Movement|Front right wheel acceleration|0|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|42|||||CAMRY_FL_WHEEL_ACCELERATION|Movement|Front left wheel acceleration|8|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|42|||||CAMRY_RR_WHEEL_ACCELERATION|Movement|Rear right wheel acceleration|16|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|42|||||CAMRY_RL_WHEEL_ACCELERATION|Movement|Rear left wheel acceleration|24|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|46|||||CAMRY_ZP_DEC|Orientation|Zero point of deceleration|0|8|1|0||50||-2.56|2.54|||gravity||21||2021|2010|2016,2017
+7B0|7B8|46|||||CAMRY_ZP_DEC2|Orientation|Zero point of deceleration 2|8|8|1|0||50||-2.56|2.54|||gravity||21||2021|2010|2016,2017
+7B0|7B8|46|||||CAMRY_ZP_YAW|Orientation|Zero point of yaw rate|16|8|0|0|||-128|-128|127|||scalar||21||2021|2010|2016,2017
+7B0|7B8|47|||||CAMRY_LAT_G|Orientation|Lateral g|0|8|1|0||50||-2.56|2.54|||gravity||21||2021|2010|2016,2017
+7B0|7B8|47|||||CAMRY_LNG_G|Orientation|Forward and rearward g|8|8|1|0||50||-2.56|2.54|||gravity||21||2021|2010|2016,2017
+7B0|7B8|47|||||CAMRY_YAW|Orientation|Yaw rate value|16|8|0|0|||-128|-128|127|||scalar||21||2021|2010|2016,2017
+7B0|7B8|47|||||CAMRY_STEERING_ANGLE|Control|Steering angle value|24|16|0|0||10|-3276.8|-3276.8|3276.7|||degrees||21||2021|2010|2016,2017
+7B0|7B8|5A|||||CAMRY_TRC_TRAC_CTRL|Control.Traction|Traction control, status|0|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5A|||||CAMRY_TRC_TRAC_ENGINE_CTRL|Control.Traction|Traction control, engine status|1|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5A|||||CAMRY_TRC_TRAC_BRAKE_CTRL|Control.Traction|Traction control, brake status|2|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5A|||||CAMRY_FR_WHEEL_VSC_CTRL|Control.Traction|Front right wheel vehicle stability control status|8|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5A|||||CAMRY_FL_WHEEL_VSC_CTRL|Control.Traction|Front left wheel vehicle stability control status|9|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5A|||||CAMRY_RR_WHEEL_VSC_CTRL|Control.Traction|Rear right wheel vehicle stability control status|10|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5A|||||CAMRY_RL_WHEEL_VSC_CTRL|Control.Traction|Rear left wheel vehicle stability control status|11|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|5F|||||CAMRY_FR_WHEEL_ABS_CTRL|Tires|Front right wheel ABS status|0|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_FL_WHEEL_ABS_CTRL|Tires|Front left wheel ABS status|1|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_RR_WHEEL_ABS_CTRL|Tires|Rear right wheel ABS status|2|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_RL_WHEEL_ABS_CTRL|Tires|Rear left wheel ABS status|3|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_RR_WHEEL_EBD_CTRL|Tires|Rear right wheel electronic brake force distribution status|6|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_RL_WHEEL_EBD_CTRL|Tires|Rear left wheel electronic brake force distribution status|7|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_BA_CTRL|ECU|Brake assist status|11|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|5F|||||CAMRY_PBA_CTRL|ECU|Predictive brake assist status|12|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|A1|||||CAMRY_ZERO_POINT_OF_YAW_RATE|Orientation|Zero point of yaw rate|0|8|0|0|||-128|-128|127|||scalar||21||2012|2008|2010
+7B0|7B8|A6|||||CAMRY_INSPECTION_MODE|ECU|Inspection mode|0|1|0|0|||||1|||offon||21||2021|2011|2016,2017
+7B0|7B8|BC|||||CAMRY_HAZARD_SWITCH_HISTORY|Lights|Hazard switch history|2|1|0|0||||||||scalar|0=Incomplete;1=Complete|21||2021|2014|2016,2017
+7B0|7B8|BE|||||CAMRY_FR_WHEEL_SPEED_OPEN|Movement|Front right wheel speed open|0|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_FL_WHEEL_SPEED_OPEN|Movement|Front left wheel speed open|1|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_RR_WHEEL_SPEED_OPEN|Movement|Rear right wheel speed open|2|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_RL_WHEEL_SPEED_OPEN|Movement|Rear left wheel speed open|3|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_YAW_RATE_OPEN|Orientation|Yaw rate open error?|5|1|0|0|||||1|||noyes||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_DECELERATION_OPEN|Orientation|Deceleration open|6|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_MASTER_CYLINDER_OPEN|Engine|Master cylinder open|8|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_STROKE_OPEN|Engine|Stroke open|10|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_FR_WHEEL_CYLINDER_OPEN|Tires|Front right wheel cylinder open|12|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_ACCUMULATOR_OPEN|Engine|Accumulator open|16|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|BE|||||CAMRY_HV_COMMUNICATION_OPEN|Engine|HV communication open|17|1|0|0|||||1|||offon||21||2021|2006|2008,2010,2011,2016,2017
+7B0|7B8|1006|||||CAMRY_MASTER_CYL_TEMP|Engine|Master cylinder sensor temperature|0|8|0|0|||-80|-20|100|||celsius||22||2027|2024|
+7B3|7BB|1004|||||CAMRY_STEERING_ANGLE_7B3|Control|Steering angle|0|16|1|0|1.5|||-410|410|||degrees||22||2027|2024|
+7C0|7C8|12||2028|2017||CAMRY_TAIL_CANCEL_LIGHT|Lights|Tail cancel SW|2|1|0|0|||||1|||offon||21||2016|2006|2008,2010,2011
+7C0|7C8|12||2028|2017||CAMRY_P_SEATBELT_BUCKLE_LIGHT|Lights|P-seatbelt buckle SW|8|1|0|0|||||1|||offon||21||2016|2006|2008,2010,2011
+7C0|7C8|12||2028|2017||CAMRY_CHECK_ENGINE_LIGHT|Lights|Check engine SW|15|1|0|0|||||1|||offon||21||2016|2006|2008,2010,2011
+7C0|7C8|12||2028|2017||CAMRY_EOP_LIGHT|Lights|Oil pressure switch|35|1|0|0|||||1|||offon||21||2016|2006|2008,2010,2011
+7C0|7C8|13||2028|2017||CAMRY_BAT_V|Battery|Battery voltage|0|8|0|0||10|||25.5|||volts||21||2016|2006|2008,2010,2011
+7C0|7C8|21||2028|2017||CAMRY_VSS|Movement|Speed|0|8|0|0|||||255|||kilometersPerHour||21||2016|2006|2008,2010
+7C0|7C8|23||2028|2017||CAMRY_ECT_7C0|Engine|Engine coolant temperature|0|8|0|0||2|||127.5|||celsius||21||2016|2006|2008,2010
+7C0|7C8|29|||2017||CAMRY_FUEL_INPUT|Fuel|Fuel input|0|8|0|0|||||255|||liters||21||2016|2006|2008,2010
+7C0|7C8|41||2028|2017||CAMRY_OIL_CHANGE_ODO|Fluids|Distance since oil change|0|8|0|0|2514600|15625|||41038.272|||kilometers||21||2016|2006|2008,2010
+7C0|7C8|68||2028|2011||CAMRY_RHEOSTAT|Lights|Rheostat|0|8|0|0|||||255|||scalar||21||2010|2006|2008
+7C0|7C8|A1||2028|2017||CAMRY_KEY_REMIND_SOUND|Control|Key remind sound|0|8|0|0|||||255|||scalar||21||2016|2006|2008,2010
+7C0|7C8|A7|||||CAMRY_SEAT_BELT_BEEP_DRIVER|Seatbelts|Seat belt beep, driver|0|1|0|0|||||1|||offon||21||2016|2010|
+7C0|7C8|A7|||||CAMRY_SEAT_BELT_BEEP_PASSENGER|Seatbelts|Seat belt beep, passenger|1|1|0|0|||||1|||offon||21||2016|2010|
+7C0|7C8|A7|||||CAMRY_SEAT_BELT_BEEP_REMINDER|Seatbelts|Seat belt beep, reminder|2|1|0|0|||||1|||offon||21||2016|2010|
+7C0|7C8|AC|||||CAMRY_REVERSE_BEEP|Seatbelts|Reverse beep|1|1|0|0|||||1|||onoff||21||2014|2010|2012
+7C0|7C8|1021|||||CAMRY_BATTERY_VOLTAGE_7C0|Electrical|B+ battery voltage|0|8|0|0||10|||20|0||volts||22||2027|2018|2021
+7C0|7C8|1022||2018|||CAMRY_FUEL_LEVEL|Fuel|Fuel level|0|16|0|0||100|||655.35||655.35|liters||22||2027||
+7C4|7CC|21|||||CAMRY_CABIN_T|Climate|Cabin temperature|0|8|0|0|63.75|255|-6.5|-6.5|57.25|||celsius||21||2025|2010|2012,2014,2016,2017
+7C4|7CC|22|||||CAMRY_AAT_7C4|Climate|Ambient air temperature|0|8|0|0|89.25|255|-23.3|-23.3|65.95|||celsius||21||2025|2006|2008,2010,2016,2017
+7C4|7CC|24|||||CAMRY_SOLAR_DRIVER|Climate|Solar sensor, driver side|0|8|0|0|||||255|||scalar||21||2025|2010|2014,2016,2017
+7C4|7CC|26|||||CAMRY_ECT|Engine|Engine coolant temperature|0|8|0|0|89.25|255|1.3|1.3|90.55|||celsius||21||2025|2006|2008,2010,2016,2017
+7C4|7CC|29|||||CAMRY_T_DRIVER|Climate|Set temperature, driver side|0|8|0|0|||||255|||celsius||21||2014|2012|
+7C4|7CC|3C|||||CAMRY_BLOWER_MOTOR_SPEED_LEVEL|Climate|Blower motor speed level|0|8|0|0|||||255|||scalar||21||2025|2008|2010,2016,2017
+7C4|7CC|3D|||||CAMRY_ADJUSTED_AMBIENT_T|Climate|Adjusted ambient temperature|0|8|0|0|81.6|255|-30.8|-30.8|50.8|||celsius||21||2025|2006|2008,2010,2011,2016,2017
+7C4|7CC|41|||||CAMRY_AIR_MIX_SERVO_TARG_D|Engine|Air mix servo target pulse, driver|0|8|0|0|||||255|||scalar||21||2025|2006|2008,2009,2010,2011,2013,2014,2015,2016,2017,2018,2019,2021
+7C4|7CC|41|||||CAMRY_AIR_MIX_SERVO_ACT_D|Engine|Air mix servo, actual pulse, d|8|8|0|0|||||255|||scalar||21||2025|2006|2008,2009,2010,2011,2013,2014,2015,2016,2017,2018,2019,2021
+7C4|7CC|43|||||CAMRY_AIR_OUTLET_SERVO_PULSE_D|Climate|Air outlet servo pulse, driver|0|8|0|0|||||255|||scalar||21||2025|2006|2008,2010,2011,2016,2017
+7C4|7CC|43|||||CAMRY_AIR_OUTLET_SERVO_ACTU_PULSE_D|Climate|Air outlet servo actual pulse, driver|8|8|0|0|||||255|||scalar||21||2025|2006|2008,2010,2011,2016,2017
+7C4|7CC|44|||||CAMRY_AIR_INLET_DAMPER_TARGET_PULSE|Climate|Air inlet damper target pulse|0|8|0|0|||||255|||scalar||21||2025|2006|2008,2010,2016,2017
+7C4|7CC|44|||||CAMRY_AIR_INLET_DAMPER_ACTUAL_PULSE|Climate|Air inlet damper actual pulse|8|8|0|0|||||255|||scalar||21||2025|2006|2008,2010,2016,2017
+7C4|7CC|4B|||||CAMRY_EVAP_FIN_THERMISTOR|Climate|Evaporator fin thermistor|0|8|0|0|89.25|255|-29.7|-29.7|59.55|||celsius||21||2025|2006|2008,2010,2011,2016,2017
+7C4|7CC|4C|||||CAMRY_EVAPORATOR_TARGET_TEMP|Engine|Evaporator target temperature|0|16|0|0||100|-327.68|-327.68|327.67|||scalar||21||2025|2011|2016,2017
+7C4|7CC|53|||||CAMRY_REGULATOR_P|Engine|Regulator pressure|0|8|0|0|375105|25500|-456.68|-456.68|3294|||kilopascal||21||2025|2006|2008,2010,2011,2016,2017
+7D0|7D8|62|||||CAMRY_PARKING_BRAKE_2|Control|Parking brake|6|1|0|0|||||1|||offon||21||2025|2011|2015,2016,2017
+7E0|7E8|01|||2011||CAMRY_CALCULATED_LOAD_7E0_V2|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_VEHICLE_LOAD_V2|Engine|Vehicle load|8|16|0|0|100|65535|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_MAF_V2|Engine|Mass air flow|24|16|0|0||100|||655.35|||gramsPerSecond||21|||2006|
+7E0|7E8|01|||2011||CAMRY_MAP_V2|Engine|Manifold absolute pressure|40|8|0|0|||||255|||kilopascal||21|||2006|
+7E0|7E8|01|||2011||CAMRY_INTAKE_AIR_V2|Engine|Intake air|48|8|0|0|||-40|-40|215|||celsius||21|||2006|
+7E0|7E8|01|||2011||CAMRY_ATMOSPHERE_PRESSURE_V2|Engine|Atmosphere pressure|56|8|0|0|||||255|||kilopascal||21|||2006|
+7E0|7E8|01|||2011||CAMRY_COOLANT_TEMP_V2|Engine|Coolant temp|64|8|0|0|||-40|-40|215|||celsius||21|||2006|
+7E0|7E8|01|||2011||CAMRY_ENGINE_SPEED_V2|Movement|Engine speed|72|16|0|0||4|||16383.75|||rpm||21|||2006|
+7E0|7E8|01|||2011||CAMRY_VEHICLE_SPEED_V2|Movement|Vehicle speed|88|8|0|0|||||255|||kilometersPerHour||21|||2006|
+7E0|7E8|01|||2011||CAMRY_ENGINE_RUN_TIME_V2|Engine|Engine run time|96|16|0|0|||||65535|||seconds||21|||2006|
+7E0|7E8|01|||2011||CAMRY_THROTTLE_SENSOR_POSITION_V2|Engine|Throttle sensor position|112|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_THROTTLE_SENSOR_VOLT_V2|Engine|Throttle sensor volt %, 1|120|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_THROTTL_SENSOR_2_VOLT_V2|Engine|Throttle sensor volt %, 2|128|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_ACCEL_SENS_NO_1_VOLT_V2|Engine|Accelerator sensor volt %, 1|136|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_ACCEL_SENS_NO_2_VOLT_V2|Engine|Accelerator sensor volt %, 2|144|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_THROTTLE_MOTOR_DUTY_V2|Engine|Throttle motor duty|152|8|0|0|100|255|||100|||percent||21|||2006|
+7E0|7E8|01|||2011||CAMRY_WARMUP_CYCLE_CLEARED_DTC_V2|Engine|Warm-up cycles since DTCs cleared|168|8|0|0|||||255|||scalar||21|||2006|
+7E0|7E8|01|||2011||CAMRY_TIME_AFTER_DTC_CLEARED_V2|Engine|Time since DTCs cleared|184|16|0|0|||||65535|||minutes||21|||2006|
+7E0|7E8|01|||2011||CAMRY_BATTERY_VOLTAGE_V2|Battery|Battery voltage|200|16|0|0||1000|||65.535|||volts||21|||2006|
+7E0|7E8|01||2012|||CAMRY_CALCULATED_LOAD_7E0|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_VEHICLE_LOAD|Engine|Vehicle load|8|16|0|0|100|65535|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_MAF|Engine|Mass air flow|24|16|0|0||100|||655.35|||gramsPerSecond||21||2016||
+7E0|7E8|01||2012|||CAMRY_MAP|Engine|Manifold absolute pressure|40|8|0|0|||||255|||kilopascal||21||2016||
+7E0|7E8|01||2012|||CAMRY_ATMOSPHERE_PRESSURE|Engine|Atmosphere pressure|48|8|0|0|||||255|||kilopascal||21||2016||
+7E0|7E8|01||2012|||CAMRY_COOLANT_TEMP|Engine|Coolant temp|56|8|0|0|||-40|-40|215|||celsius||21||2016||
+7E0|7E8|01||2012|||CAMRY_ENGINE_SPEED|Movement|Engine speed|64|16|0|0||4|||16383.75|||rpm||21||2016||
+7E0|7E8|01||2012|||CAMRY_VEHICLE_SPEED|Movement|Vehicle speed|80|8|0|0|||||255|||kilometersPerHour||21||2016||
+7E0|7E8|01||2012|||CAMRY_ENGINE_RUN_TIME|Engine|Engine run time|88|16|0|0|||||65535|||seconds||21||2016||
+7E0|7E8|01||2012|||CAMRY_THROTTLE_SENSOR_POSITION|Engine|Throttle sensor position|104|8|0|0|100|255|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_THROTTLE_SENSOR_VOLT|Engine|Throttle sensor volt %, 1|112|8|0|0|100|255|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_THROTTL_SENSOR_2_VOLT|Engine|Throttle sensor volt %, 2|120|8|0|0|100|255|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_ACCEL_SENS_NO_1_VOLT|Engine|Accelerator sensor volt %, 1|128|8|0|0|100|255|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_ACCEL_SENS_NO_2_VOLT|Engine|Accelerator sensor volt %, 2|136|8|0|0|100|255|||100|||percent||21||2016||
+7E0|7E8|01||2012|||CAMRY_THROTTLE_MOTOR_DUTY|Engine|Throttle motor duty|144|8|0|0|100|255|||100|||percent||21||2016||
 """
 
     private const val C1 = """
-7E0|7E8|0E|||||CAMRY_SPARKADV_21|Engine|Ignition advance|0|8|0|0||2|-64|-64|63.5|||degrees||21|
-7E0|7E8|0F|||||CAMRY_IAT_21|Engine|Intake air temperature|0|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|10|||||CAMRY_MAF_21|Engine|Mass air flow|0|16|0|0||100|||655|||gramsPerSecond||21|
-7E0|7E8|11|||||CAMRY_THROTTLE_21|Engine|Throttle position|0|8|0|0|20|51|||100|||percent||21|
-7E0|7E8|21|||||CAMRY_CC_S|Cruise control|Cruise control speed|8|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|24|||||CAMRY_COMMUNICATION_WITH_HV|Climate|Communication with HV|2|1|0|0|||||1|||offon||21|
-7E0|7E8|24|||||CAMRY_COMMUNICATION_WITH_BRAKE|Control|Communication with brake|4|1|0|0|||||1|||offon||21|
-7E0|7E8|24|||||CAMRY_COMM_WITH_AIR_CONDITIONER|Climate|Communication with air conditioner|5|1|0|0|||||1|||offon||21|
-7E0|7E8|24|||||CAMRY_COMM_WITH_VALVEMATIC_COMM|Climate|Communication with valvematic|6|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_POWER_STEERING_SIGNAL|Control|Power steering|4|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_STOP_LIGHT_SWITCH|Lights|Stop light|5|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_CRUISE_CONTROL_LIVE_BRAKE_CANCEL_SWITCH|Control|Cruise control live brake cancel|6|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_STARTER_SIGNAL|Control|Starter signal|11|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_STARTER_CONTROL|Control|Starter control|12|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_ELECTRICAL_LOAD_SIGNAL_1|Control|Electrical load signal 1|16|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_ELECTRICAL_LOAD_SIGNAL_2|Control|Electrical load signal 2|17|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_P_RANGE|Control|Shift SW status, parking|24|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_R_RANGE|Control|Shift SW status, reverse|25|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_N_RANGE|Control|Shift SW status, neutral|26|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_D_RANGE|Control|Shift SW status, drive|27|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SPORTS_MODE_SELECTION_SW|Control|Sports mode selection|32|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SPORTS_SHIFT_UP_SW|Control|Sports shift up|33|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_SPORTS_SHIFT_DOWN_SW|Control|Sports shift down|34|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_PATTERN_SWITCH_PWR_M|Control|Pattern switch|42|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_NEUTRAL_POSITION_SW_SIGNAL|Control|Neutral position|53|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_TC_TERMINAL|Control|TC|61|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||CAMRY_A_C_COMPRESSOR|Control|A/C compressor|64|1|0|0|||||1|||offon||21|
-7E0|7E8|28||2010|||CAMRY_ODO_7E0|Trips|Odometer|0|24|0|0|||||16777215||16777215|kilometers||21|
-7E0|7E8|2E|||||CAMRY_EVAP_PURGE_DUTY_7E0|Engine|Evaporative purge duty|0|8|0|0|20|51|||100|||percent||21|
-7E0|7E8|31|||||CAMRY_VALVEMATIC_CURRENT|Engine|Valvematic current angle|0|16|0|0|5|512|||639.9|||degrees||21|
-7E0|7E8|37|||||CAMRY_INITIAL_ECT|Engine|Initial engine coolant temperature|0|8|0|0|531|850|-40|-40|119.3|||scalar||21|
-7E0|7E8|37|||||CAMRY_INITIAL_IAT|Engine|Initial intake air temperature|8|8|0|0|5|8|-40|-40|119|||celsius||21|
-7E0|7E8|37|||||CAMRY_KNOCK_CORRECT_LEARN|Engine|Knock correct learn value|16|16|0|0||32|-1024|-1024|1023|||degrees||21|
-7E0|7E8|37|||||CAMRY_KNOCK_ADJUST_7E0|Engine|Knock adjust|32|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21|
-7E0|7E8|37|||||CAMRY_KNOCK_FEEDBACK_7E0|Engine|Knock feedback|48|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21|
-7E0|7E8|37|||||CAMRY_EVAP_PURGE_FLOW|Engine|Evaporative purge flow|64|16|0|0|25|4096|||399.99|||percent||21|
-7E0|7E8|37|||||CAMRY_IG_OFF_ELAPSED_TIME|Engine|IG OFF elapsed time|80|16|0|0|10||||655350|||minutes||21|
-7E0|7E8|37|||||CAMRY_DIST_BATT_CABLE|Engine|Dist battery cable disconnect|96|16|0|0|||||65535|||kilometers||21|
-7E0|7E8|37|||||CAMRY_IMMOBILIZER_ON|Engine|Immobilizer communication on|120|1|0|0|||||1|||scalar||21|
-7E0|7E8|37|||||CAMRY_FUEL_CUT_7E0|Fuel|Fuel cut|121|1|0|0|||||1|||offon||21|
-7E0|7E8|37|||||CAMRY_CLOSED_THROTTLE_POS_ON|Engine|Closed throttle position switch on|125|1|0|0|||||1|||scalar||21|
-7E0|7E8|37|||||CAMRY_FC_TAU_ON|Engine|Fuel cut TAU on|127|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_ACIS_VSV_ON|Engine|Acoustic control induction system vacuum switching valve on|3|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_EVAP_PURGE_VSV_ON|Engine|Evaporative purge vacuum switching valve on|11|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_FUEL_PMP_SPD_STAT_ON|Fuel|Fuel pump/speed status on|14|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_VARIABLE_VLV_TIM_1_ON|Engine|Variable valve timing control status 1 on|22|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_TQ_CONV_TE1_ON|Transmission|Torque converter and TE1 on|30|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_ELEC_FAN_MOTOR_ON|Engine|Electric fan motor on|34|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_ACC_RELAY_ON|Engine|Accessory relay on|46|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||CAMRY_STARTER_RELAY_ON|Engine|Starter relay on|47|1|0|0|||||1|||scalar||21|
-7E0|7E8|3A|||||CAMRY_VALVEMATIC_TGT_ANG|Engine|Valvematic, target angle|0|16|0|0|5|512|||639.9|||degrees||21|
-7E0|7E8|3A|||||CAMRY_PURGE_CUT_VSV_DUTY|Engine|Purge cut vacuum switching valve duty, raw count|16|16|0|0|||||65535|||scalar||21|
-7E0|7E8|3A|||||CAMRY_F_HEATER_DUTY_B1S1|Engine|A/F heater duty bank 1 sensor 1, raw count|32|16|0|0|||||65535|||scalar||21|
-7E0|7E8|3A|||||CAMRY_O2_HEATER_CURR_VAL|Engine|O2 heater current val bank 1 sensor 2|48|16|0|0||13107|||4.999|||amps||21|
-7E0|7E8|3A|||||CAMRY_O2_HEATER_B1S2|Engine|O2 heater b1s2_active|68|1|0|0|||||1|||scalar||21|
-7E0|7E8|3C|||||CAMRY_INJ_VOL_CYL_1|Engine|Injection volume per 10 injections, cylinder 1|0|16|0|0||32000000|||0.002047|||liters||21|
-7E0|7E8|3C|||||CAMRY_INJ_DUR_CYL_1|Engine|Injection duration for cylinder 1|16|16|0|0||1000|||65.535|||milliseconds||21|
-7E0|7E8|3C|||||CAMRY_TOT_FT_1|Engine|Total fuel trim, bank 1|32|8|0|0|100|256|-50|-50|49.6|||percent||21|
-7E0|7E8|3E|||||CAMRY_CAT_T_B1S2|Engine|Catalyst temperature bank 1 sensor 2|0|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_SENS_OPEN_1|Engine|Throttle sensor open position 1|0|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_SENS_OPEN_2|Engine|Throttle sensor open position 2|8|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_ACCEL_FULLY_CLOSE_1|Movement|Accelerator fully close learn 1|16|8|0|0|125|256|||124.5|||degrees||21|
-7E0|7E8|41|||||CAMRY_ACCEL_FULLY_CLOSE_2|Movement|Accelerator fully close learn 2|24|8|0|0|125|256|||124.5|||degrees||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_POS_COMMAND|Engine|Throttle position command|32|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_ACCEL_POS|Movement|Accelerator position|40|16|0|0|25|4096|||399.9|||percent||21|
-7E0|7E8|41|||||CAMRY_BM_V|Battery|+BM voltage|56|16|0|0|5|4096|||79.998|||volts||21|
-7E0|7E8|41|||||CAMRY_ACCEL_SENS_OUT_1|Movement|Accelerator sensor out, number 1|72|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_ACCEL_SENS_OUT_2|Movement|Accelerator sensor out, number 2|80|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_POS_NUMBER_1|Engine|Throttle position, number 1|88|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_POS_NUMBER_2|Engine|Throttle position, number 2|96|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_REQUIRE_POS|Engine|Throttle require position|104|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_FULLY_CLOSE|Engine|Throttle fully close learn|112|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_MOTOR_DUTY_OPEN|Engine|Throttle motor duty, open|120|8|0|0|||||255|||percent||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_MOTOR_DUTY_CLOSE|Engine|Throttle motor duty, close|128|8|0|0|||||255|||percent||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_MOTOR|Engine|Throttle motor current|136|8|0|0|5|64|||19.9|||amps||21|
-7E0|7E8|41|||||CAMRY_SYSTEM_GUARD_ON|Engine|System guard on|144|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||CAMRY_OPEN_SIDE_ON|Engine|Open side malfunction on|145|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||CAMRY_ACTUATOR_POWER_SUP_ON|Engine|Actuator power supply on|146|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||CAMRY_ACCEL_IDLE_POS_ON|Movement|Accelerator idle position on|148|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||CAMRY_THROTTLE_IDLE_POS_ON|Engine|Throttle idle position on|149|1|0|0|||||1|||scalar||21|
-7E0|7E8|42|||||CAMRY_BAT_CURRENT|Battery|Battery current|0|16|0|0|50|13107|-125|-125|124.9|||amps||21|
-7E0|7E8|42|||||CAMRY_BAT_T|Battery|Battery temperature|16|16|0|0|||||6513.5|||celsius||21|
-7E0|7E8|42|||||CAMRY_ALT_VOL_NON_ACTIVE|Engine|Alt voltage - non active test|32|16|0|0|5|4096|||79.998|||volts||21|
-7E0|7E8|42|||||CAMRY_ALT_VOL_ACTIVE_TEST|Engine|Alt voltage - active test|48|16|0|0|5|4096|||79.998|||volts||21|
-7E0|7E8|42|||||CAMRY_ALTERNATOR_OUTPUT|Engine|Alternator output duty|64|16|0|0|25|4096|||399.9|||percent||21|
-7E0|7E8|44|||||CAMRY_VARIABLE_VLV_TIM_AIM_1|Engine|Variable valve timing aim angle 1, raw count|0|16|0|0|||||65535|||scalar||21|
-7E0|7E8|44|||||CAMRY_VARIABLE_VLV_TIM_OIL_1|Engine|Variable valve timing oil control valve duty 1|16|16|0|0|0.0061020829||||399|||percent||21|
-7E0|7E8|44|||||CAMRY_VARIABLE_VLV_TIM_1|Engine|Variable valve timing change angle 1|32|16|0|0|0.0097642481||||639|||degrees||21|
-7E0|7E8|45|||||CAMRY_MISFIRE_RPM_V2|Engine|Misfire RPM|8|8|0|0|25||||6375|||rpm||21|
-7E0|7E8|45|||||CAMRY_MISFIRE_LOAD_V2|Engine.Misfires|Misfire load|16|8|0|0|4|256|||3.98|||scalar||21|
-7E0|7E8|45|||||CAMRY_CYL1_MISFIRE_CNT|Engine.Misfires|Cylinder #1 misfire count|24|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||CAMRY_CYL2_MISFIRE_CNT|Engine.Misfires|Cylinder #2 misfire count|32|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||CAMRY_CYL3_MISFIRE_CNT|Engine.Misfires|Cylinder #3 misfire count|40|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||CAMRY_CYL4_MISFIRE_CNT|Engine.Misfires|Cylinder #4 misfire count|48|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||CAMRY_ALL_CYLINDERS_MISFIRE_CNT|Engine.Misfires|All cylinders misfire count|56|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||CAMRY_IGNITION_TRIG_CNT|Control|Ignition trigger count|64|16|0|0|||||65535|||scalar||21|
-7E0|7E8|45|||||CAMRY_MISFIRE_MARGIN_V2|Engine.Misfires|Misfire margin|80|8|0|0|||-128|-128|127|||percent||21|
-7E0|7E8|47|||||CAMRY_EGR_STEP_POSITION|Engine|Exhaust gas recirculation step position|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|49|||||CAMRY_REQ_ENG_TQ|Engine|Requested engine torque|0|16|0|0||4|||16383|||scalar||21|
-7E0|7E8|49|||||CAMRY_HIGH_V_TGT_RPM|Movement|High voltage, target engine speed|16|8|0|0|25||||6375|||rpm||21|
-7E0|7E8|49|||||CAMRY_ACT_ENG_TQ|Engine|Actual engine torque|24|16|0|0|||-32768|-32768|32767|||newtonMeters||21|
-7E0|7E8|49|||||CAMRY_ENG_RUN_TIME_UP_255|Engine|Engine run time, up to 255 sec. only|40|8|0|0|||||255|||seconds||21|
-7E0|7E8|49|||||CAMRY_REQ_ENG_RUN_TIME|Engine|Request engine run time|48|8|0|0||10|||25.5|||seconds||21|
-7E0|7E8|49|||||CAMRY_JUDGE_TIME_ENG_IGN|Engine|Judge time engine ignition|56|8|0|0||10|||25.5|||seconds||21|
-7E0|7E8|49|||||CAMRY_JUDGE_TIME_ENG|Engine|Judge time engine output|64|8|0|0||10|||25.5|||seconds||21|
-7E0|7E8|49|||||CAMRY_IDLE_SPD_CTRL_L_S|Engine|Idle speed control learning value, l/s|72|16|0|0|0.0012206912||||79.99|||scalar||21|
-7E0|7E8|49|||||CAMRY_ENG_INDEPENDENT_CTRL|Engine|Engine independent control|88|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||CAMRY_REQ_WARM_UP|Engine|Request warm-up|89|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||CAMRY_RACING_OPERATION|Engine|Racing operation|90|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||CAMRY_ENG_INDEPENDENT|Engine|Engine independent|91|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||CAMRY_F_C_ENG_STOP_REQ|Engine|Fuel cut for engine stop request|92|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||CAMRY_IDLE_SPD_CTRL|Engine|Idle speed control learning|93|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_ENG_START_T|Engine|Engine starting time|0|16|0|0|10||||655350|||milliseconds||21|
-7E0|7E8|51|||||CAMRY_ENG_SPD_START_OFF|Movement|Engine speed, starter off|16|16|0|0|100|128|||51199|||rpm||21|
-7E0|7E8|51|||||CAMRY_IMMOB_FUEL_CUT|Fuel|Immobilizer fuel cut|32|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_STARTER_CNT|Engine|Starter count|33|7|0|0|||||127|||scalar||21|
-7E0|7E8|51|||||CAMRY_PREV_TRIP_DST|Trips|Previous trip distance|40|16|0|0||100|||655.35|||kilometers||21|
-7E0|7E8|51|||||CAMRY_VVTOT|Engine|Variable valve timing oil temperature|56|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||CAMRY_PREV_TRIP_IAT|Engine|Intake air temperature, previous trip|64|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||CAMRY_EOT_V3|Engine|Engine oil temperature|72|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||CAMRY_PREV_TRIP_EOT|Engine|Engine oil temperature, previous trip|80|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||CAMRY_AC_AMB_T|Climate|Ambient temperature for A/C|88|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||CAMRY_PREV_TRIP_AMB_T|Trips|Ambient temperature, previous trip|96|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||CAMRY_TPS|Engine|Throttle position|104|16|0|0|125|16384|||499.99|||degrees||21|
-7E0|7E8|51|||||CAMRY_ISC_FLOW|Engine|Idle speed control flow|120|16|0|0|10|8192|||79.99|||scalar||21|
-7E0|7E8|51|||||CAMRY_ISC_POS|Engine|Idle speed control position|136|16|0|0|125|16384|||499.99|||degrees||21|
-7E0|7E8|51|||||CAMRY_ISC_FB|Engine|Idle speed control feedback|168|16|0|0|10|8192|-40|-40|39.99|||scalar||21|
-7E0|7E8|51|||||CAMRY_ISC_LEARN|Engine|Idle speed control learning value|184|16|0|0|10|8192|-40|-40|39.99|||scalar||21|
-7E0|7E8|51|||||CAMRY_ELEC_LOAD_FB|Electrical|Electric load feedback|200|16|0|0|10|8192|-40|-40|39.99|||scalar||21|
-7E0|7E8|51|||||CAMRY_AC_FB|Climate|Air conditioner feedback|216|16|0|0|10|8192|-40|-40|39.99|||scalar||21|
-7E0|7E8|51|||||CAMRY_N_RANGE_STS|Transmission|Neutral range status|232|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_NEUTRAL_CTRL|Transmission|Neutral control|233|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_LOW_RPM_CTRL|Engine|Low revolution control|234|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_VVT_ADV_FAIL|Engine|Variable valve timing advance fail|235|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_LOW_RPM_START|Engine|Low revolution for engine start|236|1|0|0|||||1|||offon||21|
-7E0|7E8|51|||||CAMRY_ENG_START_HESIT|Engine|Engine start hesitation|237|1|0|0|||||1|||offon||21|
-7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_1|Engine|Idle spark advance control 1|0|8|0|0||16|||15.93|||degrees||21|
-7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_2|Engine|Idle spark advance control 2|8|8|0|0||16|||15.93|||degrees||21|
-7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_3|Engine|Idle spark advance control 3|16|8|0|0||16|||15.93|||degrees||21|
-7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_4|Engine|Idle spark advance control 4|24|8|0|0||16|||15.93|||degrees||21|
-7E0|7E8|52|||||CAMRY_MIN_RPM|Movement|Minimum engine speed|32|16|0|0|25|32|||51199|||rpm||21|
-7E0|7E8|52|||||CAMRY_ENG_STALL_CTRL_FB|Engine|Engine stall control FB flow|48|16|0|0|5|4096|-40|-40|39.99|||scalar||21|
-7E0|7E8|52|||||CAMRY_FUEL_CUT_TIME|Fuel|Fuel cut time|64|16|0|0|537|512|||68734.9511|||scalar||21|
-7E0|7E8|81|||||CAMRY_SPD_NT|Engine|Turbine speed|0|8|0|0|50||||12750|||rpm||21|
-7E0|7E8|81|||||CAMRY_NT_SENS_V|Battery|Turbine speed sensor voltage|8|16|0|0||13107|||4.999|||volts||21|
-7E0|7E8|81|||||CAMRY_SPD_NIN|Engine|Input shaft speed|24|8|0|0|50||||12750|||rpm||21|
-7E0|7E8|81|||||CAMRY_SPD_NOUT|Engine|Output shaft speed|32|8|0|0|50||||12750|||rpm||21|
-7E0|7E8|81|||||CAMRY_NOUT_SENS_V|Battery|Output speed sensor voltage|40|16|0|0||13107|||4.999|||volts||21|
-7E0|7E8|82|||||CAMRY_ATF_PAN_T|Transmission|Transmission temperature, pan|0|16|0|0||256|-40|-40|215|||celsius||21|
-7E0|7E8|82|||||CAMRY_ATF_TQC_T|Transmission|Transmission temperature, torque converter|16|16|0|0||256|-40|-40|215|||celsius||21|
-7E0|7E8|83|||||CAMRY_TRANS_OIL_PRESS|Transmission|Transmission oil pressure calibration, complete|1|1|0|0|||||1|||scalar||21|
-7E0|7E8|83|||||CAMRY_G_SENS_CALIBRATION|Engine|G sensor calibration, complete|2|1|0|0|||||1|||scalar||21|
-7E0|7E8|83|||||CAMRY_G_SENS_LEARNING|Engine|G sensor learning value|8|16|0|0|5|4096|||79.998|||volts||21|
-7E0|7E8|85|||||CAMRY_GEAR_V2|Transmission|Gear, variant|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|85|||||CAMRY_TORQUE_CONVERTER_LOCKUP|Transmission|Torque converter lockup|8|1|0|0|||||1|||offon||21|
-7E0|7E8|B2|||||CAMRY_KNOCK_ADJUST|Engine|Knock adjust|0|16|0|0|2048|65535|-64|-64|1984|||degrees||21|
-7E0|7E8|B2|||||CAMRY_KNOCK_FEEDBACK|Engine|Knock feedback|16|16|0|0|2048|65535|-64|-64|1984|||degrees||21|
-7E0|7E8|C1|||||CAMRY_CYLINDER_NUMBER|Engine|Cylinder number|104|8|0|0|||||255|||scalar||21|
-7E0|7E8|C1|||||CAMRY_DESTINATION|Engine|Destination|120|8|0|0|||||255|||scalar||21|
-7E0|7E8|C1|||||CAMRY_MODEL_YEAR|Engine|Model year|128|8|0|0|||1900|1900|2155|||scalar||21|
-7E0|7E8|D3|||||CAMRY_CRUISE_CTRL_SPD|Movement|Cruise control speed|8|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|D3|||||CAMRY_CRUISE_CTRL_ON|Engine|Cruise control on|25|1|0|0|||||1|||offon||21|
-7E0|7E8|D9|||||CAMRY_ATF_T_V_14|Transmission|Transmission fluid temperature, variant 14|0|16|0|0||256|-40|-40|215.996|||celsius||21|
-7E0|7E8|D9|||||CAMRY_ATF_T_V_21|Transmission|Transmission fluid temperature, variant 21|24|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|D9|||||CAMRY_ATF_T_V_5|Transmission|Transmission fluid temperature, variant 5|32|16|0|0||256|-40|-40|215.996|||celsius||21|
-7E0|7E8|D9|||||CAMRY_ATF_T_V_8|Transmission|Transmission fluid temperature, variant 8|48|16|0|0||256|-40|-40|215.996|||celsius||21|
-7E0|7E8|DA|||||CAMRY_GEAR_V3|Transmission|Current gear|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|E1|||||CAMRY_CODES_INCLUDE|Engine|Codes, include history|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|E3|||||CAMRY_CHECK_MODE_ON|Engine|Check mode on|0|1|0|0|||||1|||scalar||21|
-7E0|7E8|E3|||||CAMRY_SPD_TEST_RESULT|Engine|Vehicle speed sensor test result, incomplete|2|1|0|0|||||1|||scalar||21|
-7E0|7E8|E3|||||CAMRY_MIS_TEST_RESULT|Engine|Misfire test result, incomplete|5|1|0|0|||||1|||scalar||21|
-7E0|7E8|E3|||||CAMRY_OXS1_FS2_TEST_RESULT|Engine|OXS1, A/FS2 test result, incomplete|7|1|0|0|||||1|||offon||21|
-7E0|7E8|E3|||||CAMRY_F_TEST_RESULTS_1|Engine|A/F test results 1, incomplete|15|1|0|0|||||1|||scalar||21|
-7E0|7E8|E6|||||CAMRY_IDLE_CTRL|Engine|Idle control|1|1|0|0|||||1|||offon||21|
-7E0|7E8|E6|||||CAMRY_AC_COMP|Engine|Air conditioning compressor|2|1|0|0|||||1|||offon||21|
-7E0|7E8|E6|||||CAMRY_FUEL_CUT|Fuel|Fuel cut|9|1|0|0|||||1|||offon||21|
-7E0|7E8|E7|||||CAMRY_EGR_STEP|Engine|Exhaust gas recirculation valve step|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|F3|||||CAMRY_FUEL_INJ_TIM|Fuel|Fuel injection timing|0|8|0|0|16|125|||32.64|||milliseconds||21|
-7E0|7E8|F3|||||CAMRY_INJ_WIDTH|Engine|Injector pulse width|16|8|0|0|16|125|||32.64|||milliseconds||21|
+7E0|7E8|01||2012|||CAMRY_WARMUP_CYCLE_CLEARED_DTC|Engine|Warm-up cycles since DTCs cleared|160|8|0|0|||||255|||scalar||21||2016||
+7E0|7E8|01||2012|||CAMRY_TIME_AFTER_DTC_CLEARED|Engine|Time since DTCs cleared|176|16|0|0|||||65535|||minutes||21||2016||
+7E0|7E8|01||2012|||CAMRY_BATTERY_VOLTAGE|Battery|Battery voltage|192|16|0|0||1000|||65.535|||volts||21||2016||
+7E0|7E8|03|||||CAMRY_SHORT_FT_B1S1|Engine|Short FT B1S1|16|8|0|0|200|256|-100|-100|99.218|||percent||21||2016|2006|
+7E0|7E8|03|||||CAMRY_LONG_FT_B1S1|Engine|Long FT B1S1|24|8|0|0|200|256|-100|-100|99.218|||percent||21||2016|2006|
+7E0|7E8|03|||||CAMRY_IGN_ADVANCE|Engine|Ignition advance|32|8|0|0|||||255|||degrees||21||2016|2006|
+7E0|7E8|03|||||CAMRY_EVAP_PURGE_DUTY|Engine|EVAP purge duty|40|8|0|0|100|255|||100|||percent||21||2016|2006|
+7E0|7E8|04|||||CAMRY_TARGET_AIR_FUEL_RATIO|Fuel|Target air-fuel ratio|0|16|0|0|1.99|65535|||1.99|||scalar||21||2016|2006|
+7E0|7E8|04|||||CAMRY_AF_LAMBDA_B1S1|Engine|AF lambda, bank 1 sensor 1|16|16|0|0|1.99|65535|||1.99|||scalar||21||2016|2006|
+7E0|7E8|04|||||CAMRY_AFS_VOLTAGE_B1S1|Battery|Air fuel sensor voltage, bank 1 sensor 1|32|16|0|0|7.99|65535|||7.99|||volts||21||2016|2006|
+7E0|7E8|04|||||CAMRY_AFS_CURRENT_B1S1|Engine|Air fuel sensor current, bank 1 sensor 1|64|16|0|0||256|-128|-128|127.99|||milliamps||21||2016|2006|
+7E0|7E8|04|||||CAMRY_O2S_B1S2|Engine|O2S, bank 1 sensor 2|80|8|0|0|5|1000|||1.275|||volts||21||2016|2006|
+7E0|7E8|05|||||CAMRY_CATALYST_T_B1S1|Engine|Catalyst temperature B1S1|16|16|0|0||10|-40|-40|6513.5|||celsius||21||2016|2006|
+7E0|7E8|05|||||CAMRY_CATALYST_T_B1S2|Engine|Catalyst temperature B1S2|32|16|0|0||10|-40|-40|6513.5|||celsius||21||2016|2006|
+7E0|7E8|06|||||CAMRY_MIL|DTCs|MIL|0|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_NUMBER_OF_EMISSION_DTC|DTCs|Number of emission DTC|1|7|0|0|||||127|||scalar||21||2016|2006|
+7E0|7E8|06|||||CAMRY_COMPLETE_PARTS_MONITOR_AVAIL|DTCs|Complete parts monitor_avail|13|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_FUEL_SYSTEM_MONITOR_AVAIL|DTCs|Fuel system monitor_avail|14|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_MISFIRE_MONITOR_AVAIL|DTCs|Misfire monitor_avail|15|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_EGR_VVT_MONITOR_AVAIL|DTCs|EGR/VVT monitor_avail|16|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_O2S_A_FS_HEATER_MONITOR_AVAIL|DTCs|O2S heater monitor_avail|17|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_O2S_A_FS_MONITOR_AVAIL|DTCs|O2S monitor_avail|18|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_A_C_MONITOR_AVAIL|DTCs|A/C monitor_avail|19|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_2ND_AIR_MONITOR_AVAIL|DTCs|2nd air monitor_avail|20|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_EVAP_MONITOR_AVAIL|DTCs|EVAP monitor_avail|21|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_HEATED_CATALYST_MONITOR_AVAIL|DTCs|Heated catalyst monitor_avail|22|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_CATALYST_MONITOR_AVAIL|DTCs|Catalyst monitor_avail|23|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_EGR_VVT_MONITOR_INCMPL|DTCs|EGR/VVT monitor_incmpl|24|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_O2S_A_FS_HEATER_MONITOR_INCMPL|DTCs|O2S heater monitor_incmpl|25|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_O2S_A_FS_MONITOR_INCMPL|DTCs|O2S monitor_incmpl|26|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_A_C_MONITOR_INCMPL|DTCs|A/C monitor_incmpl|27|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_2ND_AIR_MONITOR_INCMPL|DTCs|2nd air monitor_incmpl|28|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_EVAP_MONITOR_ICMPL|DTCs|EVAP monitor_icmpl|29|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_HEATED_CATALYST_MONITOR_INCMPL|DTCs|Heated catalyst monitor_incmpl|30|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_CATALYST_MONITOR_INCMPL|DTCs|Catalyst monitor_incmpl|31|1|0|0|||||1|||offon||21||2016|2006|
+7E0|7E8|06|||||CAMRY_MILON_RUN_DISTANCE|DTCs|MIL ON run distance|48|16|0|0|||||65535|||kilometers||21||2016|2006|
+7E0|7E8|06|||||CAMRY_RUNNING_TIME_FROM_MIL_ON|DTCs|Running time from MIL ON|64|16|0|0|||||65535|||minutes||21||2016|2006|
+7E0|7E8|07|||||CAMRY_LTFT1_21|Engine|Long-term fuel trim, bank 1|0|8|0|0|0.7809803922||-100|-100|99.15|||percent||21||2010|2006|
+7E0|7E8|0D|||||CAMRY_VSS_21|Engine|Vehicle speed|0|8|0|0|||||255|||kilometersPerHour||21||2009|2006|
+7E0|7E8|0E|||||CAMRY_SPARKADV_21|Engine|Ignition advance|0|8|0|0||2|-64|-64|63.5|||degrees||21||2010|2006|
+7E0|7E8|0F|||||CAMRY_IAT_21|Engine|Intake air temperature|0|8|0|0|||-40|-40|215|||celsius||21||2009|2006|
+7E0|7E8|10|||||CAMRY_MAF_21|Engine|Mass air flow|0|16|0|0||100|||655|||gramsPerSecond||21||2009|2006|
+7E0|7E8|11|||||CAMRY_THROTTLE_21|Engine|Throttle position|0|8|0|0|20|51|||100|||percent||21||2009|2006|
+7E0|7E8|21|||||CAMRY_CC_S|Cruise control|Cruise control speed|8|8|0|0|||||255|||kilometersPerHour||21||2016|2006|
+7E0|7E8|24|||||CAMRY_COMMUNICATION_WITH_HV|Climate|Communication with HV|2|1|0|0|||||1|||offon||21||2012|2006|
+7E0|7E8|24|||||CAMRY_COMMUNICATION_WITH_BRAKE|Control|Communication with brake|4|1|0|0|||||1|||offon||21||2012|2006|
+7E0|7E8|24|||||CAMRY_COMM_WITH_AIR_CONDITIONER|Climate|Communication with air conditioner|5|1|0|0|||||1|||offon||21||2012|2006|
+7E0|7E8|24|||||CAMRY_COMM_WITH_VALVEMATIC_COMM|Climate|Communication with valvematic|6|1|0|0|||||1|||scalar||21||2012|2006|
+7E0|7E8|25|||||CAMRY_POWER_STEERING_SIGNAL|Control|Power steering|4|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_STOP_LIGHT_SWITCH|Lights|Stop light|5|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_CRUISE_CONTROL_LIVE_BRAKE_CANCEL_SWITCH|Control|Cruise control live brake cancel|6|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_STARTER_SIGNAL|Control|Starter signal|11|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_STARTER_CONTROL|Control|Starter control|12|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_ELECTRICAL_LOAD_SIGNAL_1|Control|Electrical load signal 1|16|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_ELECTRICAL_LOAD_SIGNAL_2|Control|Electrical load signal 2|17|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_P_RANGE|Control|Shift SW status, parking|24|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_R_RANGE|Control|Shift SW status, reverse|25|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_N_RANGE|Control|Shift SW status, neutral|26|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SHIFT_SW_STATUS_D_RANGE|Control|Shift SW status, drive|27|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SPORTS_MODE_SELECTION_SW|Control|Sports mode selection|32|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SPORTS_SHIFT_UP_SW|Control|Sports shift up|33|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_SPORTS_SHIFT_DOWN_SW|Control|Sports shift down|34|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_PATTERN_SWITCH_PWR_M|Control|Pattern switch|42|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_NEUTRAL_POSITION_SW_SIGNAL|Control|Neutral position|53|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_TC_TERMINAL|Control|TC|61|1|0|0|||||1|||scalar||21||2016|2009|
+7E0|7E8|25|||||CAMRY_A_C_COMPRESSOR|Control|A/C compressor|64|1|0|0|||||1|||offon||21||2016|2009|
+7E0|7E8|28||2010|||CAMRY_ODO_7E0|Trips|Odometer|0|24|0|0|||||16777215||16777215|kilometers||21||2016|2011|
+7E0|7E8|2E|||||CAMRY_EVAP_PURGE_DUTY_7E0|Engine|Evaporative purge duty|0|8|0|0|20|51|||100|||percent||21||2010|2006|
+7E0|7E8|31|||||CAMRY_VALVEMATIC_CURRENT|Engine|Valvematic current angle|0|16|0|0|5|512|||639.9|||degrees||21||2013|2006|2009,2010,2011
+7E0|7E8|37|||||CAMRY_INITIAL_ECT|Engine|Initial engine coolant temperature|0|8|0|0|531|850|-40|-40|119.3|||scalar||21||2013|2011|
+7E0|7E8|37|||||CAMRY_INITIAL_IAT|Engine|Initial intake air temperature|8|8|0|0|5|8|-40|-40|119|||celsius||21||2013|2011|
+7E0|7E8|37|||||CAMRY_KNOCK_CORRECT_LEARN|Engine|Knock correct learn value|16|16|0|0||32|-1024|-1024|1023|||degrees||21||2013|2011|
+7E0|7E8|37|||||CAMRY_KNOCK_ADJUST_7E0|Engine|Knock adjust|32|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21||2013|2011|
+7E0|7E8|37|||||CAMRY_KNOCK_FEEDBACK_7E0|Engine|Knock feedback|48|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21||2013|2011|
+7E0|7E8|37|||||CAMRY_EVAP_PURGE_FLOW|Engine|Evaporative purge flow|64|16|0|0|25|4096|||399.99|||percent||21||2013|2011|
+7E0|7E8|37|||||CAMRY_IG_OFF_ELAPSED_TIME|Engine|IG OFF elapsed time|80|16|0|0|10||||655350|||minutes||21||2013|2011|
+7E0|7E8|37|||||CAMRY_DIST_BATT_CABLE|Engine|Dist battery cable disconnect|96|16|0|0|||||65535|||kilometers||21||2013|2011|
+7E0|7E8|37|||||CAMRY_IMMOBILIZER_ON|Engine|Immobilizer communication on|120|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|37|||||CAMRY_FUEL_CUT_7E0|Fuel|Fuel cut|121|1|0|0|||||1|||offon||21||2013|2011|
+7E0|7E8|37|||||CAMRY_CLOSED_THROTTLE_POS_ON|Engine|Closed throttle position switch on|125|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|37|||||CAMRY_FC_TAU_ON|Engine|Fuel cut TAU on|127|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_ACIS_VSV_ON|Engine|Acoustic control induction system vacuum switching valve on|3|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_EVAP_PURGE_VSV_ON|Engine|Evaporative purge vacuum switching valve on|11|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_FUEL_PMP_SPD_STAT_ON|Fuel|Fuel pump/speed status on|14|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_VARIABLE_VLV_TIM_1_ON|Engine|Variable valve timing control status 1 on|22|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_TQ_CONV_TE1_ON|Transmission|Torque converter and TE1 on|30|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_ELEC_FAN_MOTOR_ON|Engine|Electric fan motor on|34|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_ACC_RELAY_ON|Engine|Accessory relay on|46|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|39|||||CAMRY_STARTER_RELAY_ON|Engine|Starter relay on|47|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|3A|||||CAMRY_VALVEMATIC_TGT_ANG|Engine|Valvematic, target angle|0|16|0|0|5|512|||639.9|||degrees||21||2013|2011|
+7E0|7E8|3A|||||CAMRY_PURGE_CUT_VSV_DUTY|Engine|Purge cut vacuum switching valve duty, raw count|16|16|0|0|||||65535|||scalar||21||2013|2011|
+7E0|7E8|3A|||||CAMRY_F_HEATER_DUTY_B1S1|Engine|A/F heater duty bank 1 sensor 1, raw count|32|16|0|0|||||65535|||scalar||21||2013|2011|
+7E0|7E8|3A|||||CAMRY_O2_HEATER_CURR_VAL|Engine|O2 heater current val bank 1 sensor 2|48|16|0|0||13107|||4.999|||amps||21||2013|2011|
+7E0|7E8|3A|||||CAMRY_O2_HEATER_B1S2|Engine|O2 heater b1s2_active|68|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|3C|||||CAMRY_INJ_VOL_CYL_1|Engine|Injection volume per 10 injections, cylinder 1|0|16|0|0||32000000|||0.002047|||liters||21||2014|2006|2010
+7E0|7E8|3C|||||CAMRY_INJ_DUR_CYL_1|Engine|Injection duration for cylinder 1|16|16|0|0||1000|||65.535|||milliseconds||21||2014|2006|2010
+7E0|7E8|3C|||||CAMRY_TOT_FT_1|Engine|Total fuel trim, bank 1|32|8|0|0|100|256|-50|-50|49.6|||percent||21||2014|2006|2010
+7E0|7E8|3E|||||CAMRY_CAT_T_B1S2|Engine|Catalyst temperature bank 1 sensor 2|0|16|0|0||10|-40|-40|6513.5|||celsius||21||2009|2006|
+7E0|7E8|41|||||CAMRY_THROTTLE_SENS_OPEN_1|Engine|Throttle sensor open position 1|0|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_SENS_OPEN_2|Engine|Throttle sensor open position 2|8|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACCEL_FULLY_CLOSE_1|Movement|Accelerator fully close learn 1|16|8|0|0|125|256|||124.5|||degrees||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACCEL_FULLY_CLOSE_2|Movement|Accelerator fully close learn 2|24|8|0|0|125|256|||124.5|||degrees||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_POS_COMMAND|Engine|Throttle position command|32|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACCEL_POS|Movement|Accelerator position|40|16|0|0|25|4096|||399.9|||percent||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_BM_V|Battery|+BM voltage|56|16|0|0|5|4096|||79.998|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACCEL_SENS_OUT_1|Movement|Accelerator sensor out, number 1|72|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACCEL_SENS_OUT_2|Movement|Accelerator sensor out, number 2|80|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_POS_NUMBER_1|Engine|Throttle position, number 1|88|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_POS_NUMBER_2|Engine|Throttle position, number 2|96|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_REQUIRE_POS|Engine|Throttle require position|104|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_FULLY_CLOSE|Engine|Throttle fully close learn|112|8|0|0|5|256|||4.98|||volts||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_MOTOR_DUTY_OPEN|Engine|Throttle motor duty, open|120|8|0|0|||||255|||percent||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_MOTOR_DUTY_CLOSE|Engine|Throttle motor duty, close|128|8|0|0|||||255|||percent||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_MOTOR|Engine|Throttle motor current|136|8|0|0|5|64|||19.9|||amps||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_SYSTEM_GUARD_ON|Engine|System guard on|144|1|0|0|||||1|||scalar||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_OPEN_SIDE_ON|Engine|Open side malfunction on|145|1|0|0|||||1|||scalar||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACTUATOR_POWER_SUP_ON|Engine|Actuator power supply on|146|1|0|0|||||1|||scalar||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_ACCEL_IDLE_POS_ON|Movement|Accelerator idle position on|148|1|0|0|||||1|||scalar||21||2013|2006|2008,2009,2010
+7E0|7E8|41|||||CAMRY_THROTTLE_IDLE_POS_ON|Engine|Throttle idle position on|149|1|0|0|||||1|||scalar||21||2013|2006|2008,2009,2010
+7E0|7E8|42|||||CAMRY_BAT_CURRENT|Battery|Battery current|0|16|0|0|50|13107|-125|-125|124.9|||amps||21||2009|2006|
+7E0|7E8|42|||||CAMRY_BAT_T|Battery|Battery temperature|16|16|0|0|||||6513.5|||celsius||21||2009|2006|
+7E0|7E8|42|||||CAMRY_ALT_VOL_NON_ACTIVE|Engine|Alt voltage - non active test|32|16|0|0|5|4096|||79.998|||volts||21||2009|2006|
+7E0|7E8|42|||||CAMRY_ALT_VOL_ACTIVE_TEST|Engine|Alt voltage - active test|48|16|0|0|5|4096|||79.998|||volts||21||2009|2006|
+7E0|7E8|42|||||CAMRY_ALTERNATOR_OUTPUT|Engine|Alternator output duty|64|16|0|0|25|4096|||399.9|||percent||21||2009|2006|
+7E0|7E8|44|||||CAMRY_VARIABLE_VLV_TIM_AIM_1|Engine|Variable valve timing aim angle 1, raw count|0|16|0|0|||||65535|||scalar||21||2013|2006|2010
+7E0|7E8|44|||||CAMRY_VARIABLE_VLV_TIM_OIL_1|Engine|Variable valve timing oil control valve duty 1|16|16|0|0|0.0061020829||||399|||percent||21||2013|2006|2010
+7E0|7E8|44|||||CAMRY_VARIABLE_VLV_TIM_1|Engine|Variable valve timing change angle 1|32|16|0|0|0.0097642481||||639|||degrees||21||2013|2006|2010
+7E0|7E8|45|||||CAMRY_MISFIRE_RPM_V2|Engine|Misfire RPM|8|8|0|0|25||||6375|||rpm||21||2016|2006|
+7E0|7E8|45|||||CAMRY_MISFIRE_LOAD_V2|Engine.Misfires|Misfire load|16|8|0|0|4|256|||3.98|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_CYL1_MISFIRE_CNT|Engine.Misfires|Cylinder #1 misfire count|24|8|0|0|||||255|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_CYL2_MISFIRE_CNT|Engine.Misfires|Cylinder #2 misfire count|32|8|0|0|||||255|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_CYL3_MISFIRE_CNT|Engine.Misfires|Cylinder #3 misfire count|40|8|0|0|||||255|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_CYL4_MISFIRE_CNT|Engine.Misfires|Cylinder #4 misfire count|48|8|0|0|||||255|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_ALL_CYLINDERS_MISFIRE_CNT|Engine.Misfires|All cylinders misfire count|56|8|0|0|||||255|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_IGNITION_TRIG_CNT|Control|Ignition trigger count|64|16|0|0|||||65535|||scalar||21||2016|2006|
+7E0|7E8|45|||||CAMRY_MISFIRE_MARGIN_V2|Engine.Misfires|Misfire margin|80|8|0|0|||-128|-128|127|||percent||21||2016|2006|
+7E0|7E8|47|||||CAMRY_EGR_STEP_POSITION|Engine|Exhaust gas recirculation step position|0|8|0|0|||||255|||scalar||21||2009|2006|
+7E0|7E8|49|||||CAMRY_REQ_ENG_TQ|Engine|Requested engine torque|0|16|0|0||4|||16383|||scalar||21||2009|2006|
+7E0|7E8|49|||||CAMRY_HIGH_V_TGT_RPM|Movement|High voltage, target engine speed|16|8|0|0|25||||6375|||rpm||21||2009|2006|
+7E0|7E8|49|||||CAMRY_ACT_ENG_TQ|Engine|Actual engine torque|24|16|0|0|||-32768|-32768|32767|||newtonMeters||21||2009|2006|
+7E0|7E8|49|||||CAMRY_ENG_RUN_TIME_UP_255|Engine|Engine run time, up to 255 sec. only|40|8|0|0|||||255|||seconds||21||2009|2006|
+7E0|7E8|49|||||CAMRY_REQ_ENG_RUN_TIME|Engine|Request engine run time|48|8|0|0||10|||25.5|||seconds||21||2009|2006|
+7E0|7E8|49|||||CAMRY_JUDGE_TIME_ENG_IGN|Engine|Judge time engine ignition|56|8|0|0||10|||25.5|||seconds||21||2009|2006|
+7E0|7E8|49|||||CAMRY_JUDGE_TIME_ENG|Engine|Judge time engine output|64|8|0|0||10|||25.5|||seconds||21||2009|2006|
+7E0|7E8|49|||||CAMRY_IDLE_SPD_CTRL_L_S|Engine|Idle speed control learning value, l/s|72|16|0|0|0.0012206912||||79.99|||scalar||21||2009|2006|
+7E0|7E8|49|||||CAMRY_ENG_INDEPENDENT_CTRL|Engine|Engine independent control|88|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|49|||||CAMRY_REQ_WARM_UP|Engine|Request warm-up|89|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|49|||||CAMRY_RACING_OPERATION|Engine|Racing operation|90|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|49|||||CAMRY_ENG_INDEPENDENT|Engine|Engine independent|91|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|49|||||CAMRY_F_C_ENG_STOP_REQ|Engine|Fuel cut for engine stop request|92|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|49|||||CAMRY_IDLE_SPD_CTRL|Engine|Idle speed control learning|93|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|51|||||CAMRY_ENG_START_T|Engine|Engine starting time|0|16|0|0|10||||655350|||milliseconds||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ENG_SPD_START_OFF|Movement|Engine speed, starter off|16|16|0|0|100|128|||51199|||rpm||21||2016|2011|
+7E0|7E8|51|||||CAMRY_IMMOB_FUEL_CUT|Fuel|Immobilizer fuel cut|32|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|51|||||CAMRY_STARTER_CNT|Engine|Starter count|33|7|0|0|||||127|||scalar||21||2016|2011|
+7E0|7E8|51|||||CAMRY_PREV_TRIP_DST|Trips|Previous trip distance|40|16|0|0||100|||655.35|||kilometers||21||2016|2011|
+7E0|7E8|51|||||CAMRY_VVTOT|Engine|Variable valve timing oil temperature|56|8|0|0|||-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|51|||||CAMRY_PREV_TRIP_IAT|Engine|Intake air temperature, previous trip|64|8|0|0|||-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|51|||||CAMRY_EOT_V3|Engine|Engine oil temperature|72|8|0|0|||-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|51|||||CAMRY_PREV_TRIP_EOT|Engine|Engine oil temperature, previous trip|80|8|0|0|||-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|51|||||CAMRY_AC_AMB_T|Climate|Ambient temperature for A/C|88|8|0|0|||-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|51|||||CAMRY_PREV_TRIP_AMB_T|Trips|Ambient temperature, previous trip|96|8|0|0|||-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|51|||||CAMRY_TPS|Engine|Throttle position|104|16|0|0|125|16384|||499.99|||degrees||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ISC_FLOW|Engine|Idle speed control flow|120|16|0|0|10|8192|||79.99|||scalar||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ISC_POS|Engine|Idle speed control position|136|16|0|0|125|16384|||499.99|||degrees||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ISC_FB|Engine|Idle speed control feedback|168|16|0|0|10|8192|-40|-40|39.99|||scalar||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ISC_LEARN|Engine|Idle speed control learning value|184|16|0|0|10|8192|-40|-40|39.99|||scalar||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ELEC_LOAD_FB|Electrical|Electric load feedback|200|16|0|0|10|8192|-40|-40|39.99|||scalar||21||2016|2011|
+7E0|7E8|51|||||CAMRY_AC_FB|Climate|Air conditioner feedback|216|16|0|0|10|8192|-40|-40|39.99|||scalar||21||2016|2011|
+7E0|7E8|51|||||CAMRY_N_RANGE_STS|Transmission|Neutral range status|232|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|51|||||CAMRY_NEUTRAL_CTRL|Transmission|Neutral control|233|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|51|||||CAMRY_LOW_RPM_CTRL|Engine|Low revolution control|234|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|51|||||CAMRY_VVT_ADV_FAIL|Engine|Variable valve timing advance fail|235|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|51|||||CAMRY_LOW_RPM_START|Engine|Low revolution for engine start|236|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|51|||||CAMRY_ENG_START_HESIT|Engine|Engine start hesitation|237|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_1|Engine|Idle spark advance control 1|0|8|0|0||16|||15.93|||degrees||21||2013|2011|
+7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_2|Engine|Idle spark advance control 2|8|8|0|0||16|||15.93|||degrees||21||2013|2011|
+7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_3|Engine|Idle spark advance control 3|16|8|0|0||16|||15.93|||degrees||21||2013|2011|
+7E0|7E8|52|||||CAMRY_IDLE_SPARK_ADVN_CTRL_4|Engine|Idle spark advance control 4|24|8|0|0||16|||15.93|||degrees||21||2013|2011|
+7E0|7E8|52|||||CAMRY_MIN_RPM|Movement|Minimum engine speed|32|16|0|0|25|32|||51199|||rpm||21||2013|2011|
+7E0|7E8|52|||||CAMRY_ENG_STALL_CTRL_FB|Engine|Engine stall control FB flow|48|16|0|0|5|4096|-40|-40|39.99|||scalar||21||2013|2011|
+7E0|7E8|52|||||CAMRY_FUEL_CUT_TIME|Fuel|Fuel cut time|64|16|0|0|537|512|||68734.9511|||scalar||21||2013|2011|
+7E0|7E8|81|||||CAMRY_SPD_NT|Engine|Turbine speed|0|8|0|0|50||||12750|||rpm||21||2013|2011|
+7E0|7E8|81|||||CAMRY_NT_SENS_V|Battery|Turbine speed sensor voltage|8|16|0|0||13107|||4.999|||volts||21||2013|2011|
+7E0|7E8|81|||||CAMRY_SPD_NIN|Engine|Input shaft speed|24|8|0|0|50||||12750|||rpm||21||2013|2011|
+7E0|7E8|81|||||CAMRY_SPD_NOUT|Engine|Output shaft speed|32|8|0|0|50||||12750|||rpm||21||2013|2011|
+7E0|7E8|81|||||CAMRY_NOUT_SENS_V|Battery|Output speed sensor voltage|40|16|0|0||13107|||4.999|||volts||21||2013|2011|
+7E0|7E8|82|||||CAMRY_ATF_PAN_T|Transmission|Transmission temperature, pan|0|16|0|0||256|-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|82|||||CAMRY_ATF_TQC_T|Transmission|Transmission temperature, torque converter|16|16|0|0||256|-40|-40|215|||celsius||21||2016|2011|
+7E0|7E8|83|||||CAMRY_TRANS_OIL_PRESS|Transmission|Transmission oil pressure calibration, complete|1|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|83|||||CAMRY_G_SENS_CALIBRATION|Engine|G sensor calibration, complete|2|1|0|0|||||1|||scalar||21||2013|2011|
+7E0|7E8|83|||||CAMRY_G_SENS_LEARNING|Engine|G sensor learning value|8|16|0|0|5|4096|||79.998|||volts||21||2013|2011|
+7E0|7E8|85|||||CAMRY_GEAR_V2|Transmission|Gear, variant|0|8|0|0|||||255|||scalar||21||2016|2011|
+7E0|7E8|85|||||CAMRY_TORQUE_CONVERTER_LOCKUP|Transmission|Torque converter lockup|8|1|0|0|||||1|||offon||21||2016|2011|
+7E0|7E8|B2|||||CAMRY_KNOCK_ADJUST|Engine|Knock adjust|0|16|0|0|2048|65535|-64|-64|1984|||degrees||21||2013|2006|2010,2011
+7E0|7E8|B2|||||CAMRY_KNOCK_FEEDBACK|Engine|Knock feedback|16|16|0|0|2048|65535|-64|-64|1984|||degrees||21||2013|2006|2010,2011
+7E0|7E8|C1|||||CAMRY_CYLINDER_NUMBER|Engine|Cylinder number|104|8|0|0|||||255|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|C1|||||CAMRY_DESTINATION|Engine|Destination|120|8|0|0|||||255|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|C1|||||CAMRY_MODEL_YEAR|Engine|Model year|128|8|0|0|||1900|1900|2155|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|D3|||||CAMRY_CRUISE_CTRL_SPD|Movement|Cruise control speed|8|8|0|0|||||255|||kilometersPerHour||21||2009|2006|
+7E0|7E8|D3|||||CAMRY_CRUISE_CTRL_ON|Engine|Cruise control on|25|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|D9|||||CAMRY_ATF_T_V_14|Transmission|Transmission fluid temperature, variant 14|0|16|0|0||256|-40|-40|215.996|||celsius||21||2009|2006|
+7E0|7E8|D9|||||CAMRY_ATF_T_V_21|Transmission|Transmission fluid temperature, variant 21|24|8|0|0|||-40|-40|215|||celsius||21||2009|2006|
+7E0|7E8|D9|||||CAMRY_ATF_T_V_5|Transmission|Transmission fluid temperature, variant 5|32|16|0|0||256|-40|-40|215.996|||celsius||21||2009|2006|
+7E0|7E8|D9|||||CAMRY_ATF_T_V_8|Transmission|Transmission fluid temperature, variant 8|48|16|0|0||256|-40|-40|215.996|||celsius||21||2009|2006|
+7E0|7E8|DA|||||CAMRY_GEAR_V3|Transmission|Current gear|0|8|0|0|||||255|||scalar||21||2010|2006|
+7E0|7E8|E1|||||CAMRY_CODES_INCLUDE|Engine|Codes, include history|0|8|0|0|||||255|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|E3|||||CAMRY_CHECK_MODE_ON|Engine|Check mode on|0|1|0|0|||||1|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|E3|||||CAMRY_SPD_TEST_RESULT|Engine|Vehicle speed sensor test result, incomplete|2|1|0|0|||||1|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|E3|||||CAMRY_MIS_TEST_RESULT|Engine|Misfire test result, incomplete|5|1|0|0|||||1|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|E3|||||CAMRY_OXS1_FS2_TEST_RESULT|Engine|OXS1, A/FS2 test result, incomplete|7|1|0|0|||||1|||offon||21||2013|2006|2009,2010,2011
+7E0|7E8|E3|||||CAMRY_F_TEST_RESULTS_1|Engine|A/F test results 1, incomplete|15|1|0|0|||||1|||scalar||21||2013|2006|2009,2010,2011
+7E0|7E8|E6|||||CAMRY_IDLE_CTRL|Engine|Idle control|1|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|E6|||||CAMRY_AC_COMP|Engine|Air conditioning compressor|2|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|E6|||||CAMRY_FUEL_CUT|Fuel|Fuel cut|9|1|0|0|||||1|||offon||21||2009|2006|
+7E0|7E8|E7|||||CAMRY_EGR_STEP|Engine|Exhaust gas recirculation valve step|0|8|0|0|||||255|||scalar||21||2010|2006|
+7E0|7E8|F3|||||CAMRY_FUEL_INJ_TIM|Fuel|Fuel injection timing|0|8|0|0|16|125|||32.64|||milliseconds||21||2010|2006|
+7E0|7E8|F3|||||CAMRY_INJ_WIDTH|Engine|Injector pulse width|16|8|0|0|16|125|||32.64|||milliseconds||21||2010|2006|
 """
 }

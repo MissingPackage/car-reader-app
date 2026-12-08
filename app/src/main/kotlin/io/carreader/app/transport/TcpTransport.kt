@@ -39,7 +39,7 @@ class TcpTransport(
             }
         } catch (e: IOException) {
             runCatching { s.close() }
-            throw TransportException("Cannot reach the Wi-Fi adapter at $host:$port (${e.message})", e)
+            throw TransportException(TransportMessages.WIFI_UNREACHABLE.text("$host:$port", e.message), e)
         } catch (e: Throwable) {
             runCatching { s.close() }
             throw e
@@ -50,18 +50,18 @@ class TcpTransport(
     }
 
     override suspend fun write(data: ByteArray) = withContext(Dispatchers.IO) {
-        val out = output ?: throw TransportException("Not connected")
+        val out = output ?: throw TransportException(TransportMessages.NOT_CONNECTED.text())
         try {
             out.write(data)
             out.flush()
         } catch (e: IOException) {
-            throw TransportException("Wi-Fi write failed: ${e.message}", e)
+            throw TransportException(TransportMessages.WIFI_WRITE_FAILED.text(e.message), e)
         }
     }
 
     override suspend fun read(timeoutMs: Long): ByteArray = withContext(Dispatchers.IO) {
-        val s = socket ?: throw TransportException("Not connected")
-        val inp = input ?: throw TransportException("Not connected")
+        val s = socket ?: throw TransportException(TransportMessages.NOT_CONNECTED.text())
+        val inp = input ?: throw TransportException(TransportMessages.NOT_CONNECTED.text())
         try {
             s.soTimeout = timeoutMs.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
             val n = try {
@@ -69,12 +69,12 @@ class TcpTransport(
             } catch (_: SocketTimeoutException) {
                 return@withContext ByteArray(0)
             }
-            if (n < 0) throw TransportException("The Wi-Fi adapter closed the connection")
+            if (n < 0) throw TransportException(TransportMessages.WIFI_CLOSED.text())
             val first = buffer.copyOf(n)
             val more = inp.available()
             if (more <= 0) first else first + ByteArray(more).let { extra -> extra.copyOf(inp.read(extra).coerceAtLeast(0)) }
         } catch (e: IOException) {
-            throw TransportException("Wi-Fi read failed: ${e.message}", e)
+            throw TransportException(TransportMessages.WIFI_READ_FAILED.text(e.message), e)
         }
     }
 

@@ -16,6 +16,8 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
  *   without local identifiers → 0x11.
  * - 0x19 01 / 02 / 0A: DTC count, DTCs by status mask, all DTCs.
  * - 0x14 FFFFFF (or a group): clears [dtcs].
+ * - with [kwpStatusRequest], the unit keeps its fault memory the KWP2000 way: 0x19 → 0x11 and
+ *   `18 <kwpStatusRequest> FF 00` → `58 <count> (<hi> <lo> <status>)*`; another status request → 0x12.
  * - a DID in [refusedDids] → 0x33 securityAccessDenied (a unit behind a secure gateway or locked);
  * - with [refuseDtcReads], 0x19 → 0x33 (a gateway that blocks fault memory access);
  * - 0x2E, 0x31, 0x27: refused, 0x7F in the default session, 0x33 in the extended one (no writes here).
@@ -24,6 +26,12 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
  * Response pending: [pendingCount] `7F <sid> 78` messages precede each answer in the same exchange;
  * the first [pendingRepeats] requests get ONLY `7F <sid> 78` (the answer comes on a later re-send),
  * which exercises a driver that must re-issue the request.
+ *
+ * Deferred answers, what a slow real unit does: the first [deferredAnswers] requests get `7F <sid> 78` at once and
+ * the answer later, unasked ([lateAnswers]), after [latePendingNotices] further notices. An adapter that waits
+ * for pending answers delivers it in the same exchange; one that gave up only shows it to a listener. While the
+ * answer is outstanding the unit is busy: the same request again gets `7F <sid> 21` (busyRepeatRequest,
+ * [busyAnswers] counts them) [busyBeforeDone] times, after which the unit has finished unheard and answers anew.
  */
 class UdsEcu(
     val dids: Map<Int, ByteArray> = emptyMap(),
@@ -34,9 +42,22 @@ class UdsEcu(
     val refuseDtcReads: Boolean = false,
     dtcs: List<SimUdsDtc> = emptyList(),
     val availabilityMask: Int = 0xFF,
+    val kwpStatusRequest: Int? = null,
     var pendingCount: Int = 0,
     var pendingRepeats: Int = 0,
+    var deferredAnswers: Int = 0,
+    var latePendingNotices: Int = 0,
+    var busyBeforeDone: Int = 1,
 ) : EcuBehavior {
+    private var late: ByteArray? = null
+    private var lateSid = 0
+    private var noticesLeft = 0
+    private var busyLeft = 0
+
+    /** `7F <sid> 21` answers given to a request repeated while the unit was still working. */
+    var busyAnswers = 0
+        private set
+
     val dtcs = dtcs.toMutableList()
     var session = 0x01
         private set
@@ -47,6 +68,22 @@ class UdsEcu(
 
     override fun respond(request: ByteArray): List<ByteArray> {
         val sid = request.u8(0)
+        if (late != null && sid != 0x3E) {
+            if (busyLeft > 0) {
+                busyLeft--
+                busyAnswers++
+                return listOf(negative(sid, Nrcs.BUSY_REPEAT_REQUEST))
+            }
+            late = null // finished and sent its answer while nobody listened
+        }
+        if (deferredAnswers > 0 && sid != 0x3E) {
+            deferredAnswers--
+            late = answer(request) ?: return emptyList()
+            lateSid = sid
+            noticesLeft = latePendingNotices
+            busyLeft = busyBeforeDone
+            return listOf(negative(sid, Nrcs.RESPONSE_PENDING))
+        }
         if (pendingRepeats > 0 && sid != 0x3E) {
             pendingRepeats--
             return listOf(negative(sid, Nrcs.RESPONSE_PENDING))
@@ -54,6 +91,16 @@ class UdsEcu(
         val answer = answer(request) ?: return emptyList()
         if (sid == 0x3E || pendingCount == 0) return listOf(answer)
         return List(pendingCount) { negative(sid, Nrcs.RESPONSE_PENDING) } + listOf(answer)
+    }
+
+    override fun lateAnswers(): List<ByteArray> {
+        val answer = late ?: return emptyList()
+        if (noticesLeft > 0) {
+            noticesLeft--
+            return listOf(negative(lateSid, Nrcs.RESPONSE_PENDING))
+        }
+        late = null
+        return listOf(answer)
     }
 
     private fun answer(request: ByteArray): ByteArray? {
@@ -66,7 +113,12 @@ class UdsEcu(
             }
             0x22 -> readData(request)
             0x21 -> readLocalData(request)
-            0x19 -> if (refuseDtcReads) negative(sid, Nrcs.SECURITY_ACCESS_DENIED) else readDtcInformation(request)
+            0x19 -> when {
+                refuseDtcReads -> negative(sid, Nrcs.SECURITY_ACCESS_DENIED)
+                kwpStatusRequest != null -> negative(sid, Nrcs.SERVICE_NOT_SUPPORTED)
+                else -> readDtcInformation(request)
+            }
+            0x18 -> readKwpDtcs(request)
             0x14 -> {
                 if (request.size != 4) return negative(sid, Nrcs.INCORRECT_LENGTH)
                 dtcs.clear()
@@ -128,6 +180,16 @@ class UdsEcu(
             0x0A -> records(dtcs, 0x0A)
             else -> negative(0x19, Nrcs.SUB_FUNCTION_NOT_SUPPORTED)
         }
+    }
+
+    private fun readKwpDtcs(request: ByteArray): ByteArray {
+        val statusRequest = kwpStatusRequest ?: return negative(0x18, Nrcs.SERVICE_NOT_SUPPORTED)
+        if (refuseDtcReads) return negative(0x18, Nrcs.SECURITY_ACCESS_DENIED)
+        if (request.size != 4) return negative(0x18, Nrcs.INCORRECT_LENGTH)
+        if (request.u8(1) != statusRequest) return negative(0x18, Nrcs.SUB_FUNCTION_NOT_SUPPORTED)
+        var out = bytesOf(0x58, dtcs.size)
+        for (d in dtcs) out += bytesOf((d.dtc3 shr 16) and 0xFF, (d.dtc3 shr 8) and 0xFF, d.status and 0xFF)
+        return out
     }
 
     private fun records(list: List<SimUdsDtc>, sub: Int): ByteArray {

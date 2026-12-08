@@ -13,8 +13,25 @@ data class SimAdapterProfile(
     val sti: String? = null,
     val stdi: String? = null,
     val unsupported: Set<String> = emptySet(),
-    /** Accepts `STP 53` (MS-CAN on pins 3/11), like OBDLink MX/MX+/EX. Needs [sti]. */
+    /** Accepts `STP 53` (the transceiver on pins 3/11), like OBDLink MX/MX+/EX. Needs [sti]. */
     val msCan: Boolean = false,
+    /**
+     * Keeps listening by itself after `7F xx 78` until the final answer (STN, genuine ELM327 v2.x). A clone
+     * without it prints the pending notice and gives up when its `ATST` time ends: the final answer is then seen
+     * only when that time is long enough ([SimTransport.PATIENT_TIMEOUT]).
+     */
+    val waitsForPending: Boolean = true,
+    /**
+     * With adaptive timing on (`ATAT1`/`ATAT2`, the default) the adapter ends its wait before a slow unit has sent
+     * every consecutive frame: only the first [adaptiveTimingKeepsFrames] frames of a long answer arrive. Null for
+     * an adapter that never does this. `ATAT0` cures it.
+     */
+    val adaptiveTimingKeepsFrames: Int? = null,
+    /**
+     * A bit rate set with `STPBR` stays when the preset changes (`STP`). The OBDLink documents do not say whether
+     * it does, so the driver is tested against both.
+     */
+    val bitRateSticks: Boolean = false,
 ) {
     companion object {
         /** The app's own simulator identity: classified as SIMULATOR (certified) by the driver. */
@@ -46,6 +63,7 @@ data class SimAdapterProfile(
             ati = "ELM327 v1.5",
             at1 = null,
             unsupported = setOf("AT@1", "AT@2", "ATAT", "ATCRA", "ATCP", "ATPP", "ATCSM", "ATKW"),
+            waitsForPending = false,
         )
 
         /** A "v2.1" clone: no ST commands, otherwise the usual AT set. */
@@ -57,6 +75,15 @@ data class SimAdapterProfile(
  * A simulated car behind a simulated adapter. [vehicle] is live state that ECUs read (and tests or the
  * demo UI may change); [ecus] are reached by CAN id or, on serial buses, all answer the OBD broadcast.
  * [canPadding] fills unused CAN data bytes (VAG pads with 0xAA, many others with 0x00 or 0x55).
+ *
+ * The physical side of the buses, which an adapter can get wrong:
+ * - [secondBusBitRate] is the bit rate of the bus on pins 3/11 (125 000 for Ford MS-CAN, 500 000 for HS2-CAN),
+ *   null when the car has nothing there. A frame transmitted there at another rate is a bus error
+ *   ([SimTransport.wrongRateTransmissions]); a silent listener at another rate hears nothing.
+ * - [backgroundTraffic] lists the identifiers the units broadcast unasked on each bus. Pins 6/14 are silent on a
+ *   car with a gateway behind the connector (the default) and busy on a car whose connector sits on a
+ *   production bus; a request sent with an identifier a unit broadcasts collides with it
+ *   ([SimTransport.idCollisions]).
  */
 class SimScenario(
     val name: String,
@@ -68,12 +95,22 @@ class SimScenario(
     val canPadding: Int = 0x00,
     /** The live values the ECUs report, for tests and UI that want to compare against what was read. */
     val signals: SignalSource? = null,
+    val secondBusBitRate: Int? = if (ecus.any { it.bus == SimBus.SECOND_CAN }) MS_CAN_BIT_RATE else null,
+    val backgroundTraffic: Map<SimBus, List<Int>> =
+        if (secondBusBitRate != null) mapOf(SimBus.SECOND_CAN to DEFAULT_SECOND_BUS_TRAFFIC) else emptyMap(),
 ) {
     init {
         require(protocol != BusProtocol.UNKNOWN) { "Scenario needs a concrete protocol" }
     }
 
     fun ecu(requestId: Int): SimEcu? = ecus.firstOrNull { it.requestId == requestId }
+
+    companion object {
+        const val MS_CAN_BIT_RATE = 125_000
+        const val HS2_CAN_BIT_RATE = 500_000
+        /** Body-bus broadcast identifiers, only so that a listener hears something. */
+        val DEFAULT_SECOND_BUS_TRAFFIC = listOf(0x3B3, 0x3C3, 0x430)
+    }
 
     /** The behaviour of type [T] in the ECU at [requestId], e.g. to inspect DTCs after a clear. */
     inline fun <reified T : EcuBehavior> behavior(requestId: Int): T? = (ecu(requestId) as? ComposedEcu)?.behavior<T>()

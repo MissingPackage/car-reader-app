@@ -33,7 +33,40 @@ interface DiagnosticLink {
     /** Battery voltage measured at the OBD connector (pin 16), or null if the adapter cannot measure it. */
     suspend fun readBatteryVoltage(): Double?
 
+    /**
+     * Listens to [bus] for about [durationMs] without transmitting anything and reports the traffic seen, or null
+     * when the adapter cannot monitor a bus. On [CanBus.HS_CAN] it tells a connector wired to a production bus
+     * (frames arrive unasked) from one behind a gateway (silence until the tester speaks). On [CanBus.SECOND_CAN]
+     * it also measures the bit rate, because pins 3 and 11 carry different buses on different cars.
+     */
+    suspend fun listen(bus: CanBus = CanBus.HS_CAN, durationMs: Long = DEFAULT_LISTEN_MS): BusActivity? = null
+
+    /**
+     * What the last measurement of the bus on pins 3 and 11 found ([BusActivity.bitRate] null = no traffic at any
+     * rate, so nothing was transmitted there); null while it has not been measured in this connection.
+     */
+    val secondBusActivity: BusActivity? get() = null
+
     suspend fun close()
+
+    companion object {
+        const val DEFAULT_LISTEN_MS = 300L
+    }
+}
+
+/**
+ * What passive listening on a CAN bus showed: nothing is transmitted to obtain it. [bitRate] is the rate the
+ * frames were received at (null when no frame arrived at any rate tried); [ids] are the identifiers seen.
+ */
+data class BusActivity(
+    val bus: CanBus,
+    val bitRate: Int?,
+    val frames: Int,
+    val ids: Set<Int>,
+    val listenedMs: Long,
+) {
+    /** No frame arrived unasked: the connector is behind a gateway (or the bus is asleep). */
+    val quiet: Boolean get() = frames == 0
 }
 
 data class RequestOptions(
@@ -47,8 +80,10 @@ data class RequestOptions(
  * buses the driver maps the default functional address itself and ignores the ids.
  * [responseId] is the expected reply id, null to accept any.
  *
- * [bus] is the physical CAN bus: the high-speed diagnostic bus on pins 6/14 (every car), or Ford's medium-speed
- * bus on pins 3/11, which only some adapters can switch to ([AdapterInfo.canBuses]).
+ * [bus] is the physical CAN bus: the diagnostic bus on pins 6/14 (every car), or Ford's second bus on pins 3/11,
+ * which only some adapters can switch to ([AdapterInfo.canBuses]) and whose bit rate the driver measures first.
+ * [extendedId] marks a 29-bit identifier. Both identifier lengths share one bus, so a 29-bit target is reachable
+ * on a car whose OBD protocol uses 11-bit identifiers: the driver switches the preset to the 29-bit one and back.
  * [extendedAddress] is set for ECUs that use ISO 15765-2 extended (or mixed) addressing, where the first data
  * byte of every CAN frame is an address (e.g. Toyota's body sub-units behind 0x750).
  */
@@ -61,7 +96,7 @@ data class EcuAddress(
 ) {
     init {
         require(extendedAddress == null || !extendedId) { "Extended addressing is supported on 11-bit CAN only" }
-        require(bus == CanBus.HS_CAN || !extendedId) { "MS-CAN uses 11-bit identifiers" }
+        require(bus == CanBus.HS_CAN || !extendedId) { "The bus on pins 3 and 11 is addressed with 11-bit identifiers" }
     }
 
     companion object {
@@ -77,8 +112,12 @@ enum class CanBus {
     /** ISO 15765-4 diagnostic CAN on pins 6 and 14 (500 or 250 kbit/s): every CAN car. */
     HS_CAN,
 
-    /** Ford medium-speed CAN on pins 3 and 11 (125 kbit/s, 11-bit): body and cluster units of many older Fords. */
-    MS_CAN,
+    /**
+     * Ford's second CAN bus on pins 3 and 11, 11-bit identifiers: MS-CAN at 125 kbit/s on older models (body and
+     * cluster units), a second high-speed bus at 500 kbit/s (HS2-CAN) on newer ones. A driver never transmits on it
+     * before it has heard valid frames at one bit rate: a frame sent at the wrong rate disturbs every unit on the bus.
+     */
+    SECOND_CAN,
 }
 
 /**
@@ -135,10 +174,16 @@ data class AdapterInfo(
     /** Allowed to perform mutating operations (genuine STN/OBDLink-class adapters). */
     val certified: Boolean,
     val notes: List<String> = emptyList(),
-    /** CAN buses the adapter can reach: always the high-speed one, MS-CAN only on adapters wired for it. */
+    /** CAN buses the adapter can reach: always pins 6/14, pins 3/11 only on adapters wired for them. */
     val canBuses: Set<CanBus> = setOf(CanBus.HS_CAN),
 )
 
 enum class AdapterChip { ELM327_GENUINE, STN, ELM327_CLONE, SIMULATOR, UNKNOWN }
 
-class LinkException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class LinkException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * The bus a request was meant for is not usable on this car (no traffic on it at any bit rate, or the adapter
+ * cannot listen to it without transmitting): nothing was sent. Units on it are reported as not reachable.
+ */
+class BusUnavailableException(message: String) : LinkException(message)

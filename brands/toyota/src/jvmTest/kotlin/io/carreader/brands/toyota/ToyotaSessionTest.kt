@@ -78,8 +78,16 @@ class ToyotaSessionTest {
         copies.forEach { assertEquals(scenario.vehicle.odometerKm.toDouble(), assertNotNull(it.value), 1.0) }
         val hours = readings.first { it.source.id == "toyota.700.15E8" }
         assertEquals(1312.0, hours.value)
+        // DID 0103 is the cluster's total as each unit receives it: three units returning it are one value read
+        // three times, and this car gives nothing else to compare it with. No finding, and no "all clear" either.
         val check = MileageAnalyzer().analyze(readings, s.counterNotes())
-        assertEquals(MileageVerdict.CONSISTENT, check.verdict, "findings: ${check.findings}")
+        assertTrue(check.findings.isEmpty(), "findings: ${check.findings}")
+        assertEquals(2, check.copies.size)
+        assertEquals(0, check.independentUnits)
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
+        // Engine and transmission on the 2019+ ids are the units that answer OBD-II on 7E8 and 7E9.
+        val analyzer = MileageAnalyzer()
+        assertEquals("7E8", analyzer.unitKey(copies.first { it.source.id == "toyota.700.0103" }))
     }
 
     @Test

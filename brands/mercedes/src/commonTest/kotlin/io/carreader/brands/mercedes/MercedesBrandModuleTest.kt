@@ -41,6 +41,25 @@ class MercedesBrandModuleTest {
     }
 
     @Test
+    fun renaultBuiltVansAreNotAskedOnMercedesAddresses() {
+        // Citan W415 (WDF415...) and Citan / T-Class W420 (W1V420...): Renault Kangoo underneath.
+        for (vin in listOf("WDF4156031U123456", "W1V4206631U320913")) {
+            val van = car(vin)
+            assertTrue(module.supports(van), vin)
+            val units = module.ecus(van)
+            assertEquals(listOf("7E0", "7E1", "7E2", "7E5"), units.map { it.code }, vin)
+            assertTrue(units.all { module.dataItems(it, van).isEmpty() }, vin)
+            assertTrue(module.dataItems(MercedesBrandModule.INSTRUMENT_CLUSTER, van).isEmpty(), vin)
+            assertTrue(module.counterCatalog.sources(van).isEmpty(), vin)
+            assertEquals(listOf(MercedesBrandModule.RENAULT_BASED_COUNTER_NOTE), module.counterCatalog.notes(van))
+            assertEquals(listOf(MercedesBrandModule.RENAULT_BASED_NOTE), module.scanNotes(van, emptyList()))
+        }
+        // The Vito (447) shares the WMI and is a Mercedes-Benz underneath.
+        assertEquals(5, module.ecus(car("WDF44770313123456")).size)
+        assertFalse(MercedesBrandModule.renaultBased(null))
+    }
+
+    @Test
     fun unverifiedRowsAreNotBundled() {
         // 7E0 DID 016B (engine odometer copy) is flagged "dbg" in every OBDb Mercedes set.
         assertTrue(module.catalog.allSignals().none { it.header == 0x7E0 && it.did == 0x016B })

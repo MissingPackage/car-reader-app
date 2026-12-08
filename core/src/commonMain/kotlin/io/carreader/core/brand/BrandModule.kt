@@ -1,35 +1,61 @@
 package io.carreader.core.brand
 
+import io.carreader.core.link.BusActivity
 import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.LiveValue
+import io.carreader.core.text.CoreMessages
+import io.carreader.core.text.MessageCatalog
+import io.carreader.core.text.MessageSet
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.vin.Manufacturer
 import io.carreader.core.vin.Vin
+import io.carreader.core.vin.VinModelYear
 
 /** What we know about the car when choosing and driving a brand module. */
 data class VehicleContext(
     val vin: Vin?,
     val manufacturer: Manufacturer?,
-    /** Model year if known (user input or decoded); brand modules may pick variants with it. */
+    /**
+     * Model year, when the VIN carries it for this manufacturer ([BrandModule.vinCarriesModelYear]); null when not
+     * known. Brand modules use it to apply the model-year filters of their tables.
+     */
     val modelYear: Int? = null,
     val canBus: Boolean,
     /** The diagnostic bus uses 29-bit CAN identifiers (ISO 15765-4 protocols 7 and 9). */
     val extendedCan: Boolean = false,
     /** CAN buses the adapter can reach: units on other buses are not probed. */
     val adapterBuses: Set<CanBus> = setOf(CanBus.HS_CAN),
-)
+    /**
+     * What a short, silent listen on the diagnostic bus (pins 6/14) showed at connection: frames arriving unasked
+     * mean the connector sits on a production bus, silence means it is behind a gateway. Null when the adapter
+     * cannot listen or the bus is not CAN. Brand modules use it to decide which request ids are safe to send.
+     */
+    val obdBus: BusActivity? = null,
+    /** The measurement of the bus on pins 3/11, once the driver has taken it (see [CanBus.SECOND_CAN]). */
+    val secondBus: BusActivity? = null,
+) {
+    /** The diagnostic connector is known to sit behind a gateway: no unasked traffic was heard on pins 6/14. */
+    val obdBusIsolated: Boolean get() = obdBus?.quiet == true
+}
 
 enum class EcuProtocol { UDS, KWP2000 }
 
-/** A control unit a brand module knows how to reach. [code] is the brand's own address label (VAG "01"). */
+/**
+ * A control unit a brand module knows how to reach. [code] is the brand's own address label (VAG "01").
+ *
+ * [obdResponseId] is the id the same unit answers legislated OBD-II requests with, where the brand reaches it on
+ * other ids (ISO 15765-4 gives 7E8 to the engine control unit and 7E9 to the transmission). The mileage check
+ * needs it so that one unit read both ways is one witness, not two.
+ */
 data class EcuDescriptor(
     val code: String,
     val name: String,
     val address: EcuAddress,
     val protocol: EcuProtocol = EcuProtocol.UDS,
+    val obdResponseId: Int? = null,
 )
 
 /** Read services a [DataItem] can use. Both only read: they are on the WriteGuard read-only allow-list. */
@@ -52,6 +78,41 @@ interface DataItem {
     val did: Int
     val service: Int get() = DataServices.READ_DATA_BY_IDENTIFIER
     fun decode(data: ByteArray): LiveValue
+
+    /** How well the table row behind this item is known to describe the connected car. */
+    val fit: DataFit get() = DataFit.MATCHED
+
+    /** The model whose table the row comes from ("Toyota Camry"), for the texts of [fit]; null when there is none. */
+    val origin: String? get() = null
+}
+
+/**
+ * How well a table row is known to describe the connected car. Community tables are written per model and model
+ * year, and the app often knows neither: a row decoded for another model can show a plausible, wrong number, so
+ * every item says where it stands and the UI lists the unverified ones apart.
+ */
+enum class DataFit {
+    /** From the table of this car's model, and not marked unverified for its model year. */
+    MATCHED,
+
+    /** The model is not known, but two or more model tables of the brand define the value identically and none differently. */
+    COMMON,
+
+    /** The model is not known and only one model's table has the value ([DataItem.origin]). */
+    SINGLE_MODEL,
+
+    /** The model is not known and the brand's tables decode these bits differently: at most one variant is right. */
+    MODEL_CONFLICT,
+
+    /** The source marks the row as not verified for this car's model year. */
+    YEAR_UNVERIFIED,
+
+    /** The row applies to, or is verified for, some model years only, and this car's model year is not known. */
+    YEAR_UNKNOWN,
+    ;
+
+    /** The row can be shown as a value of this car without a caveat. */
+    val verified: Boolean get() = this == MATCHED || this == COMMON
 }
 
 /** Result of interrogating one ECU. */
@@ -68,7 +129,34 @@ data class EcuReport(
      * the first request a unit gets and a gateway that blocks the unit refuses it. See [SecureGatewayCheck].
      */
     val accessDenied: Boolean = false,
+    /** Why the fault memory could not be read, when it could not: [dtcs] is then empty without meaning "no faults". */
+    val dtcError: String? = null,
+    /** Which fault memory service the unit answered; a KWP2000 memory is read, never cleared. */
+    val faultMemory: FaultMemory = FaultMemory.UDS,
+    /** What went wrong while reading the unit, one message each; [error] is the same joined for logs. */
+    val errors: List<String> = listOfNotNull(error),
+    /**
+     * Every record the unit returned from its fault memory, with the status byte as it sent it: also the ones that
+     * are not shown as faults ([dtcs] leaves out "not tested yet" entries and status bits the unit says it does
+     * not implement). A clear erases all of them, so this is what is saved before one.
+     */
+    val memoryRecords: List<Dtc> = dtcs,
 )
+
+/** A third-party data set bundled in a brand module: its name, where it was taken from, and at which revision. */
+data class DataSource(val name: String, val url: String) {
+    /** The commit the copy was taken at, when the address names one (".../blob/<commit>/..."). */
+    val revision: String? get() = url.substringAfter("/blob/", "").substringBefore('/').ifEmpty { null }
+}
+
+/** The service a unit gives its fault memory with. */
+enum class FaultMemory {
+    /** ISO 14229 ReadDTCInformation (0x19): 3-byte codes with the UDS status byte. */
+    UDS,
+
+    /** ISO 14230 ReadDiagnosticTroubleCodesByStatus (0x18): 2-byte codes, status not interpreted. */
+    KWP2000,
+}
 
 /**
  * Port: everything brand-specific. A new brand = a new implementation (usually extending [UdsBrandModule]),
@@ -78,7 +166,19 @@ interface BrandModule {
     val id: String
     val displayName: String
 
+    /** The texts this module shows to people (notes, unit names), with their codes, for an interface to translate. */
+    val messages: MessageSet get() = MessageSet.None
+
+    /** The third-party tables this module is built from, for the attribution an application must show. */
+    val dataSources: List<DataSource> get() = emptyList()
+
     fun supports(vehicle: VehicleContext): Boolean
+
+    /**
+     * Whether position 10 of [vin] is the model year for this brand. True by default only for North American
+     * VINs, where the law requires it; a brand whose VINs carry it everywhere overrides this.
+     */
+    fun vinCarriesModelYear(vin: Vin): Boolean = VinModelYear.northAmerican(vin)
 
     /** ECUs to probe for this vehicle, most important first. */
     fun ecus(vehicle: VehicleContext): List<EcuDescriptor>
@@ -106,4 +206,7 @@ class BrandRegistry(private val modules: List<BrandModule>) {
     fun all(): List<BrandModule> = modules
     fun forVehicle(vehicle: VehicleContext): BrandModule? = modules.firstOrNull { it.supports(vehicle) }
     fun byId(id: String): BrandModule? = modules.firstOrNull { it.id == id }
+
+    /** Every message the core and these brand modules can show, plus the [more] sets of the application itself. */
+    fun messages(vararg more: MessageSet): MessageCatalog = MessageCatalog(listOf(CoreMessages) + modules.map { it.messages } + more)
 }

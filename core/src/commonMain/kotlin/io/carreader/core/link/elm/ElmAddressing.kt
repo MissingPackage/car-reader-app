@@ -54,7 +54,7 @@ class ElmAddressing {
     fun usesExplicitFlowControl(target: EcuAddress, extendedBus: Boolean, profile: AdapterProfile): Boolean {
         val r = runCatching { resolve(target, extendedBus) }.getOrNull() ?: return false
         if (r.extended || r.functional) return false
-        return if (target.extendedAddress != null) !profile.supportsStCommands else r.requestId !in OBD_PHYSICAL
+        return if (target.extendedAddress != null) !profile.supportsStAddressingFormat else r.requestId !in OBD_PHYSICAL
     }
 
     /** Forget every cached value, then record the adapter defaults after `ATZ`. */
@@ -147,7 +147,7 @@ class ElmAddressing {
     }
 
     private fun extendedOff(profile: AdapterProfile): ElmSetting {
-        return ElmSetting(ElmSetting.Key.EXT_ADDRESS, OFF, if (profile.supportsStCommands) "STCAF0" else "ATCEA")
+        return ElmSetting(ElmSetting.Key.EXT_ADDRESS, OFF, if (profile.supportsStAddressingFormat) "STCAF0" else "ATCEA")
     }
 
     private fun extendedAddressing(resolved: Resolved, ext: CanExtendedAddress, profile: AdapterProfile): List<ElmSetting> {
@@ -155,7 +155,7 @@ class ElmAddressing {
         val tt = hex2(ext.target)
         val rx = resolved.responseId?.toString(16)?.uppercase()?.padStart(3, '0')
         val out = ArrayList<ElmSetting>()
-        if (profile.supportsStCommands) {
+        if (profile.supportsStAddressingFormat) {
             val format = when (ext.response) {
                 ext.target -> 2
                 CanExtendedAddress.TESTER -> 1
@@ -223,6 +223,12 @@ class ElmAddressing {
         }
 
         private fun hex2(v: Int) = v.toString(16).uppercase().padStart(2, '0')
+
+        /** The adapter's timeout after `ATZ`: `ATST 32`. */
+        const val DEFAULT_ADAPTER_TIMEOUT_MS = 200L
+
+        /** The time the adapter itself waits for an answer with the `ATST` value of [timeoutFor]. */
+        fun adapterTimeoutMs(payload: ByteArray, timeoutMs: Long): Long = timeoutFor(payload, timeoutMs).toLong(16) * 4
 
         /** ATST value in 4 ms units, as two hex digits. */
         fun timeoutFor(payload: ByteArray, timeoutMs: Long): String {

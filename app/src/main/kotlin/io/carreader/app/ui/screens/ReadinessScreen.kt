@@ -77,7 +77,7 @@ fun ReadinessScreen(state: UiState, vm: MainViewModel) {
                             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(icon, contentDescription = null, tint = color)
                                 Spacer(Modifier.width(12.dp))
-                                Text(CoreText.monitor(m.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Text(CoreText.message(m.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(12.dp))
                                 Text(label, style = MaterialTheme.typography.bodyMedium, color = color)
                             }

@@ -64,6 +64,48 @@ class UdsBrandModuleTest {
     }
 
     @Test
+    fun unitThatDoesNotKnowTheUdsServiceIsAskedTheKwpWay() = runTest {
+        val link = ScriptedLink()
+            .on(0x7E0, "22 F1 87", "7F 22 11")
+            .on(0x7E0, "19 02 FF", "7F 19 11")
+            .on(0x7E0, "18 00 FF 00", "58 02 03 01 E1 12 34 A0")
+        val report = TestBrand().scan(engine, DefaultUdsClient(link))
+        assertTrue(report.present)
+        assertNull(report.dtcError)
+        assertEquals(FaultMemory.KWP2000, report.faultMemory)
+        assertEquals(listOf("P0301", "P1234"), report.dtcs.map { it.code })
+        // The KWP2000 status byte has another layout: no UDS state is derived from it.
+        assertTrue(report.dtcs.all { it.statusByte == null && it.state == null })
+        assertEquals("Cylinder 1 misfire detected", report.dtcs[0].description)
+    }
+
+    @Test
+    fun everyRecordTheUnitReturnedIsKeptForTheRecordOfAClear() = runTest {
+        // Availability 09: the second record has none of the bits the unit implements, so it is not shown as a
+        // fault. It is in the fault memory all the same, and a clear erases it.
+        val link = ScriptedLink()
+            .on(0x7E0, "22 F1 87", "62 F1 87 41 42")
+            .on(0x7E0, "19 02 FF", "59 02 09 03 01 00 FF 04 20 00 F6")
+        val report = TestBrand().scan(engine, DefaultUdsClient(link))
+        assertEquals(listOf("P0301"), report.dtcs.map { it.code })
+        assertEquals(listOf("P0301" to 0xFF, "P0420" to 0xF6), report.memoryRecords.map { it.code to it.statusByte })
+        val saved = io.carreader.core.session.ClearRecordsAccess.ecu(report)
+        assertTrue("P0420" in saved && "status F6" in saved, saved)
+    }
+
+    @Test
+    fun unitThatKnowsNeitherServiceReportsTheUdsRefusal() = runTest {
+        val link = ScriptedLink()
+            .on(0x7E0, "22 F1 87", "7F 22 11")
+            .on(0x7E0, "19 02 FF", "7F 19 11")
+            .on(0x7E0, "18 00 FF 00", "7F 18 11")
+        val report = TestBrand().scan(engine, DefaultUdsClient(link))
+        assertTrue(report.present)
+        assertEquals(FaultMemory.UDS, report.faultMemory)
+        assertTrue("0x19" in report.dtcError!!, report.dtcError)
+    }
+
+    @Test
     fun scanAbsentEcu() = runTest {
         val link = ScriptedLink()
         val report = TestBrand().scan(gateway, DefaultUdsClient(link))

@@ -1,22 +1,39 @@
 package io.carreader.core.uds
 
 import io.carreader.core.link.EcuAddress
+import io.carreader.core.text.CoreMessages
 
 /** UDS diagnostic sessions (ISO 14229-1 0x10). Programming (0x02) is intentionally absent: no flashing. */
 enum class UdsSession(val id: Int) { DEFAULT(0x01), EXTENDED(0x03) }
 
-/** A raw UDS DTC record from ReadDTCInformation 0x19 sub-function 0x02. */
-data class UdsDtcRecord(val dtc: Int, val status: Int) {
+/** Why the extended session is opened on a unit: the only two reasons this app accepts. */
+enum class SessionReason(val text: String) {
+    /** The table row being read says it is answered in the extended session only. */
+    DECLARED_BY_TABLE("the data row declares it"),
+
+    /** The unit answered 0x7F or 0x7E: service or sub-function not supported in the active session. */
+    REQUESTED_BY_UNIT("the unit answered that the active session does not allow the read"),
+}
+
+/**
+ * A UDS DTC record from ReadDTCInformation 0x19 sub-function 0x02. [status] holds only the bits the unit says it
+ * implements (its availability mask); [rawStatus] is the byte as the unit sent it, which is what gets written
+ * down before a fault memory is cleared.
+ */
+data class UdsDtcRecord(val dtc: Int, val status: Int, val rawStatus: Int = status) {
     /** High 16 bits as SAE J2012 code ("P0301"), low byte = failure type. */
     val failureType: Int get() = dtc and 0xFF
 }
 
+/** One KWP2000 fault record: a 2-byte code in SAE J2012 layout and the unit's status byte (ISO 14230-3). */
+data class KwpDtcRecord(val dtc: Int, val status: Int)
+
 /** ISO 14229 negative response, with the NRC name for logs and UI. */
 class NegativeResponseException(val serviceId: Int, val nrc: Int) :
-    Exception("Negative response to 0x${serviceId.toString(16)}: 0x${nrc.toString(16)} ${Nrc.name(nrc)}")
+    Exception(CoreMessages.NEGATIVE_RESPONSE.text(serviceId.toString(16), nrc.toString(16), Nrc.name(nrc)))
 
 /** The ECU did not answer at all. */
-class NoResponseException(val target: EcuAddress) : Exception("No response from 0x${target.requestId.toString(16)}")
+class NoResponseException(val target: EcuAddress) : Exception(CoreMessages.NO_RESPONSE.text(target.requestId.toString(16)))
 
 object Nrc {
     private val names = mapOf(
@@ -48,6 +65,18 @@ object Nrc {
 interface UdsClient {
     suspend fun startSession(target: EcuAddress, session: UdsSession)
 
+    /**
+     * Opens the extended session on [target] for [reason]. Clients that track sessions ([SessionTrackingUdsClient])
+     * send `10 03` only when the unit is not in that session already; a plain client sends it every time.
+     */
+    suspend fun enterExtendedSession(target: EcuAddress, reason: SessionReason) = startSession(target, UdsSession.EXTENDED)
+
+    /**
+     * Hands [target] back in the default session. Tracking clients send `10 01` only to a unit they opened the
+     * extended session on.
+     */
+    suspend fun leaveExtendedSession(target: EcuAddress) = startSession(target, UdsSession.DEFAULT)
+
     suspend fun testerPresent(target: EcuAddress)
 
     /** 0x22: returns the data after the 2-byte DID echo. */
@@ -62,6 +91,12 @@ interface UdsClient {
 
     /** 0x19 0x02 with [statusMask]. */
     suspend fun readDtcsByStatus(target: EcuAddress, statusMask: Int = 0xFF): List<UdsDtcRecord>
+
+    /**
+     * KWP2000 0x18 ReadDiagnosticTroubleCodesByStatus, all groups: what a unit that does not know UDS 0x19 is
+     * asked instead. Clients that cannot send it refuse it as "service not supported".
+     */
+    suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> = throw NegativeResponseException(0x18, 0x11)
 
     /** 0x14 with group 0xFFFFFF (all). Must run inside WriteGuard.execute. */
     suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int = 0xFFFFFF)

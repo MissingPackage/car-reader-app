@@ -6,11 +6,11 @@ import io.carreader.core.brand.VehicleContext
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.obd2.LiveValue
 import io.carreader.core.obd2.Obd2Port
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.TransportException
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.NoResponseException
 import io.carreader.core.uds.UdsClient
-import io.carreader.core.uds.UdsSession
 import io.carreader.core.brand.EcuProtocol
 import io.carreader.core.uds.UdsTimeoutAdjustable
 import kotlinx.coroutines.CancellationException
@@ -52,7 +52,7 @@ class CounterReader(
                     }
                     val values = softly { obd.readPid(origin.pid) } ?: emptyList()
                     if (values.isEmpty()) emit(CounterReading(source, OBD_MODULE, null, ReadingStatus.NOT_SUPPORTED))
-                    values.forEach { emit(normalize(source, it.ecu?.let { ecu -> "$OBD_MODULE ($ecu)" } ?: OBD_MODULE, it)) }
+                    values.forEach { emit(normalize(source, it.ecu?.let { ecu -> CoreMessages.OBD_MODULE_UNIT.text(ecu) } ?: OBD_MODULE, it)) }
                 }
                 is CounterOrigin.BrandData -> {
                     val module = moduleLabel(origin.ecu)
@@ -75,9 +75,10 @@ class CounterReader(
                 }
             }
         }
-        // Reads may have opened the extended session (0x10 03); hand every unit back in the default one.
+        // Reads may have opened the extended session (0x10 03): those units, and only those when the client tracks
+        // sessions, are handed back in the default one.
         val touched = sources.mapNotNull { it.ecu }.filter { presence[it.address] == true }.distinctBy { it.address }
-        for (ecu in touched) softly { uds.startSession(ecu.address, UdsSession.DEFAULT) }
+        for (ecu in touched) softly { uds.leaveExtendedSession(ecu.address) }
     }
 
     /** Runs [block]; a lost adapter and cancellation propagate, any other failure gives null. */

@@ -1,5 +1,6 @@
 package io.carreader.core.mileage
 
+import io.carreader.core.brand.DataFit
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.VehicleContext
@@ -35,7 +36,12 @@ sealed interface CounterOrigin {
 /**
  * One counter a car may hold. [label] is the English name from the source table (OBDb or J1979);
  * [provenance] says where its identifier and scaling come from, so every value on screen is traceable.
- * A decoded value at or above [ceiling] is the top of the decoded range (clamped or "no value"), not a reading.
+ * A decoded value at or above [ceiling] is the field with every bit set ("no value"), not a reading.
+ *
+ * [sharedSignal] names a value that several units report from the same origin: an identifier that returns the
+ * total the unit receives over the network (from the instrument cluster), not a count the unit keeps itself.
+ * Readings of one shared signal that agree with the reference are one witness, however many units return them;
+ * the [MileageAnalyzer] does not count them as independent confirmations. One that disagrees is still evidence.
  */
 data class CounterSource(
     val id: String,
@@ -45,12 +51,16 @@ data class CounterSource(
     val origin: CounterOrigin,
     val provenance: String,
     val ceiling: Double? = null,
+    val sharedSignal: String? = null,
 ) {
     init {
         require((kind == CounterKind.OPERATING_TIME) == (role == CounterRole.OPERATING_TIME)) {
             "Operating-time counters use the OPERATING_TIME role, distances the others: $id"
         }
     }
+
+    /** How well the table row behind a brand counter is known to describe this car; standard PIDs always fit. */
+    val fit: DataFit get() = (origin as? CounterOrigin.BrandData)?.item?.fit ?: DataFit.MATCHED
 
     /** The control unit for brand counters; null for standard OBD-II PIDs (the answering ECU is in the reading). */
     val ecu: EcuDescriptor? get() = (origin as? CounterOrigin.BrandData)?.ecu
@@ -111,6 +121,8 @@ object StandardCounters : CounterCatalog {
         label = "Odometer (OBD-II)",
         origin = CounterOrigin.ObdPid(io.carreader.core.obd2.StandardPids.odometer),
         provenance = "SAE J1979 service 01 PID A6",
+        // Four bytes in 0.1 km steps: every bit set is "no value", not 429 million km.
+        ceiling = 0xFFFFFFFFL / 10.0,
     )
 
     val engineRunTime = CounterSource(
@@ -120,6 +132,8 @@ object StandardCounters : CounterCatalog {
         label = "Total engine run time (OBD-II)",
         origin = CounterOrigin.ObdPid(io.carreader.core.obd2.StandardPids.engineRunTimeTotal),
         provenance = "SAE J1979 service 01 PID 7F",
+        // Four bytes of seconds, compared before the conversion to hours.
+        ceiling = 0xFFFFFFFFL.toDouble(),
     )
 
     override fun sources(vehicle: VehicleContext): List<CounterSource> = listOf(odometer, engineRunTime)

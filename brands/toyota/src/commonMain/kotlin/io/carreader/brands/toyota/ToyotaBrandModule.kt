@@ -21,6 +21,7 @@ import io.carreader.core.link.CanExtendedAddress
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.mileage.CounterSource
+import io.carreader.core.text.MessageSet
 
 /**
  * Toyota and Lexus, read-only, on 11-bit CAN. Every unit address comes from the bundled OBDb Toyota signal sets
@@ -37,6 +38,7 @@ import io.carreader.core.mileage.CounterSource
 class ToyotaBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(TABLES, genericText) {
     override val id: String = ID
     override val displayName: String = "Toyota / Lexus"
+    override val messages: MessageSet = ToyotaMessages
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 
@@ -72,15 +74,17 @@ class ToyotaBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : Obdb
     companion object {
         const val ID = "toyota"
 
-        private fun unit(name: String, request: Int) =
-            EcuDescriptor(request.toString(16).uppercase(), name, EcuAddress(request, request + 8))
+        private fun unit(name: String, request: Int, obdResponse: Int? = null) =
+            EcuDescriptor(request.toString(16).uppercase(), name, EcuAddress(request, request + 8), obdResponseId = obdResponse)
 
         val ENGINE = unit("Engine", 0x7E0)
         val TRANSMISSION = unit("Transmission", 0x7E1)
         val HYBRID_CONTROL = unit("Hybrid control", 0x7E2)
         val HV_BATTERY = unit("High-voltage battery", 0x7E3)
-        val ENGINE_NEW = unit("Engine (2019+ models)", 0x700)
-        val TRANSMISSION_NEW = unit("Transmission (2019+ models)", 0x701)
+        // The 2019+ ids reach the same engine and transmission units that answer OBD-II on 7E8 and 7E9: in the
+        // mileage check their values and the OBD-II ones are one unit each, not two witnesses.
+        val ENGINE_NEW = unit("Engine (2019+ models)", 0x700, obdResponse = 0x7E8)
+        val TRANSMISSION_NEW = unit("Transmission (2019+ models)", 0x701, obdResponse = 0x7E9)
         val HV_BATTERY_NEW = unit("High-voltage battery (2019+ models)", 0x747)
         val HYBRID_CONTROL_NEW = unit("Hybrid control (2019+ models)", 0x7D2)
         val CHARGING = unit("Charging control (electric models)", 0x745)

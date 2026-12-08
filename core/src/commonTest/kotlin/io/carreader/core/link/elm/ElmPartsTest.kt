@@ -211,8 +211,8 @@ class AdapterProfileTest {
     fun msCanOnlyOnOBDLinkModelsWiredForIt() {
         fun buses(stdi: String?, sti: String? = "STN2255 v5.10.3") =
             AdapterProfile.classify(AdapterIdentity("ELM327 v1.4b", null, sti, stdi)).canBuses
-        assertEquals(setOf(CanBus.HS_CAN, CanBus.MS_CAN), buses("OBDLink MX+ r2"))
-        assertEquals(setOf(CanBus.HS_CAN, CanBus.MS_CAN), buses("OBDLink EX r1.0"))
+        assertEquals(setOf(CanBus.HS_CAN, CanBus.SECOND_CAN), buses("OBDLink MX+ r2"))
+        assertEquals(setOf(CanBus.HS_CAN, CanBus.SECOND_CAN), buses("OBDLink EX r1.0"))
         assertEquals(setOf(CanBus.HS_CAN), buses("OBDLink LX BT r1.1"))
         assertEquals(setOf(CanBus.HS_CAN), buses("OBDLink CX"))
         assertEquals(setOf(CanBus.HS_CAN), buses("OBDLink MX+ r2", sti = null))

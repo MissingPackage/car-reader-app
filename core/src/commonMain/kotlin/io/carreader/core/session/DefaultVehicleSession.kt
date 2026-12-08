@@ -5,6 +5,7 @@ import io.carreader.core.brand.BrandRegistry
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
+import io.carreader.core.brand.FaultMemory
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.guard.AuditLog
 import io.carreader.core.guard.ConfirmationPort
@@ -37,12 +38,16 @@ import io.carreader.core.obd2.PidDefinition
 import io.carreader.core.obd2.ReadinessReport
 import io.carreader.core.obd2.StandardPids
 import io.carreader.core.obd2.VehicleIdentification
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.Transport
 import io.carreader.core.transport.TransportException
 import io.carreader.core.link.LinkException
 import io.carreader.core.uds.DefaultUdsClient
+import io.carreader.core.uds.ExtendedSessions
+import io.carreader.core.uds.SessionTrackingUdsClient
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.vin.Vin
+import io.carreader.core.vin.VinModelYear
 import io.carreader.core.vin.WmiResolver
 import io.carreader.core.vin.WmiTable
 import kotlinx.coroutines.CancellationException
@@ -77,7 +82,11 @@ class DefaultVehicleSession(
     private val guard = WriteGuard(policy, checks, confirmation, audit, clock)
     private val link: GatedLink = GatedLink(rawLink, guard)
     private val obd: Obd2Port = Obd2Service(link)
-    private val uds: UdsClient = DefaultUdsClient(link)
+    /** One session state for the whole connection: scan, live data and mileage check share it. */
+    private val uds = SessionTrackingUdsClient(
+        DefaultUdsClient(link),
+        ExtendedSessions(permit = { target, reason -> link.permitExtendedSession(target, reason.text) }, clock = clock),
+    )
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     override val state: StateFlow<ConnectionState> = _state.asStateFlow()
@@ -99,7 +108,7 @@ class DefaultVehicleSession(
     }
 
     override suspend fun connect(): ConnectionState {
-        _state.value = ConnectionState.Connecting("Initializing adapter")
+        _state.value = ConnectionState.Connecting(CoreMessages.INITIALIZING.text())
         info("connect")
         return try {
             val adapter = rawLink.initialize()
@@ -109,14 +118,33 @@ class DefaultVehicleSession(
         } catch (e: Throwable) {
             error("connect failed: ${e.message}")
             runCatchingNonCancel { rawLink.close() }
-            ConnectionState.Failed(e.message ?: e::class.simpleName ?: "Connection failed").also { _state.value = it }
+            ConnectionState.Failed(e.message ?: e::class.simpleName ?: CoreMessages.CONNECTION_FAILED.text()).also { _state.value = it }
         }
     }
 
+    /** Every unit a brand read put in the extended diagnostic session goes back to the default one. */
+    private suspend fun releaseSessions() {
+        runCatchingNonCancel { uds.leaveAllExtendedSessions() }
+    }
+
     override suspend fun disconnect() {
+        if (_state.value is ConnectionState.Connected) releaseSessions()
         runCatchingNonCancel { rawLink.close() }
         _state.value = ConnectionState.Disconnected
         info("disconnected")
+    }
+
+    /**
+     * The model year from VIN position 10, only where that position is known to hold it: for the brand's VINs
+     * when a module serves the car, else for North American VINs. A year that would not fit the measured bus is
+     * left unknown.
+     */
+    private fun modelYear(vin: Vin?, brand: BrandModule?, canBus: Boolean): Int? {
+        if (vin == null) return null
+        val carried = brand?.takeIf { it.supports(VehicleContext(vin, wmi.resolve(vin), canBus = canBus)) }
+            ?.vinCarriesModelYear(vin) ?: VinModelYear.northAmerican(vin)
+        if (!carried) return null
+        return VinModelYear.decode(vin, canBus, VinModelYear.yearOf(clock(), notBefore = BUILD_YEAR))
     }
 
     override suspend fun identify(): VehicleSummary {
@@ -124,11 +152,15 @@ class DefaultVehicleSession(
         val vin = Vin.parseOrNull(id.vin)
         val manufacturer = vin?.let(wmi::resolve)
         val bus = rawLink.busProtocol
-        val context = VehicleContext(
+        // A short, silent listen: is the connector on a production bus or behind a gateway? Nothing is transmitted.
+        val obdBus = if (bus?.isCan == true) runCatchingNonCancel { rawLink.listen(CanBus.HS_CAN) } else null
+        val unknownYear = VehicleContext(
             vin, manufacturer, modelYear = null, canBus = bus?.isCan == true, extendedCan = bus?.extendedId == true,
             adapterBuses = rawLink.adapterInfo?.canBuses ?: setOf(CanBus.HS_CAN),
+            obdBus = obdBus,
         )
-        val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(context)
+        val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(unknownYear)
+        val context = unknownYear.copy(modelYear = modelYear(vin, brand, unknownYear.canBus))
         val voltage = guardContext.batteryVoltage()
         return VehicleSummary(id, context, brand, voltage).also { summary = it }
     }
@@ -147,7 +179,7 @@ class DefaultVehicleSession(
             val values = pids.flatMap { pid -> readPidOrFail(pid) }
             emptyRounds = if (values.isEmpty() && pids.isNotEmpty()) emptyRounds + 1 else 0
             if (emptyRounds >= MAX_EMPTY_ROUNDS) {
-                throw LinkException("No answer from the car for $emptyRounds consecutive rounds (ignition off or adapter lost?)")
+                throw LinkException(CoreMessages.NO_ANSWER_ROUNDS.text(emptyRounds))
             }
             emit(values)
             val elapsed = clock() - started
@@ -171,7 +203,7 @@ class DefaultVehicleSession(
 
     private fun markLost(e: Throwable) {
         error("connection lost: ${e.message}")
-        _state.value = ConnectionState.Failed("Connection lost: ${e.message ?: "adapter not reachable"}")
+        _state.value = ConnectionState.Failed(CoreMessages.CONNECTION_LOST.text(e.message ?: CoreMessages.ADAPTER_UNREACHABLE.text()))
     }
 
     override suspend fun readDtcs(source: DtcSource): List<Dtc> = watchLoss { obd.readDtcs(source) }
@@ -189,25 +221,67 @@ class DefaultVehicleSession(
         val request = MutationRequest(
             MutationKind.CLEAR_EMISSION_DTC,
             target = EcuAddress.OBD_FUNCTIONAL,
-            targetLabel = "All emission ECUs",
-            description = "Clear stored, pending fault codes and freeze frames; turns off the MIL; resets readiness monitors",
+            targetLabel = CoreMessages.TARGET_ALL_EMISSION.text(),
+            description = CoreMessages.DESC_CLEAR_EMISSION.text(),
         )
-        return guard.execute(request, guardContext) { obd.clearEmissionDtcs() }
+        return guard.execute(request, guardContext, evidence = ::emissionRecords) { obd.clearEmissionDtcs() }
+    }
+
+    /**
+     * Reads what service 04 erases. It fails, and with it the clear, when the car does not answer or reports stored
+     * codes that cannot be read: nothing is erased that was not read first.
+     */
+    private suspend fun emissionRecords(): String {
+        val readiness = obd.readiness() ?: throw LinkException(CoreMessages.CLEAR_NO_STATUS.text())
+        val stored = obd.readDtcs(DtcSource.STORED)
+        if (readiness.storedDtcCount > 0 && stored.isEmpty()) {
+            throw LinkException(CoreMessages.CLEAR_CODES_UNREADABLE.text(readiness.storedDtcCount))
+        }
+        // The count is the sum over the units that answered: fewer codes read than counted means the answer of one
+        // unit is missing, and its codes would be erased unread.
+        if (stored.size < readiness.storedDtcCount) {
+            throw LinkException(CoreMessages.CLEAR_CODES_PARTLY_READ.text(readiness.storedDtcCount, stored.size))
+        }
+        // Service 04 erases the pending codes and the freeze frame too. A car that has none answers with none; a
+        // read that fails is not that, and stops the clear.
+        val pending = try {
+            obd.readDtcs(DtcSource.PENDING)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw LinkException(CoreMessages.CLEAR_PENDING_UNREADABLE.text(e.message ?: e::class.simpleName))
+        }
+        val frame = try {
+            obd.freezeFrame(0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw LinkException(CoreMessages.CLEAR_FRAME_UNREADABLE.text(e.message ?: e::class.simpleName))
+        }
+        // Permanent codes are not erased by service 04: listed when they can be read.
+        val permanent = runCatchingNonCancel { obd.readDtcs(DtcSource.PERMANENT) }
+        return ClearRecords.emission(readiness, stored, pending, permanent, frame, freezeFrameRead = true)
+            .also { info("fault code clear, records read: $it") }
     }
 
     override fun scanEcus(): Flow<EcuReport> = flow {
         val s = currentSummary()
         val brand = s.brand ?: return@flow
-        for (ecu in brand.ecus(s.context)) {
-            val report = runCatchingNonCancel { brand.scan(ecu, uds) }
-                ?: EcuReport(ecu, present = false, error = "Scan failed")
-            emit(report)
+        try {
+            for (ecu in brand.ecus(s.context)) {
+                val report = runCatchingNonCancel { brand.scan(ecu, uds) }
+                    ?: EcuReport(ecu, present = false, error = CoreMessages.SCAN_FAILED.text())
+                emit(report)
+            }
+        } finally {
+            // A scan cancelled in the middle of a unit must not leave it in the extended session.
+            uds.leaveAllExtendedSessions()
         }
     }
 
     override fun scanNotes(reports: List<EcuReport>): List<String> {
         val s = summary ?: return emptyList()
-        return s.brand?.scanNotes(s.context, reports) ?: emptyList()
+        return s.brand?.scanNotes(measured(s.context), reports) ?: emptyList()
     }
 
     override fun brandDataItems(ecu: EcuDescriptor): List<DataItem> {
@@ -217,9 +291,14 @@ class DefaultVehicleSession(
 
     override suspend fun readBrandData(ecu: EcuDescriptor, items: List<DataItem>): List<LiveValue> {
         val brand = currentSummary().brand ?: return emptyList()
-        // Many signals share one DID: read each DID once per refresh.
+        // Many signals share one DID: read each DID once per refresh. Rows that need the extended session open it
+        // once for the unit, and the unit is handed back in the default session when the refresh ends.
         val cached = DidCachingUdsClient(uds)
-        return items.mapNotNull { item -> runCatchingNonCancel { brand.readData(ecu, item, cached) } }
+        return try {
+            items.mapNotNull { item -> runCatchingNonCancel { brand.readData(ecu, item, cached) } }
+        } finally {
+            uds.leaveAllExtendedSessions()
+        }
     }
 
     override suspend fun clearEcuDtcs(ecu: EcuDescriptor) {
@@ -227,9 +306,25 @@ class DefaultVehicleSession(
             MutationKind.CLEAR_ECU_DTC,
             target = ecu.address,
             targetLabel = "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})",
-            description = "Clear the fault memory of this control module",
+            description = CoreMessages.DESC_CLEAR_ECU.text(),
         )
-        guard.execute(request, guardContext) { uds.clearDiagnosticInformation(ecu.address) }
+        guard.execute(request, guardContext, evidence = { ecuRecords(ecu) }) { uds.clearDiagnosticInformation(ecu.address) }
+    }
+
+    /** Reads the fault memory service 14 erases; fails, and with it the clear, when the unit does not give it. */
+    private suspend fun ecuRecords(ecu: EcuDescriptor): String {
+        val brand = currentSummary().brand ?: throw LinkException(CoreMessages.CLEAR_NO_BRAND.text())
+        val report = try {
+            brand.scan(ecu, uds)
+        } finally {
+            uds.leaveAllExtendedSessions()
+        }
+        if (!report.present) throw LinkException(report.error ?: CoreMessages.CLEAR_UNIT_SILENT.text())
+        report.dtcError?.let { throw LinkException(CoreMessages.CLEAR_MEMORY_UNREADABLE.text(it)) }
+        // The clear request of this app is the UDS one (14 FF FF FF). A KWP2000 unit takes another form of it,
+        // which nothing here has been checked against, so its memory is read and left alone.
+        if (report.faultMemory == FaultMemory.KWP2000) throw LinkException(CoreMessages.CLEAR_KWP_UNSUPPORTED.text())
+        return ClearRecords.ecu(report).also { info("fault memory clear ${ecu.code}, records read: $it") }
     }
 
     private fun counterReader(brand: BrandModule?) = CounterReader(obd, uds, brand, brandUds = DidCachingUdsClient(uds))
@@ -249,19 +344,27 @@ class DefaultVehicleSession(
         } catch (e: Throwable) {
             if (e is TransportException || e.cause is TransportException) markLost(e)
             throw e
+        } finally {
+            if (_state.value is ConnectionState.Connected) uds.leaveAllExtendedSessions()
         }
     }
 
     override fun counterNotes(): List<String> {
         val s = summary ?: return emptyList()
-        return counterReader(s.brand).notes(s.context)
+        return counterReader(s.brand).notes(measured(s.context))
     }
+
+    /** The context with what the driver has measured on pins 3/11 since the car was identified. */
+    private fun measured(context: VehicleContext): VehicleContext = context.copy(secondBus = rawLink.secondBusActivity)
 
     /** The brand module in use, for UI hints. */
     fun brand(): BrandModule? = summary?.brand
 
     private companion object {
         const val MAX_EMPTY_ROUNDS = 5
+
+        /** The year this code was written: the phone's clock cannot be earlier, whatever it says. */
+        const val BUILD_YEAR = 2026
     }
 
     private fun info(text: String) = traffic.record(TrafficEntry(clock(), Direction.INFO, text))

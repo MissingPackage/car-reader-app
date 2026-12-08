@@ -14,11 +14,11 @@ class AndroidTransportProvider(context: Context, private val log: TransportLog =
 
     override fun create(target: ConnectTarget): Transport = when (target) {
         is ConnectTarget.BluetoothClassic -> {
-            val adapter = bluetoothAdapter(context) ?: throw TransportException("Bluetooth is not available on this phone")
+            val adapter = bluetoothAdapter(context) ?: throw TransportException(TransportMessages.BT_UNAVAILABLE.text())
             BluetoothClassicTransport(adapter, adapter.getRemoteDevice(target.address), target.name, log)
         }
         is ConnectTarget.Ble -> {
-            val adapter = bluetoothAdapter(context) ?: throw TransportException("Bluetooth is not available on this phone")
+            val adapter = bluetoothAdapter(context) ?: throw TransportException(TransportMessages.BT_UNAVAILABLE.text())
             BleTransport(context, adapter.getRemoteDevice(target.address), target.name, log)
         }
         is ConnectTarget.Wifi -> TcpTransport(target.host, target.port, socketFactory = ::wifiSocket)

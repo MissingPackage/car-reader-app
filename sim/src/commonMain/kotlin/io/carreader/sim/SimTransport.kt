@@ -22,8 +22,16 @@ import kotlinx.coroutines.sync.withLock
  * only serves responders 0x7E8-0x7EF; outside that range `ATFCSM1` with `ATFCSH <ECU request id>` is
  * required. `ATCRA` filters what is printed.
  *
- * Buses and addressing: ECUs on [SimBus.MS_CAN] answer only after `STP 53` (adapters with
- * [SimAdapterProfile.msCan]); `STP 33`-`36` or `ATSP` go back to the high-speed bus. ISO 15765-2 extended addressing
+ * Buses: ECUs on [SimBus.SECOND_CAN] answer only after `STP 53` (adapters with [SimAdapterProfile.msCan]) and
+ * only at the bit rate of that bus ([SimScenario.secondBusBitRate], set with `STPBR`, read with `STPBRR`); `STP 33`-
+ * `36`, `ATSP` or `ATTP` go back to pins 6/14, where 11-bit and 29-bit presets of the same bit rate both work (one
+ * bus carries both identifier lengths). `STPR` reports the preset. `STMA` / `ATMA` print the unasked traffic of the
+ * bus ([SimScenario.backgroundTraffic]) and no prompt until any character arrives (`STOPPED`); a listener at the
+ * wrong bit rate hears nothing. [wrongRateTransmissions] and [idCollisions] count what a real bus would suffer.
+ *
+ * Faults a test can inject: [swallowReplyOnce] (the command runs but its answer is lost), [rejectOnce].
+ *
+ * Addressing: ISO 15765-2 extended addressing
  * follows the ELM327 datasheet (`ATCEA tt`, `ATCER rr`, flow control data starting with the address byte) and the
  * OBDLink FRPM (`STCAF 1,tt` answers to F1, `STCAF 2,tt` with the same byte both ways, automatic flow control on
  * the response id - 8). An ECU with an extended address ignores frames without it, and its frames start with
@@ -68,6 +76,56 @@ class SimTransport(val scenario: SimScenario) : Transport {
     private var timeout = 0x32
     private var lastCommand = ""
     private var bus = SimBus.HS_CAN
+    /** Bit rate set for pins 3/11 (`STP 53` starts at 125 kbit/s, `STPBR` changes it). */
+    private var secondRate = SimScenario.MS_CAN_BIT_RATE
+    /** `STCMM`: 0 receive only (default), 1 normal node (acknowledges), 2 receive all. */
+    private var monitorMode = 0
+    private var adaptiveTiming = true
+    private var monitoring = false
+    private val swallow = ArrayList<String>()
+    private val reject = ArrayList<String>()
+
+    /** Requests transmitted on pins 3/11 at a bit rate the bus does not run at (or with no bus there). */
+    var wrongRateTransmissions = 0
+        private set
+    /** Monitoring as an acknowledging node at a wrong bit rate: error frames on the bus. */
+    var wrongRateAcknowledges = 0
+        private set
+    /** Requests sent with an identifier that a unit on that bus broadcasts by itself. */
+    var idCollisions = 0
+        private set
+    /** Every request frame sent to the car: bus and identifier, in order. */
+    val transmissions = ArrayList<Pair<SimBus, Int>>()
+    /** Requests that drove the automatic protocol search with a control unit's header instead of the OBD-II one. */
+    var searchesWithUnitHeader = 0
+        private set
+    /** A bit rate set with `STPBR` on pins 6/14, or left there by an adapter whose rate survives a preset change. */
+    private var hsRate: Int? = null
+
+    /**
+     * A power dip: the adapter restarts by itself, forgets every setting (functional header, default bus, echo
+     * on) and prints its start-up banner unasked.
+     */
+    suspend fun restart() {
+        lock.withLock {
+            reset()
+            input.clear()
+            output.append(eol).append(eol).append(scenario.adapter.ati).append(eol).append(eol).append('>')
+        }
+    }
+
+    /** The next command starting with [prefix] is executed, but its answer and prompt never arrive. */
+    fun swallowReplyOnce(prefix: String) { swallow += prefix }
+
+    /** The next command starting with [prefix] is answered `?` and not executed. */
+    fun rejectOnce(prefix: String) { reject += prefix }
+
+    /** The bus the adapter is on and, on pins 3/11, its bit rate: what a later user of the adapter would find. */
+    val adapterBus: SimBus get() = bus
+    val adapterSecondRate: Int get() = secondRate
+    val adapterPreset: String get() = presetNumber()
+    /** The protocol preset selected on pins 6/14. */
+    val adapterProtocol: BusProtocol? get() = active ?: selected
     /** ELM327 `ATCEA tt` target byte, null when off. */
     private var ceaTarget: Int? = null
     /** ELM327 `ATCER`: the first byte expected in received frames under extended addressing. */
@@ -92,6 +150,12 @@ class SimTransport(val scenario: SimScenario) : Transport {
         lock.withLock {
             if (!open) throw TransportException("Simulator not connected")
             for (b in data) {
+                if (monitoring) {
+                    // Any character stops monitoring; it is discarded.
+                    monitoring = false
+                    output.append("STOPPED").append(eol).append(eol).append('>')
+                    continue
+                }
                 when (val c = (b.toInt() and 0xFF).toChar()) {
                     '\r' -> { process(input.toString()); input.clear() }
                     '\n', '\u0000' -> Unit
@@ -127,9 +191,22 @@ class SimTransport(val scenario: SimScenario) : Transport {
             return
         }
         received += cmd
+        reject.firstOrNull { cmd.startsWith(it) }?.let {
+            reject.remove(it)
+            output.append("?").append(eol).append(eol).append('>')
+            return
+        }
+        val lost = swallow.firstOrNull { cmd.startsWith(it) }
+        val before = output.length
         val lines = execute(cmd)
+        if (lost != null) {
+            swallow.remove(lost)
+            output.setLength(before)
+            monitoring = false
+            return
+        }
         for (l in lines) output.append(l).append(eol)
-        output.append(eol).append('>')
+        if (!monitoring) output.append(eol).append('>')
     }
 
     private fun execute(cmd: String): List<String> {
@@ -147,6 +224,8 @@ class SimTransport(val scenario: SimScenario) : Transport {
         header11 = 0x7DF; header24 = 0xDB33F1; priority = 0x18
         receiveFilter = null; fcHeader = null; fcData = null; fcMode = 0; timeout = 0x32
         bus = SimBus.HS_CAN; ceaTarget = null; cerReceive = TESTER; cafFormat = 0; cafTarget = 0
+        secondRate = SimScenario.MS_CAN_BIT_RATE; monitorMode = 0; monitoring = false
+        adaptiveTiming = true; hsRate = null
     }
 
     private fun at(c: String): List<String> {
@@ -155,6 +234,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         if (flag != null) {
             val on = flag.groupValues[2] != "0"
             when (flag.groupValues[1]) {
+                "AT" -> adaptiveTiming = on
                 "E" -> echo = on
                 "L" -> linefeeds = on
                 "S" -> spaces = on
@@ -178,6 +258,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
             c == "DPN" -> listOf(dpn())
             c == "DP" -> listOf(dp())
             c == "PC" -> ok
+            c == "MA" -> monitor()
             c == "AR" -> { receiveFilter = null; ok }
             c == "CRA" -> { receiveFilter = null; ok }
             c.startsWith("CRA") -> hexArg(c, 3, listOf(3, 8))?.let { receiveFilter = it; ok } ?: listOf("?")
@@ -213,9 +294,71 @@ class SimTransport(val scenario: SimScenario) : Transport {
             cmd == "STI" -> listOf(a.sti)
             cmd == "STDI" -> listOf(a.stdi ?: "?")
             cmd.startsWith("STCAF") -> stCaf(cmd.substring(5))
+            cmd == "STPR" -> listOf(presetNumber())
+            cmd == "STPBRR" -> listOf(currentBitRate()?.toString() ?: "?")
+            // "Set OBD protocol baud rate": of the protocol the adapter is on, whichever pins that is.
+            cmd.startsWith("STPBR") -> cmd.substring(5).toIntOrNull()?.takeIf { it > 0 }?.let { rate ->
+                if (bus == SimBus.SECOND_CAN) secondRate = rate else hsRate = rate
+                listOf("OK")
+            } ?: listOf("?")
+            cmd.startsWith("STCMM") -> cmd.substring(5).toIntOrNull()?.takeIf { it in 0..2 }?.let { monitorMode = it; listOf("OK") } ?: listOf("?")
+            cmd == "STMA" -> monitor()
             cmd.startsWith("STP") && cmd.length == 5 -> stProtocol(cmd.substring(3))
             else -> listOf("?")
         }
+    }
+
+    private fun presetNumber(): String = when {
+        bus == SimBus.SECOND_CAN -> "53"
+        else -> when (active ?: selected) {
+            BusProtocol.CAN_11_500 -> "33"
+            BusProtocol.CAN_29_500 -> "34"
+            BusProtocol.CAN_11_250 -> "35"
+            BusProtocol.CAN_29_250 -> "36"
+            else -> "?"
+        }
+    }
+
+    private fun currentBitRate(): Int? = if (bus == SimBus.SECOND_CAN) secondRate else hsRate ?: bitRate(active ?: selected)
+
+    private fun bitRate(p: BusProtocol?): Int? = when (p) {
+        BusProtocol.CAN_11_500, BusProtocol.CAN_29_500 -> 500_000
+        BusProtocol.CAN_11_250, BusProtocol.CAN_29_250, BusProtocol.J1939 -> 250_000
+        else -> null
+    }
+
+    /** Whether the adapter's receiver runs at the bit rate of the bus it is switched to. */
+    private fun rateMatches(): Boolean = when (bus) {
+        SimBus.SECOND_CAN -> scenario.secondBusBitRate == secondRate
+        SimBus.HS_CAN -> scenario.protocol.isCan &&
+            (hsRate ?: bitRate(active ?: selected ?: scenario.protocol)) == bitRate(scenario.protocol)
+    }
+
+    /**
+     * `STMA` / `ATMA`: prints the frames the bus carries unasked and stays in monitoring mode (no prompt). At a
+     * wrong bit rate a silent listener prints nothing; one that acknowledges (`STCMM 1`) puts error frames on the bus.
+     */
+    private fun monitor(): List<String> {
+        monitoring = true
+        if (!scenario.vehicle.ignitionOn) return emptyList()
+        if (!rateMatches()) {
+            if (monitorMode == 1 && (bus != SimBus.SECOND_CAN || scenario.secondBusBitRate != null)) wrongRateAcknowledges++
+            return emptyList()
+        }
+        val ids = scenario.backgroundTraffic[bus].orEmpty()
+        val pad = scenario.canPadding.toByte()
+        val traffic = List(MONITOR_ROUNDS) { round ->
+            ids.map { id -> formatId(id, id > 0x7FF) + sep() + bytesText(ByteArray(8) { i -> if (i == 0) round.toByte() else pad }) }
+        }.flatten()
+        // Units that announced an answer with a pending notice send it now. A listener sends no flow control, so
+        // of a long answer only the first frame comes; the unit gives up there and is idle again.
+        val late = scenario.ecus.filter { it.bus == bus }.flatMap { ecu ->
+            ecu.lateAnswers().map { answer ->
+                val first = segment(answer, ecu.responseExtendedAddress).first()
+                formatId(ecu.responseId, ecu.responseId > 0x7FF) + sep() + bytesText(first)
+            }
+        }
+        return traffic + late
     }
 
     /** `STCAF 0`, `STCAF 1,tt`, `STCAF 2,tt`. */
@@ -240,8 +383,15 @@ class SimTransport(val scenario: SimScenario) : Transport {
             "35" to BusProtocol.CAN_11_250, "36" to BusProtocol.CAN_29_250,
         )
         return when {
-            arg == "53" && scenario.adapter.msCan -> { bus = SimBus.MS_CAN; listOf("OK") }
+            arg == "53" && scenario.adapter.msCan -> {
+                val kept = if (scenario.adapter.bitRateSticks) (if (bus == SimBus.SECOND_CAN) secondRate else hsRate) else null
+                bus = SimBus.SECOND_CAN
+                secondRate = kept ?: SimScenario.MS_CAN_BIT_RATE
+                listOf("OK")
+            }
             arg in hs -> {
+                // A preset brings its own bit rate, unless this adapter keeps the one set with STPBR.
+                hsRate = if (scenario.adapter.bitRateSticks) (if (bus == SimBus.SECOND_CAN) secondRate else hsRate) else null
                 bus = SimBus.HS_CAN
                 autoProtocol = false; selected = hs.getValue(arg); active = null; busInitDone = false
                 listOf("OK")
@@ -318,12 +468,27 @@ class SimTransport(val scenario: SimScenario) : Transport {
 
         val prefix = ArrayList<String>()
         val vehicle = scenario.vehicle
-        if (bus == SimBus.MS_CAN) {
+        if (bus == SimBus.SECOND_CAN) {
+            transmissions += bus to header11
+            if (scenario.secondBusBitRate != secondRate) {
+                // Nothing acknowledges a frame at the wrong bit rate; on a live bus it is an error frame for every unit.
+                wrongRateTransmissions++
+                return listOf("CAN ERROR")
+            }
             if (!vehicle.ignitionOn) return listOf("NO DATA")
+            noteCollision(header11)
             return canExchange(payload, false, maxResponses).ifEmpty { listOf("NO DATA") }
+        }
+        hsRate?.let { rate ->
+            if (scenario.protocol.isCan && rate != bitRate(scenario.protocol)) {
+                transmissions += bus to header11
+                wrongRateTransmissions++
+                return listOf("CAN ERROR")
+            }
         }
         if (active == null) {
             if (autoProtocol && selected == null) {
+                if (header11 != 0x7DF) searchesWithUnitHeader++
                 prefix += "SEARCHING..."
                 if (!vehicle.ignitionOn) return prefix + "UNABLE TO CONNECT"
                 active = scenario.protocol
@@ -334,14 +499,26 @@ class SimTransport(val scenario: SimScenario) : Transport {
                     prefix += "BUS INIT: ...OK"
                     busInitDone = true
                 }
-                if (wanted.isCan && (wanted != scenario.protocol || !vehicle.ignitionOn)) return listOf("CAN ERROR")
+                // One CAN bus carries 11-bit and 29-bit frames: only the bit rate has to match.
+                if (wanted.isCan && (bitRate(wanted) != bitRate(scenario.protocol) || !scenario.protocol.isCan || !vehicle.ignitionOn)) {
+                    return listOf("CAN ERROR")
+                }
                 active = wanted
             }
         }
         if (!vehicle.ignitionOn) return prefix + "NO DATA"
         val proto = active!!
+        if (proto.isCan) {
+            val id = if (proto.extendedId) ((priority and 0x1F) shl 24) or header24 else header11
+            transmissions += bus to id
+            noteCollision(id)
+        }
         val lines = if (proto.isCan) canExchange(payload, proto.extendedId, maxResponses) else serialExchange(payload, proto)
         return prefix + lines.ifEmpty { listOf("NO DATA") }
+    }
+
+    private fun noteCollision(id: Int) {
+        if (id in scenario.backgroundTraffic[bus].orEmpty()) idCollisions++
     }
 
     private class Frame(val id: Int, val data: ByteArray)
@@ -363,13 +540,31 @@ class SimTransport(val scenario: SimScenario) : Transport {
             // Under extended addressing the adapter drops frames that do not start with the byte it expects.
             if (ext != null && ecu.responseExtendedAddress != ext.second) continue
             var answers = ecu.handle(payload)
+            // An adapter that handles pending notices keeps listening until the unit has finished.
+            if (scenario.adapter.waitsForPending) {
+                var more = ecu.lateAnswers()
+                while (more.isNotEmpty()) {
+                    answers = answers + more
+                    more = ecu.lateAnswers()
+                }
+            }
             if (functional) answers = answers.filter { it.isEmpty() || it[0] != 0x7F.toByte() }
+            if (!scenario.adapter.waitsForPending && timeout < PATIENT_TIMEOUT) {
+                // The adapter's timeout ends while the ECU is still working: everything after the notice is lost.
+                val firstPending = answers.indexOfFirst { it.size >= 3 && it[0] == 0x7F.toByte() && it[2] == 0x78.toByte() }
+                if (firstPending >= 0) answers = answers.take(firstPending + 1)
+            }
             if (answers.isEmpty()) continue
             val messages = ArrayList<List<Frame>>()
             for (a in answers) {
                 val frames = segment(a, ecu.responseExtendedAddress).map { Frame(ecu.responseId, it) }
                 if (frames.size > 1 && !flowControlReaches(ecu, extended)) {
                     messages += frames.take(1) // the ECU waits for a flow control frame that never comes
+                    break
+                }
+                val kept = scenario.adapter.adaptiveTimingKeepsFrames
+                if (kept != null && adaptiveTiming && frames.size > kept) {
+                    messages += frames.take(kept) // the adapter stopped waiting between two frames
                     break
                 }
                 messages += frames
@@ -499,8 +694,11 @@ class SimTransport(val scenario: SimScenario) : Transport {
         return arg.toLong(16).toInt()
     }
 
-    private companion object {
-        const val TESTER = 0xF1
+    companion object {
+        private const val TESTER = 0xF1
+        private const val MONITOR_ROUNDS = 3
+        /** `ATST` value from which an adapter that does not handle `7F xx 78` still catches the final answer. */
+        const val PATIENT_TIMEOUT = 0xFF
     }
 
     private fun isHex(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' || it in 'A'..'F' }

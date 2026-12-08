@@ -1,11 +1,17 @@
 package io.carreader.brands.smart
 
+import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.GenericDtcText
 import io.carreader.core.brand.VehicleContext
-import io.carreader.core.brand.obdb.ObdbBrandModule
+import io.carreader.core.brand.platform.DiagnosticPlatform
+import io.carreader.core.brand.platform.PlatformBrandModule
+import io.carreader.core.brand.platform.PlatformChoice
 import io.carreader.core.link.EcuAddress
+import io.carreader.core.mileage.CounterCatalog
+import io.carreader.core.mileage.CounterSource
+import io.carreader.core.text.MessageSet
 
 /**
  * smart (Mercedes-Benz group), read-only, UDS and KWP2000 on 11-bit CAN. Two diagnostic architectures, told
@@ -24,18 +30,18 @@ import io.carreader.core.link.EcuAddress
  *
  * Not served: smart #1 / #3 (2022+, built by Geely in China), whose WMI and diagnostics have no public source yet.
  */
-class SmartBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(emptyList(), genericText) {
+class SmartBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : PlatformBrandModule<SmartPlatform>(genericText) {
     override val id: String = ID
     override val displayName: String = "smart"
+    override val messages: MessageSet = SmartMessages
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 
-    override fun units(vehicle: VehicleContext): List<EcuDescriptor> {
-        if (!vehicle.canBus || vehicle.extendedCan) return emptyList()
-        return platformOf(vehicle)?.units ?: emptyList()
-    }
+    /** The model code in the VIN names the architecture; without it no smart unit is asked. */
+    override fun choosePlatforms(vehicle: VehicleContext): PlatformChoice<SmartPlatform> =
+        PlatformChoice(listOfNotNull(platformOf(vehicle)).filter { it.ecus(vehicle).isNotEmpty() }, certain = true)
 
-    override fun unreachableNote(vehicle: VehicleContext): String? = when {
+    private fun unreachableNote(vehicle: VehicleContext): String? = when {
         !vehicle.canBus -> NO_CAN_NOTE
         vehicle.extendedCan -> EXTENDED_CAN_NOTE
         vehicle.vin == null -> NO_VIN_NOTE
@@ -43,10 +49,15 @@ class SmartBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbB
         else -> null
     }
 
-    override fun brandScanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> =
-        if (reports.any { it.present }) listOf(NO_LIVE_DATA_NOTE) else emptyList()
+    override fun scanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> {
+        unreachableNote(vehicle)?.let { if (ecuCatalog(vehicle).isEmpty()) return listOf(it) }
+        return if (reports.any { it.present }) listOf(NO_LIVE_DATA_NOTE) else emptyList()
+    }
 
-    override fun counterNotes(vehicle: VehicleContext): List<String> = listOf(COUNTER_NOTE)
+    override val counterCatalog: CounterCatalog = object : CounterCatalog {
+        override fun sources(vehicle: VehicleContext): List<CounterSource> = emptyList()
+        override fun notes(vehicle: VehicleContext): List<String> = listOf(COUNTER_NOTE)
+    }
 
     companion object {
         const val ID = "smart"
@@ -79,7 +90,7 @@ class SmartBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbB
 }
 
 /** A smart diagnostic architecture, keyed by the model code in VIN positions 4-6. */
-enum class SmartPlatform(val modelCode: String, val units: List<EcuDescriptor>) {
+enum class SmartPlatform(val modelCode: String, val units: List<EcuDescriptor>) : DiagnosticPlatform {
     GEN_451(
         "451",
         listOf(
@@ -101,6 +112,16 @@ enum class SmartPlatform(val modelCode: String, val units: List<EcuDescriptor>) 
             unit("On-board charger", 0x792, 0x793),
         ),
     ),
+    ;
+
+    /** Both generations diagnose on 11-bit CAN only. */
+    override fun ecus(vehicle: VehicleContext): List<EcuDescriptor> =
+        if (vehicle.canBus && !vehicle.extendedCan) units else emptyList()
+
+    /** Every measurement row of the only public source is still unverified, so none is bundled. */
+    override fun dataItems(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> = emptyList()
+
+    override val openUnits: Set<Int> = (0x7E0..0x7E7).toSet()
 }
 
 private fun unit(name: String, request: Int, reply: Int = request + 8) =

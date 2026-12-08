@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.carreader.app.BuildConfig
 import io.carreader.app.R
+import io.carreader.app.session.SessionFactory
 import io.carreader.app.ui.LogSharing
 import io.carreader.app.ui.MainViewModel
 import io.carreader.app.ui.UiState
@@ -147,6 +148,16 @@ fun AboutScreen(vm: MainViewModel) {
             }
             Section(title = stringResource(R.string.about_licenses_title)) {
                 Text(stringResource(R.string.about_licenses), style = MaterialTheme.typography.bodyMedium)
+            }
+            // CC BY-SA asks for the source of each adapted work: every bundled table with the commit it was taken at.
+            Section(title = stringResource(R.string.about_tables_title)) {
+                val tables = remember { SessionFactory.brandRegistry().all().flatMap { it.dataSources }.distinct().sortedBy { it.name } }
+                tables.forEach { table ->
+                    Text(
+                        stringResource(R.string.about_table_row, table.name, table.revision?.take(10) ?: table.url),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
     }

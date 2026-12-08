@@ -27,6 +27,7 @@ import io.carreader.app.ui.CoreText
 import io.carreader.app.ui.Loadable
 import io.carreader.app.ui.MainViewModel
 import io.carreader.app.ui.UiState
+import io.carreader.core.brand.FaultMemory
 
 @Composable
 fun EcuDetailScreen(code: String, state: UiState, vm: MainViewModel) {
@@ -57,24 +58,31 @@ fun EcuDetailScreen(code: String, state: UiState, vm: MainViewModel) {
                     if (report.identification.isEmpty()) {
                         Text(stringResource(R.string.ecu_no_identification), style = MaterialTheme.typography.bodyMedium)
                     }
-                    report.identification.forEach { (label, value) -> InfoRow(CoreText.identificationLabel(label), value) }
+                    report.identification.forEach { (label, value) -> InfoRow(CoreText.message(label), value) }
                 }
             }
 
             item { Text(stringResource(R.string.ecu_dtcs), style = MaterialTheme.typography.titleLarge) }
             if (detail?.cleared == true) item { WarningBox(stringResource(R.string.ecu_cleared_rescan)) }
-            if (report.dtcs.isEmpty()) {
-                item { EmptyText(stringResource(R.string.faults_none)) }
-            } else {
-                items(report.dtcs, key = { it.code + (it.failureType ?: 0) }) { dtc -> DtcCard(dtc) }
+            val unreadable = report.dtcError
+            val kwpMemory = report.faultMemory == FaultMemory.KWP2000
+            when {
+                // An unread memory is not an empty one: say so instead of "no fault codes".
+                unreadable != null -> item { WarningBox(stringResource(R.string.ecu_dtcs_unreadable, CoreText.message(unreadable))) }
+                report.dtcs.isEmpty() -> item { EmptyText(stringResource(R.string.faults_none)) }
+                else -> items(report.dtcs, key = { it.code + (it.failureType ?: 0) }) { dtc -> DtcCard(dtc) }
             }
-            item {
-                BigButton(
-                    stringResource(R.string.ecu_clear),
-                    icon = Icons.Filled.DeleteSweep,
-                    danger = true,
-                    enabled = detail?.clearing != true,
-                ) { askClear = true }
+            if (kwpMemory) {
+                item { Text(stringResource(R.string.ecu_kwp_memory), style = MaterialTheme.typography.bodyMedium) }
+            } else {
+                item {
+                    BigButton(
+                        stringResource(R.string.ecu_clear),
+                        icon = Icons.Filled.DeleteSweep,
+                        danger = true,
+                        enabled = detail?.clearing != true,
+                    ) { askClear = true }
+                }
             }
             if (detail?.clearing == true) item { Loading(stringResource(R.string.faults_clearing)) }
 
@@ -84,10 +92,35 @@ fun EcuDetailScreen(code: String, state: UiState, vm: MainViewModel) {
                 when (val values = detail?.values ?: Loadable.Idle) {
                     Loadable.Idle, Loadable.Loading -> item { Loading() }
                     is Loadable.Failed -> item { ErrorText(CoreText.message(values.message), onRetry = vm::refreshEcuData) }
-                    is Loadable.Ready -> item {
-                        Section {
-                            if (values.value.isEmpty()) Text(stringResource(R.string.ecu_data_none), style = MaterialTheme.typography.bodyMedium)
-                            values.value.forEach { InfoRow(it.name, it.text) }
+                    is Loadable.Ready -> {
+                        // Rows the tables do not clearly give for this car are kept apart, each with its reason.
+                        val byKey = items.associateBy { it.key }
+                        val (sure, doubtful) = values.value.partition { byKey[it.key]?.fit?.verified != false }
+                        if (sure.isNotEmpty() || values.value.isEmpty()) {
+                            item {
+                                Section {
+                                    if (values.value.isEmpty()) Text(stringResource(R.string.ecu_data_none), style = MaterialTheme.typography.bodyMedium)
+                                    sure.forEach { InfoRow(it.name, CoreText.message(it.text)) }
+                                }
+                            }
+                        }
+                        if (doubtful.isNotEmpty()) {
+                            item {
+                                Section(title = stringResource(R.string.data_unverified_title)) {
+                                    Text(stringResource(R.string.data_unverified_hint), style = MaterialTheme.typography.bodySmall)
+                                    doubtful.forEach { value ->
+                                        val dataItem = byKey.getValue(value.key)
+                                        InfoRow(value.name, CoreText.message(value.text))
+                                        val reason = CoreText.fitRes(dataItem.fit)?.let { stringResource(it) }
+                                        val table = dataItem.origin?.let { stringResource(R.string.data_source_table, it) }
+                                        Text(
+                                            listOfNotNull(reason, table).joinToString(" "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

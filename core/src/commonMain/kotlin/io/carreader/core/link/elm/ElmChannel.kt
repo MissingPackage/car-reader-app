@@ -43,6 +43,24 @@ class ElmChannel(
 
     fun markDirty() { dirty = true }
 
+    /** Output taken by [takeUnsolicited], kept for the resynchronization ([drainText] returns it first). */
+    private val stale = StringBuilder()
+
+    /**
+     * Takes, without waiting, whatever the adapter printed since the last exchange ended. A clean adapter prints
+     * nothing unasked, so any byte (the start-up banner after a power dip, a late line) marks the channel dirty:
+     * the next exchange resynchronizes first and looks for the signs of a restart in this text.
+     */
+    suspend fun takeUnsolicited(): Boolean {
+        val chunk = transport.read(0)
+        if (chunk.isEmpty()) return false
+        val s = chunk.decodeToString()
+        stale.append(s)
+        dirty = true
+        log.record(TrafficEntry(clock(), Direction.ERROR, "Unasked output from the adapter: " + escape(s)))
+        return true
+    }
+
     fun markClean() { dirty = false }
 
     suspend fun command(command: String, timeoutMs: Long, searchBudgetMs: Long = 0): ElmReply {
@@ -91,11 +109,63 @@ class ElmChannel(
     }
 
     /**
+     * Runs a monitoring command (`STMA`, `ATMA`): the adapter prints every frame it hears, and no prompt until it
+     * is stopped. Reads for about [listenMs] (less when [maxChars] arrived first, or when the adapter ended
+     * monitoring by itself, e.g. with `BUFFER FULL`), then stops it with one space and waits for `STOPPED` and the
+     * prompt. A space, because the adapter discards the character that stops monitoring, and ignores spaces in a
+     * command line should monitoring have ended already; a CR there would repeat the monitoring command.
+     * Only the first [MONITOR_LOGGED_LINES] lines go to the traffic log.
+     */
+    suspend fun monitor(command: String, listenMs: Long, stopTimeoutMs: Long, maxChars: Int = MONITOR_MAX_CHARS): ElmReply {
+        dirty = true
+        transport.write((command + "\r").encodeToByteArray())
+        log.record(TrafficEntry(clock(), Direction.TX, command))
+        val text = StringBuilder()
+        val after = StringBuilder()
+        var prompt = false
+        fun take(chunk: ByteArray) {
+            for (b in chunk) {
+                val c = (b.toInt() and 0xFF).toChar()
+                when {
+                    prompt -> after.append(c)
+                    c == '>' -> prompt = true
+                    c != '\u0000' -> text.append(c)
+                }
+            }
+        }
+        val started = clock()
+        var waited = 0L
+        while (!prompt && waited < listenMs && clock() - started < listenMs && text.length < maxChars) {
+            val chunk = transport.read(MONITOR_SLICE_MS)
+            if (chunk.isEmpty()) waited += MONITOR_SLICE_MS else take(chunk)
+        }
+        if (!prompt) {
+            transport.write(byteArrayOf(' '.code.toByte()))
+            while (!prompt) {
+                val chunk = transport.read(stopTimeoutMs)
+                if (chunk.isEmpty()) break
+                take(chunk)
+                if (text.length > MAX_REPLY_CHARS) throw LinkException("Adapter output while stopping '$command' exceeds $MAX_REPLY_CHARS characters")
+            }
+        }
+        val lines = stripEcho(command, splitLines(text.toString()))
+        lines.take(MONITOR_LOGGED_LINES).forEach { log.record(TrafficEntry(clock(), Direction.RX, it)) }
+        if (lines.size > MONITOR_LOGGED_LINES) {
+            log.record(TrafficEntry(clock(), Direction.INFO, "... ${lines.size - MONITOR_LOGGED_LINES} more monitored line(s)"))
+        }
+        if (!prompt) log.record(TrafficEntry(clock(), Direction.ERROR, "No prompt after stopping '$command'"))
+        val trailing = after.filter { it != '\r' && it != '\n' && it != ' ' && it != '\u0000' }
+        if (prompt && trailing.isEmpty()) dirty = false
+        return ElmReply(command, lines, prompt, raw = text.toString() + after)
+    }
+
+    /**
      * Reads and discards whatever the adapter is still printing, until [silenceMs] pass with no byte (at most
      * [maxReads] reads). Returns what was discarded.
      */
     suspend fun drainText(silenceMs: Long = 50, maxReads: Int = 100): String {
-        val out = StringBuilder()
+        val out = StringBuilder(stale)
+        stale.clear()
         repeat(maxReads) {
             val chunk = transport.read(silenceMs)
             if (chunk.isEmpty()) return out.toString()
@@ -110,6 +180,11 @@ class ElmChannel(
 
     companion object {
         const val MAX_REPLY_CHARS = 64 * 1024
+        /** One read while monitoring: short, so the listening time is kept on a silent bus. */
+        const val MONITOR_SLICE_MS = 50L
+        /** Enough for about a hundred frames: a bus that fills it is busy beyond doubt. */
+        const val MONITOR_MAX_CHARS = 2048
+        const val MONITOR_LOGGED_LINES = 8
 
         fun splitLines(text: String): List<String> =
             text.split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() }

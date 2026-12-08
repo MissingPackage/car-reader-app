@@ -17,12 +17,19 @@ data class Dtc(
     /** Which ECU reported it, e.g. "7E8" or "01 Engine". */
     val ecu: String? = null,
 ) {
+    /** Where the fault stands, from the UDS status bits; null when the unit reported no status (OBD-II, KWP2000). */
+    val state: DtcState? get() = statusByte?.let(DtcState::of)
+
     val isConfirmed: Boolean? get() = statusByte?.let { it and 0x08 != 0 }
     val isTestFailed: Boolean? get() = statusByte?.let { it and 0x01 != 0 }
     val isMilOn: Boolean? get() = statusByte?.let { it and 0x80 != 0 }
 }
 
-/** One live value, decoded. [value] is null when the ECU answered but the value is not numeric (enums, bit fields). */
+/**
+ * One live value, decoded. [value] is null when the ECU answered but the value is not numeric (enums, bit fields).
+ * [text] is the English rendering; [state] says what kind of text it is, so a UI can word it in its own language
+ * without matching the English.
+ */
 data class LiveValue(
     val key: String,
     val name: String,
@@ -30,7 +37,61 @@ data class LiveValue(
     val unit: String,
     val text: String,
     val ecu: String? = null,
+    val state: ValueState = ValueState.OK,
 )
+
+/** What a [LiveValue] is, beyond a number with a unit. */
+enum class ValueState {
+    /** A number with its unit, or an enumeration label from the table. */
+    OK,
+
+    /** The unit answered with its "no value" marker. */
+    NOT_AVAILABLE,
+
+    /** Outside the range its table gives: shown as read, and to be doubted. */
+    OUT_OF_RANGE,
+
+    /** The table's unit is not known to this app: the number is shown without one. */
+    UNKNOWN_UNIT,
+
+    /** A code the table's enumeration does not list. */
+    UNKNOWN_CODE,
+
+    ON, OFF, YES, NO,
+}
+
+/**
+ * Where a fault stands, in the order a reader cares about. One state per code: the strongest that applies.
+ * From the ISO 14229 status bits: testFailed 0x01, testFailedThisOperationCycle 0x02, pendingDTC 0x04,
+ * confirmedDTC 0x08, testFailedSinceLastClear 0x20.
+ */
+enum class DtcState {
+    /** The test is failing now (testFailed). */
+    ACTIVE,
+
+    /** Stored in the fault memory (confirmedDTC), the test is not failing at the moment. */
+    CONFIRMED,
+
+    /** Seen in this or the last driving cycle, not yet confirmed (pendingDTC or failed this cycle). */
+    PENDING,
+
+    /** Failed at some point since the memory was last cleared and passed since: it came and went. */
+    HISTORIC,
+
+    /** Listed by the unit with no fault bit set. */
+    NOT_FAILED,
+    ;
+
+    companion object {
+        fun of(status: Int): DtcState = when {
+            status and 0x01 != 0 -> ACTIVE
+            status and 0x08 != 0 -> CONFIRMED
+            status and 0x06 != 0 -> PENDING
+            status and 0x20 != 0 -> HISTORIC
+            else -> NOT_FAILED
+        }
+    }
+}
 
 /** Readiness monitor (service 01 PID 01). */
 data class MonitorStatus(val name: String, val supported: Boolean, val complete: Boolean)

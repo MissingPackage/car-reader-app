@@ -95,8 +95,10 @@ object ToyotaFordScenarios {
 
     /**
      * 2019 Ford Focus 1.0 EcoBoost (mk4), CAN 11-bit 500k. PCM 7E0, TCM 7E1, cluster 720, BCM 726 and ABS 760
-     * answer; each keeps the odometer at DID DD01 (the cluster also at 404C, 0.1 km). With [clusterRollbackKm]
-     * the cluster and the BCM show less than the PCM, TCM and ABS copies (a rolled-back dashboard).
+     * answer. DID DD01 is modelled as what this app assumes it to be: the odometer value on the network, which
+     * every unit takes from the cluster. With [clusterRollbackKm] the cluster shows less, and so does every DD01
+     * (the copies follow a rolled-back cluster); only the PCM's own count (F4A6) keeps the real distance. A test
+     * built the other way round (copies keeping the true value) would only confirm the code's own assumption.
      */
     fun fordFocus(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR, clusterRollbackKm: Int = 0): SimScenario {
         val vin = "WF0NXXGCHNKA12345"
@@ -110,18 +112,18 @@ object ToyotaFordScenarios {
                 ObdEngineEcu(signals, FuelType.PETROL, vin = vin, storedDtcs = listOf("P0299"), calibrationIds = listOf("KX6A-14C204-ACC"), cvns = listOf("2B3C4D5E"), ecuName = "ECM" to "EngineControl"),
                 UdsEcu(
                     dids = ids("KX6A-12A650-ACC"),
-                    extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() }, 0xF4A6 to { (vehicle.odometerKm * 10).u32() }),
+                    extraDids = mapOf(0xDD01 to { shown().u24() }, 0xF4A6 to { (vehicle.odometerKm * 10).u32() }),
                     dtcs = listOf(SimUdsDtc("P0299", 0x00, 0x2F)),
                 ),
             ),
-            ComposedEcu("TCM", 0x7E1, 0x7E9, UdsEcu(dids = ids("JX6P-14C337-AB"), extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() }))),
+            ComposedEcu("TCM", 0x7E1, 0x7E9, UdsEcu(dids = ids("JX6P-14C337-AB"), extraDids = mapOf(0xDD01 to { shown().u24() }))),
             ComposedEcu("IPC", 0x720, 0x728, UdsEcu(dids = ids("JX7T-10849-AFL"), extraDids = mapOf(0x404C to { (shown() * 10).u24() }))),
             ComposedEcu("BCM", 0x726, 0x72E, UdsEcu(dids = ids("JX6T-14B321-AE"), extraDids = mapOf(0xDD01 to { shown().u24() }), dtcs = listOf(SimUdsDtc("B1352", 0x00, 0x28)))),
-            ComposedEcu("ABS", 0x760, 0x768, UdsEcu(dids = ids("JX61-2C405-AB"), extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() }))),
+            ComposedEcu("ABS", 0x760, 0x768, UdsEcu(dids = ids("JX61-2C405-AB"), extraDids = mapOf(0xDD01 to { shown().u24() }))),
         )
         return SimScenario(
             name = if (clusterRollbackKm > 0) "Ford Focus (2019), rolled-back odometer" else "Ford Focus 1.0 EcoBoost (2019)",
-            description = "CAN 11-bit 500k: PCM, TCM, cluster, BCM and ABS answer, each with its odometer copy",
+            description = "CAN 11-bit 500k: PCM, TCM, cluster, BCM and ABS answer; DD01 is the network odometer, F4A6 the PCM's own count",
             protocol = BusProtocol.CAN_11_500, adapter = adapter, ecus = ecus, vehicle = vehicle, signals = signals,
         )
     }
@@ -129,9 +131,30 @@ object ToyotaFordScenarios {
     /**
      * 2012 Ford Fiesta: the cluster (720, odometer at 404C in 0.1 km) and the BCM (726, DD01) sit on MS-CAN, so on
      * the OBD bus only PCM and TCM answer; an adapter with MS-CAN ([SimAdapterProfile.msCan]) reaches the others.
-     * [clusterRollbackKm] lowers the cluster and BCM totals below the PCM copy.
+     * [clusterRollbackKm] lowers the cluster total and every DD01 with it (network copies follow the cluster); the
+     * PCM's own count (F4A6) keeps the real distance.
      */
-    fun fordFiestaMsCan(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR, clusterRollbackKm: Int = 0): SimScenario {
+    fun fordFiestaMsCan(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR, clusterRollbackKm: Int = 0): SimScenario =
+        fordWithSecondBus(
+            name = "Ford Fiesta (2012), body units on MS-CAN",
+            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; cluster and BCM on MS-CAN (pins 3/11, 125 kbit/s)",
+            adapter = adapter, clusterRollbackKm = clusterRollbackKm, secondBusBitRate = SimScenario.MS_CAN_BIT_RATE,
+        )
+
+    /**
+     * A Ford whose pins 3/11 carry a second high-speed bus at 500 kbit/s (HS2-CAN) instead of MS-CAN, as newer
+     * models do. Synthetic: no public source lists which units a real model keeps there, so the cluster and BCM of
+     * the Fiesta scenario are reused. Its purpose is the physical side: a frame sent there at 125 kbit/s is a bus
+     * error ([SimTransport.wrongRateTransmissions]), so a driver must measure the bit rate before it transmits.
+     */
+    fun fordSecondHighSpeedBus(adapter: SimAdapterProfile = SimAdapterProfile.OBDLINK_MX): SimScenario =
+        fordWithSecondBus(
+            name = "Ford with HS2-CAN on pins 3/11",
+            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; a second 500 kbit/s bus on pins 3/11",
+            adapter = adapter, clusterRollbackKm = 0, secondBusBitRate = SimScenario.HS2_CAN_BIT_RATE,
+        )
+
+    private fun fordWithSecondBus(name: String, description: String, adapter: SimAdapterProfile, clusterRollbackKm: Int, secondBusBitRate: Int): SimScenario {
         val vin = "WF0DXXGAKDCA12345"
         val vehicle = SimVehicleState(fuelLevelPercent = 20.0, ambientC = 7.0, odometerKm = 143_900)
         val signals = LiveSignals(vehicle, diesel = false)
@@ -139,24 +162,25 @@ object ToyotaFordScenarios {
             ComposedEcu(
                 "PCM", 0x7E0, 0x7E8,
                 ObdEngineEcu(signals, FuelType.PETROL, vin = vin, storedDtcs = emptyList(), calibrationIds = listOf("CV21-14C204-AA"), cvns = listOf("11223344"), ecuName = "ECM" to "EngineControl"),
-                UdsEcu(extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() })),
+                // DD01 follows the cluster (network value); F4A6 is the PCM's own count.
+                UdsEcu(extraDids = mapOf(0xDD01 to { (vehicle.odometerKm - clusterRollbackKm).u24() }, 0xF4A6 to { (vehicle.odometerKm * 10).u32() })),
             ),
-            ComposedEcu("TCM", 0x7E1, 0x7E9, UdsEcu(extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() }))),
+            ComposedEcu("TCM", 0x7E1, 0x7E9, UdsEcu(extraDids = mapOf(0xDD01 to { (vehicle.odometerKm - clusterRollbackKm).u24() }))),
             ComposedEcu(
                 "IPC", 0x720, 0x728,
                 listOf(UdsEcu(dids = mapOf(0xF190 to vin.encodeToByteArray()), extraDids = mapOf(0x404C to { ((vehicle.odometerKm - clusterRollbackKm) * 10).u24() }))),
-                answersObdFunctional = false, bus = SimBus.MS_CAN,
+                answersObdFunctional = false, bus = SimBus.SECOND_CAN,
             ),
             ComposedEcu(
                 "BCM", 0x726, 0x72E,
                 listOf(UdsEcu(extraDids = mapOf(0xDD01 to { (vehicle.odometerKm - clusterRollbackKm).u24() }), dtcs = listOf(SimUdsDtc("B1318", 0x00, 0x28)))),
-                answersObdFunctional = false, bus = SimBus.MS_CAN,
+                answersObdFunctional = false, bus = SimBus.SECOND_CAN,
             ),
         )
         return SimScenario(
-            name = "Ford Fiesta (2012), body units on MS-CAN",
-            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; cluster and BCM on MS-CAN (pins 3/11)",
+            name = name, description = description,
             protocol = BusProtocol.CAN_11_500, adapter = adapter, ecus = ecus, vehicle = vehicle, signals = signals,
+            secondBusBitRate = secondBusBitRate,
         )
     }
 

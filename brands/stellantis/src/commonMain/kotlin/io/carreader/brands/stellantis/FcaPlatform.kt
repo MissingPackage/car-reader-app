@@ -15,13 +15,21 @@ import io.carreader.core.link.EcuAddress
 
 /**
  * FCA architecture, UDS. Two addressings, both taken from OBDb Fiat and Jeep signal sets:
- * - 29-bit CAN (European Fiat, Jeep Renegade/Compass/Cherokee...): physical 18DA<unit>F1, reply 18DAF1<unit>;
- * - 11-bit CAN (North American Jeep Wrangler/Gladiator/Grand Cherokee): 7E0/7E1 plus body units whose
- *   replies are not request + 8 (OBDb "rax").
- * The bus the car chose for OBD-II decides which list is probed. Unit names other than engine,
- * transmission and body computer describe what OBDb reads there; FCA's own labels are not public.
+ * - 29-bit identifiers (European Fiat, Jeep Renegade/Compass/Cherokee...): physical 18DA<unit>F1, reply
+ *   18DAF1<unit>. This is ISO 15765 normal fixed addressing, the identifier range reserved for diagnostics on any
+ *   CAN bus (an adapter's own protocol search sends it to every car), so asking these units is safe whatever the
+ *   bus carries;
+ * - 11-bit identifiers (North American Jeep Wrangler/Gladiator/Grand Cherokee): 7E0/7E1 plus body units whose
+ *   replies are not request + 8 (OBDb "rax"). The body ids are ordinary, model-specific identifiers, and the same
+ *   WMIs cover Chrysler, Dodge and Ram models no table describes: they are sent to North American cars only, and
+ *   only when the connector was measured to be behind a gateway ([VehicleContext.obdBusIsolated]), where nothing
+ *   but the gateway hears them. 7E0/7E1 are in the range ISO 15765-4 reserves for OBD and are always asked.
+ * The list follows the car, not the OBD protocol the adapter happened to find: 11-bit and 29-bit frames share one
+ * bus, and many European FCA cars answer OBD-II on 11-bit identifiers while their units are diagnosed on 29-bit
+ * ones. The driver switches the identifier length per unit. Unit names other than engine, transmission and body
+ * computer describe what OBDb reads there; FCA's own labels are not public.
  */
-object FcaPlatform : ObdbBackedPlatform(
+object FcaPlatform : ObdbBackedStellantisPlatform(
     listOf(
         ObdbFiat500X, ObdbFiat500, ObdbFiatPanda, ObdbJeepRenegade, ObdbJeepCompass, ObdbJeepCherokee,
         ObdbJeepGrandCherokee, ObdbJeepWrangler, ObdbJeepGladiator,
@@ -56,8 +64,17 @@ object FcaPlatform : ObdbBackedPlatform(
     override fun ecus(vehicle: VehicleContext): List<EcuDescriptor> = when {
         !vehicle.canBus -> emptyList()
         vehicle.extendedCan -> extended
-        else -> standard
+        northAmerican(vehicle) -> if (vehicle.obdBusIsolated) standard else standard.filter { it.address.requestId in OBD_RANGE }
+        else -> extended
     }
+
+    /** Request ids ISO 15765-4 reserves for the emission-related units. */
+    private val OBD_RANGE = 0x7E0..0x7E7
+
+    /** First VIN character of North American plants (United States, Canada, Mexico). */
+    private val NORTH_AMERICA = setOf('1', '2', '3', '4', '5')
+
+    fun northAmerican(vehicle: VehicleContext): Boolean = vehicle.vin?.wmi?.firstOrNull() in NORTH_AMERICA
 
     override val openUnits: Set<Int> = (0x7E0..0x7E7).toSet() + setOf(ENGINE_29.address.requestId, TRANSMISSION_29.address.requestId)
 }

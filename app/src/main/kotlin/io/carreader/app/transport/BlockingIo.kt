@@ -5,12 +5,14 @@ import io.carreader.core.log.TrafficEntry
 import io.carreader.core.log.TrafficLog
 import io.carreader.core.transport.TransportException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.channels.ChannelResult
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -53,6 +55,7 @@ internal object ChannelReader {
      * Waits at most [timeoutMs] for the first chunk, then appends whatever else is already queued. Returns an
      * empty array on timeout; throws [TransportException] once the channel is closed (connection lost).
      */
+    @OptIn(ExperimentalCoroutinesApi::class) // select's onTimeout
     suspend fun read(channel: ReceiveChannel<ByteArray>, timeoutMs: Long, closedMessage: String): ByteArray {
         val first: ByteArray = if (timeoutMs <= 0) {
             val r = channel.tryReceive()
@@ -61,13 +64,13 @@ internal object ChannelReader {
                 return ByteArray(0)
             }
         } else {
-            try {
-                withTimeoutOrNull(timeoutMs) { channel.receive() } ?: return ByteArray(0)
-            } catch (e: TransportException) {
-                throw e
-            } catch (e: ClosedReceiveChannelException) {
-                throw closed(e, closedMessage)
-            }
+            // One select, not a receive inside a timeout: a timeout that fires at the moment a chunk is handed over
+            // cancels the receive and the chunk is gone. Here either the chunk or the timeout wins, never both.
+            val r = select<ChannelResult<ByteArray>?> {
+                channel.onReceiveCatching { it }
+                onTimeout(timeoutMs) { null }
+            } ?: return ByteArray(0)
+            r.getOrNull() ?: throw closed(r.exceptionOrNull(), closedMessage)
         }
         var result = first
         while (true) {

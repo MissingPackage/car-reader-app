@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/toyota/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 165 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax
+// flattened to one line per signal, 29-bit ids written in full. 155 of the 155 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.toyota.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,160 +18,160 @@ internal object ObdbToyotaAygo : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7B0|7B8|03|||||AYGO_TIRE_FR_SPD|Movement|Front right wheel speed|0|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||AYGO_TIRE_FL_SPD|Movement|Front left wheel speed|8|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||AYGO_TIRE_RR_SPD|Movement|Rear right wheel speed|16|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||AYGO_TIRE_RL_SPD|Movement|Rear left wheel speed|24|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|05|||||AYGO_DECEL|Orientation|Deceleration|0|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21|
-7B0|7B8|05|||||AYGO_DECEL_2|Orientation|Deceleration 2|8|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21|
-7B0|7B8|06|||||AYGO_YAW_1|Orientation|Yaw rate, sensor 1|0|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|06|||||AYGO_YAW_2|Orientation|Yaw rate, sensor 2|8|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|1D|||||AYGO_RESERVOIR_WARNING_SW|Control|Reservoir warning|1|1|0|0|||||1|||offon||21|
-7B0|7B8|1D|||||AYGO_MAIN_IDLE_SW|Control|Main idle|2|1|0|0|||||1|||offon||21|
-7B0|7B8|1F|||||AYGO_STOP_LIGHT_SW|Lights|Stop light|0|1|0|0|||||1|||offon||21|
-7B0|7B8|1F|||||AYGO_PARKING_BRAKE_SW|Control|Parking brake|1|1|0|0|||||1|||offon||21|
-7B0|7B8|21|||||AYGO_VSS|Movement|Vehicle speed|0|8|0|0|1.35||||323.85|||kilometersPerHour||21|
-7B0|7B8|3C|||||AYGO_STOP_LIGHT_RELAY|Lights|Stop light relay|0|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AYGO_ABS_WARN|Control|Anti-lock brake warning light|0|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AYGO_BRAKE_WARN|Control|Brake warning light|1|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AYGO_SLIP_WARN|Control|Slip indicator light|2|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AYGO_BUZZER|Control|Buzzer|3|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AYGO_ECB_WARN|Control|Electronically controlled brake warning light|6|1|0|0|||||1|||offon||21|
-7B0|7B8|42|||||AYGO_FR_WHEEL_ACCELERATION|Movement|Front right wheel acceleration|0|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||AYGO_FL_WHEEL_ACCELERATION|Movement|Front left wheel acceleration|8|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||AYGO_RR_WHEEL_ACCELERATION|Movement|Rear right wheel acceleration|16|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||AYGO_RL_WHEEL_ACCELERATION|Movement|Rear left wheel acceleration|24|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|46|||||AYGO_ZP_DEC|Orientation|Zero point of deceleration|0|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|46|||||AYGO_ZP_DEC2|Orientation|Zero point of deceleration 2|8|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|46|||||AYGO_ZP_YAW|Orientation|Zero point of yaw rate, degrees/sec|16|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|47|||||AYGO_LAT_G|Orientation|Lateral g|0|8|1|0||50||-2.5|2.5|||gravity||21|
-7B0|7B8|47|||||AYGO_LNG_G|Orientation|Longitudinal g|8|8|1|0||50||-2.5|2.5|||gravity||21|
-7B0|7B8|47|||||AYGO_YAW_RATE|Orientation|Yaw rate value, degrees/sec|16|8|0|0|||-128|-128|127|||degrees||21|
-7B0|7B8|47|||||AYGO_STEER_ANGLE|Control|Steering wheel angle|24|16|0|0||10|-3276.8|-3276|3276|||degrees||21|
-7B0|7B8|5A|||||AYGO_TRC_TRAC__CTRL|Tires|Traction control, status|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AYGO_TRC_TRAC__ENGINE_CTRL|Tires|Traction control, engine status|1|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AYGO_TRC_TRAC__BRAKE_CTRL|Control|Traction control, brake status|2|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AYGO_FR_WHEEL_VSC_CTRL|Tires|Front right wheel vehicle stability control status|8|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AYGO_FL_WHEEL_VSC_CTRL|Tires|Front left wheel vehicle stability control status|9|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AYGO_RR_WHEEL_VSC_CTRL|Tires|Rear right wheel vehicle stability control status|10|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AYGO_RL_WHEEL_VSC_CTRL|Tires|Rear left wheel vehicle stability control status|11|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_FR_WHEEL_ABS_CTRL|Tires|Front right wheel ABS status|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_FL_WHEEL_ABS_CTRL|Tires|Front left wheel ABS status|1|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_RR_WHEEL_ABS_CTRL|Tires|Rear right wheel ABS status|2|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_RL_WHEEL_ABS_CTRL|Tires|Rear left wheel ABS status|3|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_RR_WHEEL_EBD_CTRL|Tires|Rear right wheel EBS status|6|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_RL_WHEEL_EBD_CTRL|Tires|Rear left wheel EBS status|7|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_BA_CTRL_STATUS|Tires|Brake assist status|11|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AYGO_PBA_CTRL_STATUS|Tires|Predictive brake assist status|12|1|0|0|||||1|||offon||21|
-7B0|7B8|A6|||||AYGO_INSPECTION_MODE|Details|Inspection mode|0|1|0|0|||||1|||offon||21|
-7B0|7B8|BC|||||AYGO_HAZARD_SWITCH_HISTORY|Lights|Hazard switch history|2|1|0|0||||||||scalar|0=Incomplete;1=Complete|21|
-7B0|7B8|BE|||||AYGO_FR_WHEEL_SPEED_OPEN|Movement|Front right wheel speed?|0|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_FL_WHEEL_SPEED_OPEN|Movement|Front left wheel speed?|1|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_RR_WHEEL_SPEED_OPEN|Movement|Rear right wheel speed?|2|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_RL_WHEEL_SPEED_OPEN|Movement|Rear left wheel speed?|3|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_YAW_RATE_OPEN_ERROR|Orientation|Yaw rate, error?|5|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_DECELERATION_OPEN|Orientation|Deceleration open|6|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_MASTER_CYLINDER_OPEN|Engine|Master cylinder open|8|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_STROKE_OPEN|Engine|Stroke open|10|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_FR_WHEEL_CYLINDER_OPEN|Tires|Front right wheel cylinder open|12|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_ACCUMULATOR_OPEN|Engine|Accumulator open|16|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AYGO_HV_COMM_OPEN|Engine|Hydraulic valve, communication open|17|1|0|0|||||1|||noyes||21|
-7C0|7C8|12|||||AYGO_TAIL_CANCEL_LIGHT|Lights|Tail cancel SW|2|1|0|0|||||1|||offon||21|
-7C0|7C8|12|||||AYGO_P_SEATBELT_BUCKLE_LIGHT|Lights|P-seatbelt buckle SW|8|1|0|0|||||1|||offon||21|
-7C0|7C8|12|||||AYGO_CHECK_ENGINE_LIGHT|Lights|Check engine SW|15|1|0|0|||||1|||offon||21|
-7C0|7C8|12|||||AYGO_EOP_LIGHT|Lights|Oil pressure switch|35|1|0|0|||||1|||offon||21|
-7C0|7C8|13|||||AYGO_BAT_V|Battery|Battery voltage|0|8|0|0||10|||25.5|||volts||21|
-7C0|7C8|21|||||AYGO_VSS_7C0|Movement|Speed|0|8|0|0|||||255|||kilometersPerHour||21|
-7C0|7C8|23|||||AYGO_ECT_7C0|Engine|Engine coolant temperature|0|8|0|0||2|||127.5|||celsius||21|
-7C0|7C8|29|||||AYGO_FLI_VOL|Fuel|Fuel level, volume|0|8|0|0|500|3785|||21|||gallons||21|
-7C0|7C8|A1|||||AYGO_KEY_REMIND_SOUND|Control|Key remind sound|0|8|0|0|||||255|||scalar||21|
-7C0|7C8|A7|||||AYGO_SEAT_BELT_BEEP_DRIVER|Seatbelts|Seat belt beep, driver|0|1|0|0|||||1|||offon||21|
-7C0|7C8|A7|||||AYGO_SEAT_BELT_BEEP_PASSENGER|Seatbelts|Seat belt beep, passenger|1|1|0|0|||||1|||offon||21|
-7C0|7C8|A7|||||AYGO_SEAT_BELT_BEEP_REMINDER|Seatbelts|Seat belt beep, reminder|2|1|0|0|||||1|||offon||21|
-7D0|7D8|62|||||AYGO_PARKING_BRAKE|Control|Parking brake|6|1|0|0|||||1|||offon||21|
-7E0|7E8|01|||||AYGO_CALCULATED_LOAD_7E0|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_MAP_7E0|Engine|Manifold absolute pressure|32|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01|||||AYGO_INTAKE_AIR_7E0|Engine|Intake air temperature|40|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01|||||AYGO_ATMOSPHERE_PRESSURE|Engine|Atmospheric pressure|48|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01|||||AYGO_COOLANT_TEMP_7E0|Engine|Coolant temperature|56|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01|||||AYGO_ENGINE_SPEED_7E0|Engine|Engine speed|64|16|0|0||4|||16383.75|||rpm||21|
-7E0|7E8|01|||||AYGO_VEHICLE_SPEED_7E0|Movement|Vehicle speed|80|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|01|||||AYGO_ENGINE_RUN_TIME|Engine|Engine run time|88|16|0|0|||||65535|||seconds||21|
-7E0|7E8|01|||||AYGO_THROTTLE_SENSOR_POSITION|Engine|Throttle sensor position|104|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_THROTTLE_SENSOR_VOLT|Engine|Throttle sensor voltage, 1|112|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_THROTTLE_SENSOR_2_VOLT|Engine|Throttle sensor voltage, 2|120|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_ACCEL_SENS_1_VOLT|Control|Accelerator sensor voltage, 1|128|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_ACCEL_SENS_2_VOLT|Control|Accelerator sensor voltage, 2|136|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_THROTTLE_MOTOR_DUTY|Engine|Throttle motor duty|144|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AYGO_WARMUP_CYCLES_DTC_CLEARED|Engine|Warm-up cycles since DTCs cleared|160|8|0|0|||||255|||scalar||21|
-7E0|7E8|01|||||AYGO_TIME_SINCE_DTC_CLEARED|Engine|Time since DTCs cleared|176|16|0|0|||||65535|||minutes||21|
-7E0|7E8|01|||||AYGO_BATTERY_VOLTAGE_7E0|Battery|Battery voltage|192|16|0|0||1000|||65.535|||volts||21|
-7E0|7E8|03|||||AYGO_SHORT_FT_B1|Engine|Short term fuel trim, bank 1|16|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AYGO_LONG_FT_B1|Engine|Long term fuel trim, bank 1|24|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AYGO_SHORT_FT_B2|Engine|Short term fuel trim, bank 2|32|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AYGO_LONG_FT_B2|Engine|Long term fuel trim, bank 2|40|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AYGO_IGN_ADVANCE|Engine|Ignition timing advance|48|8|0|0||2|-64|-64|63.5|||degrees||21|
-7E0|7E8|04|||||AYGO_LAMBDA_TARGET|Fuel|Target air-fuel equivalence ratio|0|16|0|0|1.99|65535|||1.99|||scalar||21|
-7E0|7E8|04|||||AYGO_AF_LAMBDA_B1S1|Engine|Air-fuel equivalence ratio, bank 1 sensor 1|16|16|0|0|1.99|65535|||1.99|||scalar||21|
-7E0|7E8|04|||||AYGO_AFS_V_B1S1|Engine|Air-fuel sensor voltage, bank 1 sensor 1|32|16|0|0|7.99|65535|||7.99|||volts||21|
-7E0|7E8|04|||||AYGO_AFS_I_B1S1|Engine|Air-fuel sensor current, bank 1 sensor 1|96|16|0|0||256|-128|-128|127.99|||milliamps||21|
-7E0|7E8|04|||||AYGO_O2S_B1S2|Engine|Oxygen sensor voltage, bank 1 sensor 2|144|8|0|0|5|1000|||1.275|||volts||21|
-7E0|7E8|05|||||AYGO_CAT_T_B1S1|Engine|Catalyst temperature, bank 1 sensor 1|16|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|05|||||AYGO_CAT_T_B1S2|Engine|Catalyst temperature, bank 1 sensor 2|48|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|06|||||AYGO_MIL|DTCs|MIL|0|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||AYGO_NUMBER_OF_EMISSION_DTC|DTCs|Number of emission DTC|1|7|0|0|||||127|||scalar||21|
-7E0|7E8|06|||||AYGO_COMPLETE_PARTS_MONITOR_AVAIL|DTCs|Complete parts monitor available?|13|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_FUEL_SYSTEM_MONITOR_AVAIL|DTCs|Fuel system monitor available?|14|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_MISFIRE_MONITOR_AVAIL|DTCs|Misfire monitor available?|15|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_EGR_VVT_MONITOR_AVAIL|DTCs|EGR/VVT monitor available?|16|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_O2S_A_FS_HEATER_MONITOR_AVAIL|DTCs|O2S heater monitor available?|17|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_O2S_A_FS_MONITOR_AVAIL|DTCs|O2S monitor available?|18|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_A_C_MONITOR_AVAIL|DTCs|A/C monitor available?|19|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_2ND_AIR_MONITOR_AVAIL|DTCs|2nd air monitor available?|20|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_EVAP_MONITOR_AVAIL|DTCs|EVAP monitor available?|21|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_HEATED_CATALYST_MONITOR_AVAIL|DTCs|Heated catalyst monitor available?|22|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_CATALYST_MONITOR_AVAIL|DTCs|Catalyst monitor available?|23|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_EGR_VVT_MONITOR_INCMPL|DTCs|EGR/VVT monitor incomplete?|24|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_O2S_A_FS_HEATER_MONITOR_INCMPL|DTCs|O2S heater monitor incomplete?|25|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_O2S_A_FS_MONITOR_INCMPL|DTCs|O2S monitor incomplete?|26|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_A_C_MONITOR_INCMPL|DTCs|A/C monitor incomplete?|27|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_2ND_AIR_MONITOR_INCMPL|DTCs|2nd air monitor incomplete?|28|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_EVAP_MONITOR_ICMPL|DTCs|EVAP monitor_icmpl|29|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_HEATED_CATALYST_MONITOR_INCMPL|DTCs|Heated catalyst monitor incomplete?|30|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_CATALYST_MONITOR_INCMPL|DTCs|Catalyst monitor incomplete?|31|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AYGO_MILON_RUN_DISTANCE|DTCs|MIL ON run distance|48|16|0|0|||||65535|||kilometers||21|
-7E0|7E8|06|||||AYGO_RUNNING_TIME_FROM_MIL_ON|DTCs|Running time from MIL ON|64|16|0|0|||||65535|||minutes||21|
-7E0|7E8|21|||||AYGO_CC_S|Cruise control|Cruise control speed|8|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|25|||||AYGO_POWER_STEERING_SIGNAL|Control|Power steering|4|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_STOP_LIGHT_SWITCH|Lights|Stop light|5|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_CRUISE_CONTROL_LIVE_BRAKE_CANCEL_SWITCH|Control|Cruise control live brake cancel|6|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_STARTER_SIGNAL|Control|Starter signal|11|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_STARTER_CONTROL|Control|Starter control|12|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_ELECTRICAL_LOAD_SIGNAL_1|Control|Electrical load signal 1|16|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_ELECTRICAL_LOAD_SIGNAL_2|Control|Electrical load signal 2|17|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_P_RANGE|Control|Shift SW status, parking|24|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_R_RANGE|Control|Shift SW status, reverse|25|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_N_RANGE|Control|Shift SW status, neutral|26|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_D_RANGE|Control|Shift SW status, drive|27|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SPORTS_MODE_SELECTION_SW|Control|Sports mode selection|32|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SPORTS_SHIFT_UP_SW|Control|Sports shift up|33|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_SPORTS_SHIFT_DOWN_SW|Control|Sports shift down|34|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_PATTERN_SWITCH_PWR_M|Control|Pattern switch|42|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_NEUTRAL_POSITION_SW_SIGNAL|Control|Neutral position|53|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_TC_TERMINAL|Control|TC|61|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AYGO_A_C_COMPRESSOR|Control|A/C compressor|64|1|0|0|||||1|||offon||21|
-7E0|7E8|28||2010|||AYGO_ODO|Trips|Odometer|0|24|0|0|||||16777215||16777215|kilometers||21|
-7E0|7E8|45|||||AYGO_MISFIRE_RPM_7E0|Engine|Misfire RPM|8|8|0|0|25||||6375|||rpm||21|
-7E0|7E8|45|||||AYGO_MISFIRE_LOAD_7E0|Engine.Misfires|Misfire load|16|8|0|0|4|256|||3.98|||scalar||21|
-7E0|7E8|45|||||AYGO_CYL1_MISFIRE_CNT|Engine.Misfires|Cylinder #1 misfire count|24|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AYGO_CYL2_MISFIRE_CNT|Engine.Misfires|Cylinder #2 misfire count|32|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AYGO_CYL3_MISFIRE_CNT|Engine.Misfires|Cylinder #3 misfire count|40|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AYGO_CYL4_MISFIRE_CNT|Engine.Misfires|Cylinder #4 misfire count|48|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AYGO_ALL_CYLINDERS_MISFIRE_CNT|Engine.Misfires|All cylinders misfire count|56|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AYGO_IGNITION_TRIG_CNT|Control|Ignition trigger count|64|16|0|0|||||65535|||scalar||21|
-7E0|7E8|45|||||AYGO_MISFIRE_MARGIN_7E0|Engine.Misfires|Misfire margin|80|8|0|0|||-128|-128|127|||percent||21|
-7E0|7E8|51|||||AYGO_PREV_TRIP_DST|Trips|Previous trip distance|40|16|0|0||100|||655.35|||kilometers||21|
-7E0|7E8|51|||||AYGO_VVTOT|Engine|Variable valve timing oil temperature|56|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|51|||||AYGO_EOT|Engine|Engine oil temperature|72|8|0|0|||-40|-40|215|||celsius||21|
+7B0|7B8|03|||||AYGO_TIRE_FR_SPD|Movement|Front right wheel speed|0|8|0|0|256|200|||326.4|||kilometersPerHour||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|03|||||AYGO_TIRE_FL_SPD|Movement|Front left wheel speed|8|8|0|0|256|200|||326.4|||kilometersPerHour||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|03|||||AYGO_TIRE_RR_SPD|Movement|Rear right wheel speed|16|8|0|0|256|200|||326.4|||kilometersPerHour||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|03|||||AYGO_TIRE_RL_SPD|Movement|Rear left wheel speed|24|8|0|0|256|200|||326.4|||kilometersPerHour||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|05|||||AYGO_DECEL|Orientation|Deceleration|0|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21||2022|2018|2020
+7B0|7B8|05|||||AYGO_DECEL_2|Orientation|Deceleration 2|8|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21||2022|2018|2020
+7B0|7B8|06|||||AYGO_YAW_1|Orientation|Yaw rate, sensor 1|0|8|0|0|||-128|-128|127|||scalar||21||2022|2018|2020
+7B0|7B8|06|||||AYGO_YAW_2|Orientation|Yaw rate, sensor 2|8|8|0|0|||-128|-128|127|||scalar||21||2022|2018|2020
+7B0|7B8|1D|||||AYGO_RESERVOIR_WARNING_SW|Control|Reservoir warning|1|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|1D|||||AYGO_MAIN_IDLE_SW|Control|Main idle|2|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|1F|||||AYGO_STOP_LIGHT_SW|Lights|Stop light|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|1F|||||AYGO_PARKING_BRAKE_SW|Control|Parking brake|1|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|21|||||AYGO_VSS|Movement|Vehicle speed|0|8|0|0|1.35||||323.85|||kilometersPerHour||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|3C|||||AYGO_STOP_LIGHT_RELAY|Lights|Stop light relay|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|3D|||||AYGO_ABS_WARN|Control|Anti-lock brake warning light|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|3D|||||AYGO_BRAKE_WARN|Control|Brake warning light|1|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|3D|||||AYGO_SLIP_WARN|Control|Slip indicator light|2|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|3D|||||AYGO_BUZZER|Control|Buzzer|3|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|3D|||||AYGO_ECB_WARN|Control|Electronically controlled brake warning light|6|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|42|||||AYGO_FR_WHEEL_ACCELERATION|Movement|Front right wheel acceleration|0|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2022|2018|2020
+7B0|7B8|42|||||AYGO_FL_WHEEL_ACCELERATION|Movement|Front left wheel acceleration|8|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2022|2018|2020
+7B0|7B8|42|||||AYGO_RR_WHEEL_ACCELERATION|Movement|Rear right wheel acceleration|16|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2022|2018|2020
+7B0|7B8|42|||||AYGO_RL_WHEEL_ACCELERATION|Movement|Rear left wheel acceleration|24|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2022|2018|2020
+7B0|7B8|46|||||AYGO_ZP_DEC|Orientation|Zero point of deceleration|0|8|1|0||50||-2.56|2.54|||gravity||21||2022|2018|2020
+7B0|7B8|46|||||AYGO_ZP_DEC2|Orientation|Zero point of deceleration 2|8|8|1|0||50||-2.56|2.54|||gravity||21||2022|2018|2020
+7B0|7B8|46|||||AYGO_ZP_YAW|Orientation|Zero point of yaw rate, degrees/sec|16|8|0|0|||-128|-128|127|||scalar||21||2022|2018|2020
+7B0|7B8|47|||||AYGO_LAT_G|Orientation|Lateral g|0|8|1|0||50||-2.5|2.5|||gravity||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|47|||||AYGO_LNG_G|Orientation|Longitudinal g|8|8|1|0||50||-2.5|2.5|||gravity||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|47|||||AYGO_YAW_RATE|Orientation|Yaw rate value, degrees/sec|16|8|0|0|||-128|-128|127|||degrees||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|47|||||AYGO_STEER_ANGLE|Control|Steering wheel angle|24|16|0|0||10|-3276.8|-3276|3276|||degrees||21||2022|2014|2016,2017,2018,2020
+7B0|7B8|5A|||||AYGO_TRC_TRAC__CTRL|Tires|Traction control, status|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5A|||||AYGO_TRC_TRAC__ENGINE_CTRL|Tires|Traction control, engine status|1|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5A|||||AYGO_TRC_TRAC__BRAKE_CTRL|Control|Traction control, brake status|2|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5A|||||AYGO_FR_WHEEL_VSC_CTRL|Tires|Front right wheel vehicle stability control status|8|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5A|||||AYGO_FL_WHEEL_VSC_CTRL|Tires|Front left wheel vehicle stability control status|9|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5A|||||AYGO_RR_WHEEL_VSC_CTRL|Tires|Rear right wheel vehicle stability control status|10|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5A|||||AYGO_RL_WHEEL_VSC_CTRL|Tires|Rear left wheel vehicle stability control status|11|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_FR_WHEEL_ABS_CTRL|Tires|Front right wheel ABS status|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_FL_WHEEL_ABS_CTRL|Tires|Front left wheel ABS status|1|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_RR_WHEEL_ABS_CTRL|Tires|Rear right wheel ABS status|2|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_RL_WHEEL_ABS_CTRL|Tires|Rear left wheel ABS status|3|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_RR_WHEEL_EBD_CTRL|Tires|Rear right wheel EBS status|6|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_RL_WHEEL_EBD_CTRL|Tires|Rear left wheel EBS status|7|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_BA_CTRL_STATUS|Tires|Brake assist status|11|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|5F|||||AYGO_PBA_CTRL_STATUS|Tires|Predictive brake assist status|12|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|A6|||||AYGO_INSPECTION_MODE|Details|Inspection mode|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7B0|7B8|BC|||||AYGO_HAZARD_SWITCH_HISTORY|Lights|Hazard switch history|2|1|0|0||||||||scalar|0=Incomplete;1=Complete|21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_FR_WHEEL_SPEED_OPEN|Movement|Front right wheel speed?|0|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_FL_WHEEL_SPEED_OPEN|Movement|Front left wheel speed?|1|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_RR_WHEEL_SPEED_OPEN|Movement|Rear right wheel speed?|2|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_RL_WHEEL_SPEED_OPEN|Movement|Rear left wheel speed?|3|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_YAW_RATE_OPEN_ERROR|Orientation|Yaw rate, error?|5|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_DECELERATION_OPEN|Orientation|Deceleration open|6|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_MASTER_CYLINDER_OPEN|Engine|Master cylinder open|8|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_STROKE_OPEN|Engine|Stroke open|10|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_FR_WHEEL_CYLINDER_OPEN|Tires|Front right wheel cylinder open|12|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_ACCUMULATOR_OPEN|Engine|Accumulator open|16|1|0|0|||||1|||noyes||21||2022|2018|2020
+7B0|7B8|BE|||||AYGO_HV_COMM_OPEN|Engine|Hydraulic valve, communication open|17|1|0|0|||||1|||noyes||21||2022|2018|2020
+7C0|7C8|12|||||AYGO_TAIL_CANCEL_LIGHT|Lights|Tail cancel SW|2|1|0|0|||||1|||offon||21||2022|2018|2020
+7C0|7C8|12|||||AYGO_P_SEATBELT_BUCKLE_LIGHT|Lights|P-seatbelt buckle SW|8|1|0|0|||||1|||offon||21||2022|2018|2020
+7C0|7C8|12|||||AYGO_CHECK_ENGINE_LIGHT|Lights|Check engine SW|15|1|0|0|||||1|||offon||21||2022|2018|2020
+7C0|7C8|12|||||AYGO_EOP_LIGHT|Lights|Oil pressure switch|35|1|0|0|||||1|||offon||21||2022|2018|2020
+7C0|7C8|13|||||AYGO_BAT_V|Battery|Battery voltage|0|8|0|0||10|||25.5|||volts||21||2022|2018|2020
+7C0|7C8|21|||||AYGO_VSS_7C0|Movement|Speed|0|8|0|0|||||255|||kilometersPerHour||21||2022|2018|2020
+7C0|7C8|23|||||AYGO_ECT_7C0|Engine|Engine coolant temperature|0|8|0|0||2|||127.5|||celsius||21||2022|2018|2020
+7C0|7C8|29|||||AYGO_FLI_VOL|Fuel|Fuel level, volume|0|8|0|0|500|3785|||21|||gallons||21||2022|2014|2016,2017,2018,2020
+7C0|7C8|A1|||||AYGO_KEY_REMIND_SOUND|Control|Key remind sound|0|8|0|0|||||255|||scalar||21||2022|2018|2020
+7C0|7C8|A7|||||AYGO_SEAT_BELT_BEEP_DRIVER|Seatbelts|Seat belt beep, driver|0|1|0|0|||||1|||offon||21||2022|2018|2020
+7C0|7C8|A7|||||AYGO_SEAT_BELT_BEEP_PASSENGER|Seatbelts|Seat belt beep, passenger|1|1|0|0|||||1|||offon||21||2022|2018|2020
+7C0|7C8|A7|||||AYGO_SEAT_BELT_BEEP_REMINDER|Seatbelts|Seat belt beep, reminder|2|1|0|0|||||1|||offon||21||2022|2018|2020
+7D0|7D8|62|||||AYGO_PARKING_BRAKE|Control|Parking brake|6|1|0|0|||||1|||offon||21||2022|2014|2016,2017,2018,2019,2020
+7E0|7E8|01|||||AYGO_CALCULATED_LOAD_7E0|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_MAP_7E0|Engine|Manifold absolute pressure|32|8|0|0|||||255|||kilopascal||21||2022|2020|
+7E0|7E8|01|||||AYGO_INTAKE_AIR_7E0|Engine|Intake air temperature|40|8|0|0|||-40|-40|215|||celsius||21||2022|2020|
+7E0|7E8|01|||||AYGO_ATMOSPHERE_PRESSURE|Engine|Atmospheric pressure|48|8|0|0|||||255|||kilopascal||21||2022|2020|
+7E0|7E8|01|||||AYGO_COOLANT_TEMP_7E0|Engine|Coolant temperature|56|8|0|0|||-40|-40|215|||celsius||21||2022|2020|
+7E0|7E8|01|||||AYGO_ENGINE_SPEED_7E0|Engine|Engine speed|64|16|0|0||4|||16383.75|||rpm||21||2022|2020|
+7E0|7E8|01|||||AYGO_VEHICLE_SPEED_7E0|Movement|Vehicle speed|80|8|0|0|||||255|||kilometersPerHour||21||2022|2020|
+7E0|7E8|01|||||AYGO_ENGINE_RUN_TIME|Engine|Engine run time|88|16|0|0|||||65535|||seconds||21||2022|2020|
+7E0|7E8|01|||||AYGO_THROTTLE_SENSOR_POSITION|Engine|Throttle sensor position|104|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_THROTTLE_SENSOR_VOLT|Engine|Throttle sensor voltage, 1|112|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_THROTTLE_SENSOR_2_VOLT|Engine|Throttle sensor voltage, 2|120|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_ACCEL_SENS_1_VOLT|Control|Accelerator sensor voltage, 1|128|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_ACCEL_SENS_2_VOLT|Control|Accelerator sensor voltage, 2|136|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_THROTTLE_MOTOR_DUTY|Engine|Throttle motor duty|144|8|0|0|100|255|||100|||percent||21||2022|2020|
+7E0|7E8|01|||||AYGO_WARMUP_CYCLES_DTC_CLEARED|Engine|Warm-up cycles since DTCs cleared|160|8|0|0|||||255|||scalar||21||2022|2020|
+7E0|7E8|01|||||AYGO_TIME_SINCE_DTC_CLEARED|Engine|Time since DTCs cleared|176|16|0|0|||||65535|||minutes||21||2022|2020|
+7E0|7E8|01|||||AYGO_BATTERY_VOLTAGE_7E0|Battery|Battery voltage|192|16|0|0||1000|||65.535|||volts||21||2022|2020|
+7E0|7E8|03|||||AYGO_SHORT_FT_B1|Engine|Short term fuel trim, bank 1|16|8|0|0|200|256|-100|-100|99.21|||percent||21||2022|2020|
+7E0|7E8|03|||||AYGO_LONG_FT_B1|Engine|Long term fuel trim, bank 1|24|8|0|0|200|256|-100|-100|99.21|||percent||21||2022|2020|
+7E0|7E8|03|||||AYGO_SHORT_FT_B2|Engine|Short term fuel trim, bank 2|32|8|0|0|200|256|-100|-100|99.21|||percent||21||2022|2020|
+7E0|7E8|03|||||AYGO_LONG_FT_B2|Engine|Long term fuel trim, bank 2|40|8|0|0|200|256|-100|-100|99.21|||percent||21||2022|2020|
+7E0|7E8|03|||||AYGO_IGN_ADVANCE|Engine|Ignition timing advance|48|8|0|0||2|-64|-64|63.5|||degrees||21||2022|2020|
+7E0|7E8|04|||||AYGO_LAMBDA_TARGET|Fuel|Target air-fuel equivalence ratio|0|16|0|0|1.99|65535|||1.99|||scalar||21||2022|2020|
+7E0|7E8|04|||||AYGO_AF_LAMBDA_B1S1|Engine|Air-fuel equivalence ratio, bank 1 sensor 1|16|16|0|0|1.99|65535|||1.99|||scalar||21||2022|2020|
+7E0|7E8|04|||||AYGO_AFS_V_B1S1|Engine|Air-fuel sensor voltage, bank 1 sensor 1|32|16|0|0|7.99|65535|||7.99|||volts||21||2022|2020|
+7E0|7E8|04|||||AYGO_AFS_I_B1S1|Engine|Air-fuel sensor current, bank 1 sensor 1|96|16|0|0||256|-128|-128|127.99|||milliamps||21||2022|2020|
+7E0|7E8|04|||||AYGO_O2S_B1S2|Engine|Oxygen sensor voltage, bank 1 sensor 2|144|8|0|0|5|1000|||1.275|||volts||21||2022|2020|
+7E0|7E8|05|||||AYGO_CAT_T_B1S1|Engine|Catalyst temperature, bank 1 sensor 1|16|16|0|0||10|-40|-40|6513.5|||celsius||21||2022|2020|
+7E0|7E8|05|||||AYGO_CAT_T_B1S2|Engine|Catalyst temperature, bank 1 sensor 2|48|16|0|0||10|-40|-40|6513.5|||celsius||21||2022|2020|
+7E0|7E8|06|||||AYGO_MIL|DTCs|MIL|0|1|0|0|||||1|||offon||21||2022|2020|
+7E0|7E8|06|||||AYGO_NUMBER_OF_EMISSION_DTC|DTCs|Number of emission DTC|1|7|0|0|||||127|||scalar||21||2022|2020|
+7E0|7E8|06|||||AYGO_COMPLETE_PARTS_MONITOR_AVAIL|DTCs|Complete parts monitor available?|13|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_FUEL_SYSTEM_MONITOR_AVAIL|DTCs|Fuel system monitor available?|14|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_MISFIRE_MONITOR_AVAIL|DTCs|Misfire monitor available?|15|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_EGR_VVT_MONITOR_AVAIL|DTCs|EGR/VVT monitor available?|16|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_O2S_A_FS_HEATER_MONITOR_AVAIL|DTCs|O2S heater monitor available?|17|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_O2S_A_FS_MONITOR_AVAIL|DTCs|O2S monitor available?|18|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_A_C_MONITOR_AVAIL|DTCs|A/C monitor available?|19|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_2ND_AIR_MONITOR_AVAIL|DTCs|2nd air monitor available?|20|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_EVAP_MONITOR_AVAIL|DTCs|EVAP monitor available?|21|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_HEATED_CATALYST_MONITOR_AVAIL|DTCs|Heated catalyst monitor available?|22|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_CATALYST_MONITOR_AVAIL|DTCs|Catalyst monitor available?|23|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_EGR_VVT_MONITOR_INCMPL|DTCs|EGR/VVT monitor incomplete?|24|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_O2S_A_FS_HEATER_MONITOR_INCMPL|DTCs|O2S heater monitor incomplete?|25|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_O2S_A_FS_MONITOR_INCMPL|DTCs|O2S monitor incomplete?|26|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_A_C_MONITOR_INCMPL|DTCs|A/C monitor incomplete?|27|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_2ND_AIR_MONITOR_INCMPL|DTCs|2nd air monitor incomplete?|28|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_EVAP_MONITOR_ICMPL|DTCs|EVAP monitor_icmpl|29|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_HEATED_CATALYST_MONITOR_INCMPL|DTCs|Heated catalyst monitor incomplete?|30|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_CATALYST_MONITOR_INCMPL|DTCs|Catalyst monitor incomplete?|31|1|0|0|||||1|||noyes||21||2022|2020|
+7E0|7E8|06|||||AYGO_MILON_RUN_DISTANCE|DTCs|MIL ON run distance|48|16|0|0|||||65535|||kilometers||21||2022|2020|
+7E0|7E8|06|||||AYGO_RUNNING_TIME_FROM_MIL_ON|DTCs|Running time from MIL ON|64|16|0|0|||||65535|||minutes||21||2022|2020|
+7E0|7E8|21|||||AYGO_CC_S|Cruise control|Cruise control speed|8|8|0|0|||||255|||kilometersPerHour||21||2022|2014|2016,2017,2018,2019,2020
+7E0|7E8|25|||||AYGO_POWER_STEERING_SIGNAL|Control|Power steering|4|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_STOP_LIGHT_SWITCH|Lights|Stop light|5|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_CRUISE_CONTROL_LIVE_BRAKE_CANCEL_SWITCH|Control|Cruise control live brake cancel|6|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_STARTER_SIGNAL|Control|Starter signal|11|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_STARTER_CONTROL|Control|Starter control|12|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_ELECTRICAL_LOAD_SIGNAL_1|Control|Electrical load signal 1|16|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_ELECTRICAL_LOAD_SIGNAL_2|Control|Electrical load signal 2|17|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_P_RANGE|Control|Shift SW status, parking|24|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_R_RANGE|Control|Shift SW status, reverse|25|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_N_RANGE|Control|Shift SW status, neutral|26|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SHIFT_SW_STATUS_D_RANGE|Control|Shift SW status, drive|27|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SPORTS_MODE_SELECTION_SW|Control|Sports mode selection|32|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SPORTS_SHIFT_UP_SW|Control|Sports shift up|33|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_SPORTS_SHIFT_DOWN_SW|Control|Sports shift down|34|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_PATTERN_SWITCH_PWR_M|Control|Pattern switch|42|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_NEUTRAL_POSITION_SW_SIGNAL|Control|Neutral position|53|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_TC_TERMINAL|Control|TC|61|1|0|0|||||1|||scalar||21||2022|2020|
+7E0|7E8|25|||||AYGO_A_C_COMPRESSOR|Control|A/C compressor|64|1|0|0|||||1|||offon||21||2022|2020|
+7E0|7E8|28||2010|||AYGO_ODO|Trips|Odometer|0|24|0|0|||||16777215||16777215|kilometers||21||2022|2020|
+7E0|7E8|45|||||AYGO_MISFIRE_RPM_7E0|Engine|Misfire RPM|8|8|0|0|25||||6375|||rpm||21||2022|2020|
+7E0|7E8|45|||||AYGO_MISFIRE_LOAD_7E0|Engine.Misfires|Misfire load|16|8|0|0|4|256|||3.98|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_CYL1_MISFIRE_CNT|Engine.Misfires|Cylinder #1 misfire count|24|8|0|0|||||255|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_CYL2_MISFIRE_CNT|Engine.Misfires|Cylinder #2 misfire count|32|8|0|0|||||255|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_CYL3_MISFIRE_CNT|Engine.Misfires|Cylinder #3 misfire count|40|8|0|0|||||255|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_CYL4_MISFIRE_CNT|Engine.Misfires|Cylinder #4 misfire count|48|8|0|0|||||255|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_ALL_CYLINDERS_MISFIRE_CNT|Engine.Misfires|All cylinders misfire count|56|8|0|0|||||255|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_IGNITION_TRIG_CNT|Control|Ignition trigger count|64|16|0|0|||||65535|||scalar||21||2022|2020|
+7E0|7E8|45|||||AYGO_MISFIRE_MARGIN_7E0|Engine.Misfires|Misfire margin|80|8|0|0|||-128|-128|127|||percent||21||2022|2020|
+7E0|7E8|51|||||AYGO_PREV_TRIP_DST|Trips|Previous trip distance|40|16|0|0||100|||655.35|||kilometers||21||2022|2020|
+7E0|7E8|51|||||AYGO_VVTOT|Engine|Variable valve timing oil temperature|56|8|0|0|||-40|-40|215|||celsius||21||2022|2020|
+7E0|7E8|51|||||AYGO_EOT|Engine|Engine oil temperature|72|8|0|0|||-40|-40|215|||celsius||21||2022|2020|
 """
 }

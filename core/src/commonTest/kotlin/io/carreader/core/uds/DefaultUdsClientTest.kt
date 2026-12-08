@@ -94,6 +94,50 @@ class DefaultUdsClientTest {
     }
 
     @Test
+    fun statusBitsTheUnitDoesNotImplementAreDropped() = runTest {
+        // Availability 09: only testFailed and confirmed mean something. The unit sets every bit all the same.
+        val link = ScriptedLink().on(0x7E0, "19 02 FF", "59 02 09 03 01 00 FF 04 20 00 F6")
+        val records = DefaultUdsClient(link).readDtcsByStatus(EcuAddress(0x7E0, 0x7E8), 0xFF)
+        assertEquals(listOf(UdsDtcRecord(0x030100, 0x09, rawStatus = 0xFF), UdsDtcRecord(0x042000, 0x00, rawStatus = 0xF6)), records)
+
+        // A unit that leaves the availability byte empty states nothing: the status is kept as sent.
+        val silent = ScriptedLink().on(0x7E0, "19 02 FF", "59 02 00 03 01 00 2F")
+        assertEquals(listOf(UdsDtcRecord(0x030100, 0x2F)), DefaultUdsClient(silent).readDtcsByStatus(EcuAddress(0x7E0, 0x7E8)))
+    }
+
+    @Test
+    fun kwpFaultMemoryIsReadWithTheStatusRequestTheUnitAccepts() = runTest {
+        val first = ScriptedLink().on(0x7E0, "18 00 FF 00", "58 02 03 01 E1 C1 00 A0")
+        assertEquals(
+            listOf(KwpDtcRecord(0x0301, 0xE1), KwpDtcRecord(0xC100, 0xA0)),
+            DefaultUdsClient(first).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)),
+        )
+
+        val second = ScriptedLink().on(0x7E0, "18 00 FF 00", "7F 18 12").on(0x7E0, "18 02 FF 00", "58 00")
+        assertEquals(emptyList(), DefaultUdsClient(second).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)))
+        assertEquals(1, second.count(0x7E0, "18 02 FF 00"))
+
+        val neither = ScriptedLink().on(0x7E0, "18 00 FF 00", "7F 18 12").on(0x7E0, "18 02 FF 00", "7F 18 31")
+        assertEquals(0x31, assertFailsWith<NegativeResponseException> { DefaultUdsClient(neither).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)) }.nrc)
+
+        // Another refusal is not a reason to try a second form of the request.
+        val locked = ScriptedLink().on(0x7E0, "18 00 FF 00", "7F 18 33")
+        assertEquals(0x33, assertFailsWith<NegativeResponseException> { DefaultUdsClient(locked).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)) }.nrc)
+        assertEquals(0, locked.count(0x7E0, "18 02 FF 00"))
+    }
+
+    @Test
+    fun kwpAnswerThatDoesNotHoldTheCodesItAnnouncesIsRefused() = runTest {
+        val short = ScriptedLink().on(0x7E0, "18 00 FF 00", "58 03 03 01 E1")
+        assertFailsWith<UdsProtocolException> { DefaultUdsClient(short).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)) }
+        // More than announced is as wrong: "no codes" followed by a code must not read as an empty memory.
+        val long = ScriptedLink().on(0x7E0, "18 00 FF 00", "58 00 12 34 E0")
+        assertFailsWith<UdsProtocolException> { DefaultUdsClient(long).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)) }
+        val twoForOne = ScriptedLink().on(0x7E0, "18 00 FF 00", "58 01 03 01 E1 C1 00 A0")
+        assertFailsWith<UdsProtocolException> { DefaultUdsClient(twoForOne).readKwpDtcs(EcuAddress(0x7E0, 0x7E8)) }
+    }
+
+    @Test
     fun dtcWrongSubFunctionRejected() = runTest {
         val link = ScriptedLink().on(0x7E0, "19 02 FF", "59 0A FF")
         assertFailsWith<UdsProtocolException> { DefaultUdsClient(link).readDtcsByStatus(EcuAddress(0x7E0)) }

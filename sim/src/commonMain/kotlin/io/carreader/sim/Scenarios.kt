@@ -24,8 +24,10 @@ object Scenarios {
         extraDids: Map<Int, Map<Int, LiveDid>> = emptyMap(),
         /** km taken off the instrument cluster only, as a tampered car would show; the other units keep the truth. */
         clusterRollbackKm: Int = 0,
+        /** VIN position 10: G = 2016. OBDb verifies the Passat rows for some model years only, so the year matters. */
+        modelYearCode: Char = 'G',
     ): SimScenario {
-        val vin = "WVWZZZ3CZGE512345"
+        val vin = "WVWZZZ3CZ${modelYearCode}E512345"
         val vehicle = SimVehicleState()
         val counters = PassatCounters(vehicle, clusterRollbackKm)
         val signals = LiveSignals(vehicle, diesel = true)

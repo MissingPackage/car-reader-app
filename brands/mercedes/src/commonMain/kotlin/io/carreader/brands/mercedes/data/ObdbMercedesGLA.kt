@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 11 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 5 of the 5 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,10 +18,10 @@ internal object ObdbMercedesGLA : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7E0|7E8|2017|||||GLA_RADIATOR_T|Engine|Radiator temperature|0|16|0|0|27|32|32||55327|||fahrenheit||22
-7E0|7E8|2030|||||GLA_FUEL_TANK_LEVEL|Fuel|Fuel tank level|0|16|0|0|0.099934824||||6549|||liters||22
-7E0|7E8|2071|||||GLA_FUEL_RAIL_P|Fuel|Fuel rail pressure|0|16|0|0|0.4998701||||32758|||kilopascal||22
-7E0|7E8|2095|||||GLA_EOT|Engine|Engine oil temperature|0|8|0|0|27|20|-54|-54|290|||fahrenheit||22
-7E1|7E9|0234|||||GLA_ATF_T_VAR_4|Transmission|Transmission fluid temperature, variant 4|24|8|0|0|||-50|-50|205|||celsius||22
+7E0|7E8|2017|||||GLA_RADIATOR_T|Engine|Radiator temperature|0|16|0|0|27|32|32||55327|||fahrenheit||22||2016|2014|
+7E0|7E8|2030|||||GLA_FUEL_TANK_LEVEL|Fuel|Fuel tank level|0|16|0|0|0.099934824||||6549|||liters||22||2016|2014|
+7E0|7E8|2071|||||GLA_FUEL_RAIL_P|Fuel|Fuel rail pressure|0|16|0|0|0.4998701||||32758|||kilopascal||22||2016|2014|
+7E0|7E8|2095|||||GLA_EOT|Engine|Engine oil temperature|0|8|0|0|27|20|-54|-54|290|||fahrenheit||22||2016|2014|
+7E1|7E9|0234|||||GLA_ATF_T_VAR_4|Transmission|Transmission fluid temperature, variant 4|24|8|0|0|||-50|-50|205|||celsius||22||2016|2014|
 """
 }

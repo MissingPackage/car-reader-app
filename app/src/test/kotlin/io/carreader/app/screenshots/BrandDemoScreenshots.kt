@@ -56,5 +56,20 @@ class BrandDemoScreenshots {
     @Test fun smartFortwoModules() = open(DemoCar.SMART_FORTWO, Screen.Modules, "smart-fortwo-modules")
     @Test fun fordFiestaMsCanModules() = open(DemoCar.FORD_FIESTA_MS_CAN, Screen.Modules, "ford-fiesta-ms-can-modules")
 
+    /** A unit whose values come from merged model tables: the rows not verified for this car are kept apart. */
+    @Test
+    fun fordFocusUnitValues() {
+        vm.connect(ConnectTarget.Demo(DemoCar.FORD_FOCUS))
+        h.scheduler.advanceUntilIdle()
+        vm.navigate(Screen.Modules)
+        h.scheduler.advanceUntilIdle()
+        vm.navigate(Screen.EcuDetail("7E0"))
+        h.scheduler.advanceUntilIdle()
+        paparazzi.unsafeUpdateConfig(deviceConfig = phone.copy(screenHeight = phone.screenHeight * 4))
+        paparazzi.snapshot("ford-focus-unit-values") { ScreenshotHost { AppRoot(vm, onExit = {}) } }
+        vm.disconnect()
+        h.scheduler.advanceUntilIdle()
+    }
+
     @Test fun lanciaYpsilonModules() = open(DemoCar.LANCIA_YPSILON, Screen.Modules, "lancia-ypsilon-modules")
 }

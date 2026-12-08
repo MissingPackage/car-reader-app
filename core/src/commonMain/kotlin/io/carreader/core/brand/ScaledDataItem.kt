@@ -1,6 +1,8 @@
 package io.carreader.core.brand
 
 import io.carreader.core.obd2.LiveValue
+import io.carreader.core.obd2.ValueState
+import io.carreader.core.text.CoreMessages
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.log10
@@ -44,7 +46,8 @@ data class SignalFormat(
         val bytes = if (littleEndian && bitLength > 8) {
             val copy = data.copyOf()
             val start = bitOffset / 8
-            val count = (bitLength + 7) / 8
+            // The field may start in the middle of a byte: count every byte it touches.
+            val count = (bitOffset % 8 + bitLength + 7) / 8
             val stop = minOf(start + count, copy.size)
             copy.copyOfRange(start, stop).reversedArray().copyInto(copy, start)
             copy
@@ -58,15 +61,34 @@ data class SignalFormat(
         return raw
     }
 
-    /** Scaled value, clamped to [min, max] like OBDb does; null when it falls on a null bound. */
+    /**
+     * Scaled value; null when it falls on a null bound. The value is never clamped: a number moved to [min] or
+     * [max] looks plausible and is wrong (a negative torque shown as 0, 230,000 km shown as 200,000). What lies
+     * outside the table's range is reported as it is and flagged by [outOfRange].
+     */
     fun scale(raw: Long): Double? {
-        var value = raw * mul / div + add
-        val lo = min ?: 0.0
-        if (max != null && max > lo) value = value.coerceIn(lo, max)
+        val value = raw * mul / div + add
         if (nullMin != null && value <= nullMin + EPSILON) return null
         if (nullMax != null && value >= nullMax - EPSILON) return null
         return value
     }
+
+    /**
+     * Whether [value] lies outside the range the table gives. A missing [min] is no limit (OBDb leaves it out on
+     * many signed and offset values), and a [max] that is not above [min] is taken as not given.
+     */
+    fun outOfRange(value: Double): Boolean {
+        val hi = max?.takeIf { min == null || it > min }
+        return (min != null && value < min - EPSILON) || (hi != null && value > hi + abs(hi) * 1e-12 + EPSILON)
+    }
+
+    /**
+     * The scaled value of an unsigned field with every bit set: by convention "no value" (0xFF, 0xFFFF...), and
+     * the highest number the field can hold. Null for signed fields and fields shorter than a byte, where all
+     * ones is an ordinary value.
+     */
+    val allOnesValue: Double?
+        get() = if (signed || bitLength < 8 || bitLength > 62) null else ((1L shl bitLength) - 1) * mul / div + add
 
     /** Decimal places that show one step of resolution (mul/div), at most 3. */
     val decimals: Int
@@ -97,6 +119,8 @@ class ScaledDataItem(
     val source: String? = null,
     /** Read service: UDS 0x22 (2-byte [did]) or KWP2000 0x21 (1-byte local identifier). */
     override val service: Int = DataServices.READ_DATA_BY_IDENTIFIER,
+    override val fit: DataFit = DataFit.MATCHED,
+    override val origin: String? = null,
 ) : DataItem {
     init {
         require(service == DataServices.READ_DATA_BY_IDENTIFIER || service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) {
@@ -105,46 +129,106 @@ class ScaledDataItem(
         if (service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) require(did in 0..0xFF) { "Local identifiers are one byte: $did" }
     }
 
-    override val unit: String = SignalUnits.symbol(format.unit)
+    private val display: DisplayUnit = SignalUnits.display(format.unit)
+
+    /** The symbol the value is shown with: metric (°F, psi, miles and gallons are converted), empty when none. */
+    override val unit: String = display.symbol
+
+    /**
+     * For counters: the displayed value of the field with every bit set, which is "no value" by convention and
+     * never a reading. Null when all ones is an ordinary value (signed or short fields).
+     */
+    val counterCeiling: Double? get() = format.allOnesValue?.let(display::convert)
+
+    /** The table's unit is not one this app knows: the number is shown bare, with a remark, and [LiveValue.state] says so. */
+    val unknownUnit: Boolean get() = !display.known
 
     override fun decode(data: ByteArray): LiveValue {
         val raw = format.extractRaw(data)
         format.enumMap?.let { map ->
-            val label = map[raw] ?: "Unknown ($raw)"
-            return LiveValue(key, name, raw.toDouble(), unit, label)
+            val label = map[raw]
+            return LiveValue(key, name, raw.toDouble(), unit, label ?: CoreMessages.VALUE_UNKNOWN_CODE.text(raw), state = if (label == null) ValueState.UNKNOWN_CODE else ValueState.OK)
         }
-        val value = format.scale(raw)
-        val text = when {
-            value == null -> "not available"
-            SignalUnits.isBoolean(format.unit) -> SignalUnits.booleanText(format.unit, value != 0.0)
-            else -> formatNumber(value, format.decimals) + if (unit.isEmpty()) "" else " $unit"
+        val scaled = format.scale(raw) ?: return LiveValue(key, name, null, unit, CoreMessages.VALUE_NOT_AVAILABLE.text(), state = ValueState.NOT_AVAILABLE)
+        if (SignalUnits.isBoolean(format.unit)) {
+            val set = scaled != 0.0
+            return LiveValue(key, name, scaled, unit, SignalUnits.booleanText(format.unit, set), state = SignalUnits.booleanState(format.unit, set))
         }
-        return LiveValue(key, name, value, unit, text)
+        val value = display.convert(scaled)
+        val number = formatNumber(value, display.decimals(format)) + if (unit.isEmpty()) "" else " $unit"
+        return when {
+            // Outside the range the table gives: shown as read, never moved to the limit.
+            format.outOfRange(scaled) -> LiveValue(key, name, value, unit, CoreMessages.VALUE_OUT_OF_RANGE.text(number), state = ValueState.OUT_OF_RANGE)
+            unknownUnit -> LiveValue(key, name, value, unit, CoreMessages.VALUE_UNKNOWN_UNIT.text(number), state = ValueState.UNKNOWN_UNIT)
+            else -> LiveValue(key, name, value, unit, number)
+        }
     }
+
+    /** The same row under another name or with another standing; everything that decodes the value is kept. */
+    fun with(name: String = this.name, fit: DataFit = this.fit, origin: String? = this.origin): ScaledDataItem =
+        ScaledDataItem(key, name, did, format, group, requiredSession, source, service, fit, origin)
 
     override fun toString(): String = "ScaledDataItem($key, service=${service.toString(16)}, did=${did.toString(16)})"
 }
 
-/** OBDb unit names → display symbols. */
+/**
+ * How a table unit is shown: [symbol], and the conversion to it when the table uses a non-metric unit
+ * (shown = raw * [factor] + [offset]). [known] is false for a unit name this app has no symbol for.
+ */
+data class DisplayUnit(val symbol: String, val factor: Double = 1.0, val offset: Double = 0.0, val known: Boolean = true) {
+    fun convert(value: Double): Double = if (factor == 1.0 && offset == 0.0) value else value * factor + offset
+
+    /** Decimal places that show one step of the converted value. */
+    fun decimals(format: SignalFormat): Int =
+        if (factor == 1.0) format.decimals else format.copy(mul = format.mul * factor).decimals
+}
+
+/**
+ * OBDb unit names → what is shown. One screen never mixes systems: Fahrenheit, psi, miles, miles per hour and
+ * US gallons are converted to °C, bar, km, km/h and litres. "scalar" and the empty unit are plain numbers; "unknown"
+ * and names missing here are shown without a unit and marked ([DisplayUnit.known] false) instead of guessed.
+ */
 object SignalUnits {
     private val symbols = mapOf(
         "ampereHours" to "Ah", "amps" to "A", "bars" to "bar", "celsius" to "°C", "centimeters" to "cm",
-        "degrees" to "°", "fahrenheit" to "°F", "gravity" to "g", "hours" to "h", "kilometers" to "km",
+        "degrees" to "°", "gravity" to "g", "hours" to "h", "kilometers" to "km",
         "kilometersPerHour" to "km/h", "kilopascal" to "kPa", "kilowattHours" to "kWh", "kilowatts" to "kW",
         "liters" to "l", "litersPerHour" to "l/h", "meters" to "m", "metersPerSecond" to "m/s",
-        "metersPerSecondSquared" to "m/s²", "miles" to "mi", "milesPerHour" to "mph", "milliamps" to "mA",
+        "metersPerSecondSquared" to "m/s²", "milliamps" to "mA",
         "milliseconds" to "ms", "millimeters" to "mm", "milliohms" to "mΩ", "millivolts" to "mV",
-        "minutes" to "min", "newtonMeters" to "Nm", "ohms" to "Ω", "percent" to "%", "psi" to "psi",
+        "minutes" to "min", "newtonMeters" to "Nm", "ohms" to "Ω", "kiloohms" to "kΩ", "percent" to "%",
         "radians" to "rad", "rpm" to "rpm", "seconds" to "s", "volts" to "V", "watts" to "W",
         "gramsPerSecond" to "g/s", "kilogramsPerHour" to "kg/h", "hertz" to "Hz",
+        "milligramsPerStroke" to "mg/stroke", "gramsPerLiter" to "g/l",
     )
+
+    /** Non-metric table units and their metric display. */
+    private val converted = mapOf(
+        "fahrenheit" to DisplayUnit("°C", 5.0 / 9.0, -32.0 * 5.0 / 9.0),
+        "psi" to DisplayUnit("bar", 0.0689475729),
+        "miles" to DisplayUnit("km", 1.609344),
+        "milesPerHour" to DisplayUnit("km/h", 1.609344),
+        "gallons" to DisplayUnit("l", 3.785411784),
+    )
+
+    /** Units that are plain numbers or raw codes: no symbol, and nothing unknown about them. */
+    private val bare = setOf("scalar", "", "hex")
     private val booleans = setOf("offon", "onoff", "noyes", "yesno")
 
-    fun symbol(unit: String): String = if (unit in booleans) "" else symbols[unit] ?: ""
+    fun display(unit: String): DisplayUnit = converted[unit]
+        ?: symbols[unit]?.let { DisplayUnit(it) }
+        ?: DisplayUnit("", known = unit in bare || unit in booleans)
+
+    fun symbol(unit: String): String = display(unit).symbol
     fun isBoolean(unit: String): Boolean = unit in booleans
     fun booleanText(unit: String, set: Boolean): String = when (unit) {
-        "noyes", "yesno" -> if (set) "Yes" else "No"
-        else -> if (set) "On" else "Off"
+        "noyes", "yesno" -> if (set) CoreMessages.VALUE_YES.text() else CoreMessages.VALUE_NO.text()
+        else -> if (set) CoreMessages.VALUE_ON.text() else CoreMessages.VALUE_OFF.text()
+    }
+
+    fun booleanState(unit: String, set: Boolean): ValueState = when (unit) {
+        "noyes", "yesno" -> if (set) ValueState.YES else ValueState.NO
+        else -> if (set) ValueState.ON else ValueState.OFF
     }
 }
 

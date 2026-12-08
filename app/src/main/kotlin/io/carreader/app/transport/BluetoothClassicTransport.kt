@@ -73,7 +73,7 @@ class BluetoothClassicTransport(
                 log.info("Bluetooth ${attempt.name} connect failed: ${e.message}")
             }
         }
-        throw TransportException("Bluetooth connection to $label failed (${errors.joinToString("; ")})")
+        throw TransportException(TransportMessages.BT_FAILED.text(label, errors.joinToString("; ")))
     }
 
     /** Hidden API, reached by reflection: the last resort used by most OBD apps for clones without SDP. */
@@ -113,11 +113,11 @@ class BluetoothClassicTransport(
                 input.read(buffer)
             } catch (e: Throwable) {
                 // Any vendor-stack failure ends the connection instead of escaping the reader scope.
-                channel.close(TransportException("Bluetooth read failed: ${e.message}", e))
+                channel.close(TransportException(TransportMessages.BT_READ_FAILED.text(e.message), e))
                 return
             }
             if (n < 0) {
-                channel.close(TransportException("The Bluetooth adapter closed the connection"))
+                channel.close(TransportException(TransportMessages.BT_CLOSED.text()))
                 return
             }
             if (n > 0) channel.trySend(buffer.copyOf(n))
@@ -125,18 +125,18 @@ class BluetoothClassicTransport(
     }
 
     override suspend fun write(data: ByteArray) = withContext(Dispatchers.IO) {
-        val out = output ?: throw TransportException("Not connected")
+        val out = output ?: throw TransportException(TransportMessages.NOT_CONNECTED.text())
         try {
             out.write(data)
             out.flush()
         } catch (e: IOException) {
-            throw TransportException("Bluetooth write failed: ${e.message}", e)
+            throw TransportException(TransportMessages.BT_WRITE_FAILED.text(e.message), e)
         }
     }
 
     override suspend fun read(timeoutMs: Long): ByteArray {
-        if (socket == null) throw TransportException("Not connected")
-        return ChannelReader.read(incoming, timeoutMs, closedMessage = "The Bluetooth adapter closed the connection")
+        if (socket == null) throw TransportException(TransportMessages.NOT_CONNECTED.text())
+        return ChannelReader.read(incoming, timeoutMs, closedMessage = TransportMessages.BT_CLOSED.text())
     }
 
     override suspend fun close() = withContext(Dispatchers.IO) {
