@@ -28,6 +28,13 @@ enum class MutationKind(val label: String, val serviceIds: Set<Int>) {
      * [WriteGuard.execute]: the gate lets it through only with a stated reason ([GatedLink.permitExtendedSession]).
      */
     SESSION_CHANGE("Diagnostic session change (UDS 10)", setOf(0x10)),
+    ;
+
+    /**
+     * The operation erases records the car holds (fault codes, freeze frames, monitor results). [WriteGuard.execute]
+     * runs it only after those records were read from the car and saved in the audit log.
+     */
+    val erasesRecords: Boolean get() = this == CLEAR_EMISSION_DTC || this == CLEAR_ECU_DTC
 }
 
 data class MutationRequest(
@@ -77,6 +84,8 @@ data class AuditEvent(
     val request: MutationRequest,
     val outcome: String,
     val checks: List<Pair<String, CheckResult>> = emptyList(),
+    /** What was read from the car for this event: the records saved before a clear, or what was read back after it. */
+    val details: String? = null,
 )
 
 /** User-level switch. Implementations must default to disabled: test builds run on real cars. */
@@ -119,6 +128,10 @@ class MutationPermit internal constructor(val request: MutationRequest, internal
  * The single gate for every mutating request. [GatedLink] (handed to all upper layers) refuses state-changing
  * requests unless they run inside [execute], which runs the policy, every [SafetyCheck], the user confirmation,
  * every check again (the dialog may stay open for minutes), and audits every exit.
+ *
+ * An operation that erases records ([MutationKind.erasesRecords]) also needs evidence: the records are read from
+ * the car and saved in the audit log first, and the operation does not run when they cannot be read. They are
+ * read again afterwards, so the log shows what the car held before and what it holds after.
  */
 class WriteGuard(
     private val policy: GuardPolicy,
@@ -129,7 +142,16 @@ class WriteGuard(
 ) {
     private val mutex = Mutex()
 
-    suspend fun <T> execute(request: MutationRequest, context: GuardContext, action: suspend () -> T): T {
+    /**
+     * @param evidence reads, with read-only requests, the records [action] is about to erase and returns them as
+     * text for the audit log. Mandatory for [MutationKind.erasesRecords]; it throws when the records cannot be read.
+     */
+    suspend fun <T> execute(
+        request: MutationRequest,
+        context: GuardContext,
+        evidence: (suspend () -> String)? = null,
+        action: suspend () -> T,
+    ): T {
         check(currentCoroutineContext()[MutationPermit] == null) { "Nested WriteGuard.execute is not allowed" }
         return mutex.withLock {
             var results: List<Pair<String, CheckResult>> = emptyList()
@@ -138,14 +160,19 @@ class WriteGuard(
                 if (!policy.allows(request.kind)) {
                     throw GuardDenied(request, listOf("Operations that modify the vehicle are disabled in Settings"))
                 }
+                if (request.kind.erasesRecords && evidence == null) {
+                    throw GuardDenied(request, listOf(NO_EVIDENCE))
+                }
                 results = runChecks(request, context)
                 if (!confirmation.confirm(request, results)) {
                     throw GuardDenied(request, listOf("Cancelled by user"))
                 }
                 results = runChecks(request, context)
+                if (evidence != null) saveEvidence(request, evidence)
                 val value = withContext(MutationPermit(request, this)) { action() }
                 executed = true
                 safeAudit(AuditEvent(clock(), request, "executed", results))
+                if (evidence != null) readBack(request, evidence)
                 value
             } catch (e: Throwable) {
                 if (!executed) {
@@ -159,6 +186,37 @@ class WriteGuard(
                 throw e
             }
         }
+    }
+
+    /** Reads what is about to be erased and records it; the operation is refused when that fails. */
+    private suspend fun saveEvidence(request: MutationRequest, evidence: suspend () -> String) {
+        val saved = try {
+            evidence()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw GuardDenied(request, listOf("$EVIDENCE_UNREADABLE (${e.message ?: e::class.simpleName})"))
+        }
+        // Unlike other audit entries this one is a precondition: nothing is erased unless its record was written.
+        try {
+            audit.record(AuditEvent(clock(), request, "saved before clearing", details = saved))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw GuardDenied(request, listOf("$EVIDENCE_NOT_SAVED (${e.message ?: e::class.simpleName})"))
+        }
+    }
+
+    /** After the operation: what the car holds now. A failure here is recorded and changes nothing. */
+    private suspend fun readBack(request: MutationRequest, evidence: suspend () -> String) {
+        val event = try {
+            AuditEvent(clock(), request, "read back after clearing", details = evidence())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AuditEvent(clock(), request, "read back after clearing failed: ${e.message ?: e::class.simpleName}")
+        }
+        safeAudit(event)
     }
 
     private suspend fun runChecks(request: MutationRequest, context: GuardContext): List<Pair<String, CheckResult>> {
@@ -193,6 +251,12 @@ class WriteGuard(
             "Unguarded state-changing request, service 0x${sid.toString(16).uppercase()}",
         )
         safeAudit(AuditEvent(clock(), request, "denied at gate"))
+    }
+
+    companion object {
+        const val NO_EVIDENCE = "The records this operation erases were not read first"
+        const val EVIDENCE_UNREADABLE = "The records this operation erases could not be read, so they would be lost"
+        const val EVIDENCE_NOT_SAVED = "The records this operation erases could not be saved"
     }
 
     private suspend fun safeAudit(event: AuditEvent) {

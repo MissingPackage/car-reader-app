@@ -207,7 +207,32 @@ class DefaultVehicleSession(
             targetLabel = "All emission ECUs",
             description = "Clear stored, pending fault codes and freeze frames; turns off the MIL; resets readiness monitors",
         )
-        return guard.execute(request, guardContext) { obd.clearEmissionDtcs() }
+        return guard.execute(request, guardContext, evidence = ::emissionRecords) { obd.clearEmissionDtcs() }
+    }
+
+    /**
+     * Reads what service 04 erases. It fails, and with it the clear, when the car does not answer or reports stored
+     * codes that cannot be read: nothing is erased that was not read first.
+     */
+    private suspend fun emissionRecords(): String {
+        val readiness = obd.readiness() ?: throw LinkException("the car did not answer the status request (service 01, PID 01)")
+        val stored = obd.readDtcs(DtcSource.STORED)
+        if (readiness.storedDtcCount > 0 && stored.isEmpty()) {
+            throw LinkException("the car reports ${readiness.storedDtcCount} stored fault code(s) but none could be read")
+        }
+        val pending = runCatchingNonCancel { obd.readDtcs(DtcSource.PENDING) }
+        val permanent = runCatchingNonCancel { obd.readDtcs(DtcSource.PERMANENT) }
+        var frameRead = true
+        val frame = try {
+            obd.freezeFrame(0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            frameRead = false
+            null
+        }
+        return ClearRecords.emission(readiness, stored, pending, permanent, frame, frameRead)
+            .also { info("fault code clear, records read: $it") }
     }
 
     override fun scanEcus(): Flow<EcuReport> = flow {
@@ -254,7 +279,20 @@ class DefaultVehicleSession(
             targetLabel = "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})",
             description = "Clear the fault memory of this control module",
         )
-        guard.execute(request, guardContext) { uds.clearDiagnosticInformation(ecu.address) }
+        guard.execute(request, guardContext, evidence = { ecuRecords(ecu) }) { uds.clearDiagnosticInformation(ecu.address) }
+    }
+
+    /** Reads the fault memory service 14 erases; fails, and with it the clear, when the unit does not give it. */
+    private suspend fun ecuRecords(ecu: EcuDescriptor): String {
+        val brand = currentSummary().brand ?: throw LinkException("no brand module for this car")
+        val report = try {
+            brand.scan(ecu, uds)
+        } finally {
+            uds.leaveAllExtendedSessions()
+        }
+        if (!report.present) throw LinkException(report.error ?: "the control unit did not answer")
+        report.dtcError?.let { throw LinkException("the fault memory could not be read: $it") }
+        return ClearRecords.ecu(report).also { info("fault memory clear ${ecu.code}, records read: $it") }
     }
 
     private fun counterReader(brand: BrandModule?) = CounterReader(obd, uds, brand, brandUds = DidCachingUdsClient(uds))

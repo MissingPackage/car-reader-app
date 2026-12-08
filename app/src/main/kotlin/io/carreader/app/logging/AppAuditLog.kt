@@ -45,7 +45,8 @@ class AppAuditLog(private val file: File?, private val maxInMemory: Int = 500) :
                 }
             }
             val suffix = if (checks.isEmpty()) "" else " [$checks]"
-            return "$time ${event.request.kind.name} target=${event.request.targetLabel} -> ${event.outcome}$suffix"
+            val details = event.details?.let { " {${it.replace('\n', ' ')}}" } ?: ""
+            return "$time ${event.request.kind.name} target=${event.request.targetLabel} -> ${event.outcome}$suffix$details"
         }
     }
 }

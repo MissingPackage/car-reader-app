@@ -80,6 +80,8 @@ data class EcuReport(
      * the first request a unit gets and a gateway that blocks the unit refuses it. See [SecureGatewayCheck].
      */
     val accessDenied: Boolean = false,
+    /** Why the fault memory could not be read, when it could not: [dtcs] is then empty without meaning "no faults". */
+    val dtcError: String? = null,
 )
 
 /**

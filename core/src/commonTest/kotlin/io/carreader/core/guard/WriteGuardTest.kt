@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WriteGuardTest {
@@ -41,9 +42,12 @@ class WriteGuardTest {
     private val audit = mutableListOf<String>()
     private val ecu = EcuAddress(0x713, 0x77D)
     private val clear = MutationRequest(MutationKind.CLEAR_ECU_DTC, ecu, "03 Brakes", "Clear")
+    private var faultMemory = "P0301"
+    private val read: suspend () -> String = { faultMemory }
+    private val details = mutableListOf<String?>()
 
     private fun setup(enabled: Boolean = true, confirm: suspend () -> Boolean = { true }): Pair<WriteGuard, GatedLink> {
-        val guard = WriteGuard(ClearOnlyPolicy { enabled }, StandardChecks.all(), { _, _ -> confirm() }, { audit += it.outcome }, { 0L })
+        val guard = WriteGuard(ClearOnlyPolicy { enabled }, StandardChecks.all(), { _, _ -> confirm() }, { audit += it.outcome; details += it.details }, { 0L })
         return guard to GatedLink(link, guard)
     }
 
@@ -96,7 +100,7 @@ class WriteGuardTest {
     @Test
     fun permitCoversOnlyApprovedServiceAndTarget() = runTest {
         val (guard, gated) = setup()
-        guard.execute(clear, Ctx()) {
+        guard.execute(clear, Ctx(), read) {
             gated.request(ecu, byteArrayOf(0x14, -1, -1, -1), RequestOptions())
             assertFailsWith<GuardDenied> { gated.request(ecu, byteArrayOf(0x2E, 0xF1.toByte(), 0x90.toByte(), 0x41), RequestOptions()) }
             assertFailsWith<GuardDenied> { gated.request(ecu, byteArrayOf(0x31, 0x01, 0x02, 0x03), RequestOptions()) }
@@ -110,7 +114,7 @@ class WriteGuardTest {
         val (guard, gated) = setup()
         val inside = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val job = launch { guard.execute(clear, Ctx()) { inside.complete(Unit); release.await() } }
+        val job = launch { guard.execute(clear, Ctx(), read) { inside.complete(Unit); release.await() } }
         inside.await()
         val intruder = async { runCatching { gated.request(ecu, byteArrayOf(0x14, -1, -1, -1), RequestOptions()) } }
         assertTrue(intruder.await().exceptionOrNull() is GuardDenied)
@@ -122,7 +126,7 @@ class WriteGuardTest {
     @Test
     fun disabledPolicyBlocksAndAudits() = runTest {
         val (guard, _) = setup(enabled = false)
-        assertFailsWith<GuardDenied> { guard.execute(clear, Ctx()) { } }
+        assertFailsWith<GuardDenied> { guard.execute(clear, Ctx(), read) { } }
         assertTrue(audit.single().startsWith("denied"))
     }
 
@@ -137,7 +141,7 @@ class WriteGuardTest {
     fun movingOrLowBatteryOrUnknownSpeedBlocks() = runTest {
         val (guard, _) = setup()
         for (ctx in listOf(Ctx(speed = 30), Ctx(speed = null), Ctx(volts = 11.2), Ctx(volts = null), Ctx(rpm = 800))) {
-            assertFailsWith<GuardDenied> { guard.execute(clear, ctx) { } }
+            assertFailsWith<GuardDenied> { guard.execute(clear, ctx, read) { } }
         }
         assertEquals(5, audit.size)
     }
@@ -146,7 +150,7 @@ class WriteGuardTest {
     fun unknownRpmOnlyWarnsForClears() = runTest {
         val (guard, _) = setup()
         var ran = false
-        guard.execute(clear, Ctx(rpm = null)) { ran = true }
+        guard.execute(clear, Ctx(rpm = null), read) { ran = true }
         assertTrue(ran)
     }
 
@@ -154,28 +158,92 @@ class WriteGuardTest {
     fun checksRunAgainAfterConfirmation() = runTest {
         val ctx = Ctx()
         val (guard, _) = setup(confirm = { ctx.speed = 12; true })
-        assertFailsWith<GuardDenied> { guard.execute(clear, ctx) { } }
+        assertFailsWith<GuardDenied> { guard.execute(clear, ctx, read) { } }
     }
 
     @Test
     fun cancelAndThrowingChecksAreAudited() = runTest {
         val (guard, _) = setup(confirm = { false })
-        assertFailsWith<GuardDenied> { guard.execute(clear, Ctx()) { } }
+        assertFailsWith<GuardDenied> { guard.execute(clear, Ctx(), read) { } }
         val (guard2, _) = setup()
         val throwing = object : GuardContext by Ctx() { override suspend fun vehicleSpeedKmh(): Int? = error("bt drop") }
-        assertFailsWith<GuardDenied> { guard2.execute(clear, throwing) { } }
+        assertFailsWith<GuardDenied> { guard2.execute(clear, throwing, read) { } }
         assertEquals(2, audit.size)
     }
 
     @Test
     fun auditFailureDoesNotMaskSuccess() = runTest {
+        val guard = WriteGuard(ClearOnlyPolicy { true }, StandardChecks.all(), { _, _ -> true }, { if (it.outcome == "executed") error("disk full") }, { 0L })
+        assertEquals(42, guard.execute(clear, Ctx(), read) { 42 })
+    }
+
+    @Test
+    fun clearingNeedsTheRecordsReadAndSavedFirst() = runTest {
+        val (guard, gated) = setup()
+        val emission = MutationRequest(MutationKind.CLEAR_EMISSION_DTC, EcuAddress.OBD_FUNCTIONAL, "All", "Clear")
+        var ran = false
+        // No reader at all: refused for both kinds of clear, before the user is even asked.
+        for (request in listOf(clear, emission)) {
+            val denied = assertFailsWith<GuardDenied> { guard.execute(request, Ctx()) { ran = true } }
+            assertEquals(listOf(WriteGuard.NO_EVIDENCE), denied.reasons)
+        }
+        // The records cannot be read: refused, nothing sent.
+        val unreadable = assertFailsWith<GuardDenied> {
+            guard.execute(clear, Ctx(), evidence = { error("no answer") }) { ran = true }
+        }
+        assertTrue(unreadable.reasons.single().startsWith(WriteGuard.EVIDENCE_UNREADABLE))
+        assertFalse(ran)
+        assertTrue(link.sent.isEmpty())
+        audit.clear(); details.clear()
+
+        // Read, saved, cleared, read back: the log holds what the car had and what it has now.
+        guard.execute(clear, Ctx(), read) {
+            gated.request(ecu, byteArrayOf(0x14, -1, -1, -1), RequestOptions())
+            faultMemory = "none"
+        }
+        assertEquals(listOf("saved before clearing", "executed", "read back after clearing"), audit)
+        assertEquals(listOf("P0301", null, "none"), details)
+    }
+
+    @Test
+    fun nothingIsClearedWhenTheRecordsCannotBeSaved() = runTest {
+        var ran = false
         val guard = WriteGuard(ClearOnlyPolicy { true }, StandardChecks.all(), { _, _ -> true }, { error("disk full") }, { 0L })
-        assertEquals(42, guard.execute(clear, Ctx()) { 42 })
+        val denied = assertFailsWith<GuardDenied> { guard.execute(clear, Ctx(), read) { ran = true } }
+        assertTrue(denied.reasons.single().startsWith(WriteGuard.EVIDENCE_NOT_SAVED))
+        assertFalse(ran)
+    }
+
+    @Test
+    fun readBackFailureDoesNotChangeTheOutcome() = runTest {
+        val (guard, _) = setup()
+        var reads = 0
+        assertEquals(7, guard.execute(clear, Ctx(), evidence = { if (reads++ == 0) "P0301" else error("timeout") }) { 7 })
+        assertEquals("read back after clearing failed: timeout", audit.last())
+    }
+
+    @Test
+    fun defaultPolicyRefusesBothClears() = runTest {
+        // What a delivered build does until the user switches clearing on: 04 and 14 never leave the phone.
+        for (policy in listOf(GuardPolicy.Disabled, ClearOnlyPolicy { false })) {
+            val guard = WriteGuard(policy, StandardChecks.all(), { _, _ -> true }, { audit += it.outcome }, { 0L })
+            val gated = GatedLink(link, guard)
+            val emission = MutationRequest(MutationKind.CLEAR_EMISSION_DTC, EcuAddress.OBD_FUNCTIONAL, "All", "Clear")
+            assertFailsWith<GuardDenied> {
+                guard.execute(emission, Ctx(), read) { gated.request(EcuAddress.OBD_FUNCTIONAL, byteArrayOf(0x04), RequestOptions()) }
+            }
+            assertFailsWith<GuardDenied> {
+                guard.execute(clear, Ctx(), read) { gated.request(ecu, byteArrayOf(0x14, -1, -1, -1), RequestOptions()) }
+            }
+            assertFailsWith<GuardDenied> { gated.request(EcuAddress.OBD_FUNCTIONAL, byteArrayOf(0x04), RequestOptions()) }
+            assertFailsWith<GuardDenied> { gated.request(ecu, byteArrayOf(0x14, -1, -1, -1), RequestOptions()) }
+        }
+        assertTrue(link.sent.isEmpty())
     }
 
     @Test
     fun nestedExecuteFailsFast() = runTest {
         val (guard, _) = setup()
-        assertFailsWith<IllegalStateException> { guard.execute(clear, Ctx()) { guard.execute(clear, Ctx()) { } } }
+        assertFailsWith<IllegalStateException> { guard.execute(clear, Ctx(), read) { guard.execute(clear, Ctx(), read) { } } }
     }
 }

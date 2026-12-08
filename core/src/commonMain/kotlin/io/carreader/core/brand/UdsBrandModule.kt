@@ -122,11 +122,13 @@ abstract class UdsBrandModule(
             errors += "Identification failed: ${e.message}"
             emptyList()
         }
+        var dtcError: String? = null
         val dtcs = try {
             readDtcs(ecu, state)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            dtcError = e.message ?: e::class.simpleName
             errors += "DTC read failed: ${e.message}"
             emptyList()
         }
@@ -137,6 +139,7 @@ abstract class UdsBrandModule(
             ecu, present = true, identification = identification, dtcs = dtcs,
             error = errors.joinToString("; ").ifEmpty { null },
             accessDenied = probeDenied || state.accessDenied,
+            dtcError = dtcError,
         )
     }
 

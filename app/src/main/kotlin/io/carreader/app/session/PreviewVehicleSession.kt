@@ -168,7 +168,7 @@ class PreviewVehicleSession(
 
     override suspend fun clearEmissionDtcs(): Boolean {
         val request = MutationRequest(MutationKind.CLEAR_EMISSION_DTC, EcuAddress.OBD_FUNCTIONAL, "All emission ECUs", "Clear stored OBD-II fault codes and turn off the MIL")
-        return guard.execute(request, guardContext) {
+        return guard.execute(request, guardContext, evidence = { "stored: " + storedDtcs.joinToString(", ") { it.code }.ifEmpty { "none" } }) {
             storedDtcs = emptyList()
             true
         }
@@ -207,7 +207,7 @@ class PreviewVehicleSession(
 
     override suspend fun clearEcuDtcs(ecu: EcuDescriptor) {
         val request = MutationRequest(MutationKind.CLEAR_ECU_DTC, ecu.address, "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})", "Clear the fault memory of ${ecu.name}")
-        guard.execute(request, guardContext) {
+        guard.execute(request, guardContext, evidence = { "fault memory: " + ecuDtcs[ecu.code].orEmpty().joinToString(", ") { it.code }.ifEmpty { "none" } }) {
             ecuDtcs.remove(ecu.code)
         }
     }
