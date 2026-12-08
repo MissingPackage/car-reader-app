@@ -43,6 +43,24 @@ class ElmChannel(
 
     fun markDirty() { dirty = true }
 
+    /** Output taken by [takeUnsolicited], kept for the resynchronization ([drainText] returns it first). */
+    private val stale = StringBuilder()
+
+    /**
+     * Takes, without waiting, whatever the adapter printed since the last exchange ended. A clean adapter prints
+     * nothing unasked, so any byte (the start-up banner after a power dip, a late line) marks the channel dirty:
+     * the next exchange resynchronizes first and looks for the signs of a restart in this text.
+     */
+    suspend fun takeUnsolicited(): Boolean {
+        val chunk = transport.read(0)
+        if (chunk.isEmpty()) return false
+        val s = chunk.decodeToString()
+        stale.append(s)
+        dirty = true
+        log.record(TrafficEntry(clock(), Direction.ERROR, "Unasked output from the adapter: " + escape(s)))
+        return true
+    }
+
     fun markClean() { dirty = false }
 
     suspend fun command(command: String, timeoutMs: Long, searchBudgetMs: Long = 0): ElmReply {
@@ -146,7 +164,8 @@ class ElmChannel(
      * [maxReads] reads). Returns what was discarded.
      */
     suspend fun drainText(silenceMs: Long = 50, maxReads: Int = 100): String {
-        val out = StringBuilder()
+        val out = StringBuilder(stale)
+        stale.clear()
         repeat(maxReads) {
             val chunk = transport.read(silenceMs)
             if (chunk.isEmpty()) return out.toString()

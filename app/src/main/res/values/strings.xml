@@ -604,6 +604,8 @@
     <string name="msg_second_bus_adapter">This adapter cannot reach the bus on pins 3 and 11: an OBDLink MX, MX+ or EX is needed.</string>
     <string name="msg_second_bus_preset_rejected">The adapter rejected the setting for the bus on pins 3 and 11 (STP %1$s): %2$s</string>
     <string name="msg_second_bus_rate_mismatch">The adapter runs pins 3 and 11 at %1$s bit/s instead of the %2$s bit/s measured: nothing was sent there.</string>
+    <string name="msg_second_bus_rate_unverified">The adapter cannot confirm that it runs pins 3 and 11 at %1$s kbit/s: nothing was sent there.</string>
+    <string name="msg_no_vehicle_bus">The adapter has not found the car\'s protocol yet (is the ignition on?): control units are not asked until it has.</string>
     <string name="msg_ecu_busy_time">Control unit %1$s is still busy (answer pending) after %2$s ms</string>
     <string name="msg_ecu_busy_asks">Control unit %1$s is still busy (answer pending) after %2$s repeated requests</string>
     <string name="msg_negative_response">The control unit refused service 0x%1$s: 0x%2$s %3$s</string>

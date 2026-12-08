@@ -27,6 +27,11 @@ data class SimAdapterProfile(
      * an adapter that never does this. `ATAT0` cures it.
      */
     val adaptiveTimingKeepsFrames: Int? = null,
+    /**
+     * A bit rate set with `STPBR` stays when the preset changes (`STP`). The OBDLink documents do not say whether
+     * it does, so the driver is tested against both.
+     */
+    val bitRateSticks: Boolean = false,
 ) {
     companion object {
         /** The app's own simulator identity: classified as SIMULATOR (certified) by the driver. */

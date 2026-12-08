@@ -96,6 +96,23 @@ class SimTransport(val scenario: SimScenario) : Transport {
         private set
     /** Every request frame sent to the car: bus and identifier, in order. */
     val transmissions = ArrayList<Pair<SimBus, Int>>()
+    /** Requests that drove the automatic protocol search with a control unit's header instead of the OBD-II one. */
+    var searchesWithUnitHeader = 0
+        private set
+    /** A bit rate set with `STPBR` on pins 6/14, or left there by an adapter whose rate survives a preset change. */
+    private var hsRate: Int? = null
+
+    /**
+     * A power dip: the adapter restarts by itself, forgets every setting (functional header, default bus, echo
+     * on) and prints its start-up banner unasked.
+     */
+    suspend fun restart() {
+        lock.withLock {
+            reset()
+            input.clear()
+            output.append(eol).append(eol).append(scenario.adapter.ati).append(eol).append(eol).append('>')
+        }
+    }
 
     /** The next command starting with [prefix] is executed, but its answer and prompt never arrive. */
     fun swallowReplyOnce(prefix: String) { swallow += prefix }
@@ -208,7 +225,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         receiveFilter = null; fcHeader = null; fcData = null; fcMode = 0; timeout = 0x32
         bus = SimBus.HS_CAN; ceaTarget = null; cerReceive = TESTER; cafFormat = 0; cafTarget = 0
         secondRate = SimScenario.MS_CAN_BIT_RATE; monitorMode = 0; monitoring = false
-        adaptiveTiming = true
+        adaptiveTiming = true; hsRate = null
     }
 
     private fun at(c: String): List<String> {
@@ -279,8 +296,10 @@ class SimTransport(val scenario: SimScenario) : Transport {
             cmd.startsWith("STCAF") -> stCaf(cmd.substring(5))
             cmd == "STPR" -> listOf(presetNumber())
             cmd == "STPBRR" -> listOf(currentBitRate()?.toString() ?: "?")
+            // "Set OBD protocol baud rate": of the protocol the adapter is on, whichever pins that is.
             cmd.startsWith("STPBR") -> cmd.substring(5).toIntOrNull()?.takeIf { it > 0 }?.let { rate ->
-                if (bus == SimBus.SECOND_CAN) { secondRate = rate; listOf("OK") } else listOf("?")
+                if (bus == SimBus.SECOND_CAN) secondRate = rate else hsRate = rate
+                listOf("OK")
             } ?: listOf("?")
             cmd.startsWith("STCMM") -> cmd.substring(5).toIntOrNull()?.takeIf { it in 0..2 }?.let { monitorMode = it; listOf("OK") } ?: listOf("?")
             cmd == "STMA" -> monitor()
@@ -300,7 +319,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         }
     }
 
-    private fun currentBitRate(): Int? = if (bus == SimBus.SECOND_CAN) secondRate else bitRate(active ?: selected)
+    private fun currentBitRate(): Int? = if (bus == SimBus.SECOND_CAN) secondRate else hsRate ?: bitRate(active ?: selected)
 
     private fun bitRate(p: BusProtocol?): Int? = when (p) {
         BusProtocol.CAN_11_500, BusProtocol.CAN_29_500 -> 500_000
@@ -311,7 +330,8 @@ class SimTransport(val scenario: SimScenario) : Transport {
     /** Whether the adapter's receiver runs at the bit rate of the bus it is switched to. */
     private fun rateMatches(): Boolean = when (bus) {
         SimBus.SECOND_CAN -> scenario.secondBusBitRate == secondRate
-        SimBus.HS_CAN -> scenario.protocol.isCan && (active ?: selected ?: scenario.protocol).let { bitRate(it) == bitRate(scenario.protocol) }
+        SimBus.HS_CAN -> scenario.protocol.isCan &&
+            (hsRate ?: bitRate(active ?: selected ?: scenario.protocol)) == bitRate(scenario.protocol)
     }
 
     /**
@@ -364,11 +384,14 @@ class SimTransport(val scenario: SimScenario) : Transport {
         )
         return when {
             arg == "53" && scenario.adapter.msCan -> {
+                val kept = if (scenario.adapter.bitRateSticks) (if (bus == SimBus.SECOND_CAN) secondRate else hsRate) else null
                 bus = SimBus.SECOND_CAN
-                secondRate = SimScenario.MS_CAN_BIT_RATE
+                secondRate = kept ?: SimScenario.MS_CAN_BIT_RATE
                 listOf("OK")
             }
             arg in hs -> {
+                // A preset brings its own bit rate, unless this adapter keeps the one set with STPBR.
+                hsRate = if (scenario.adapter.bitRateSticks) (if (bus == SimBus.SECOND_CAN) secondRate else hsRate) else null
                 bus = SimBus.HS_CAN
                 autoProtocol = false; selected = hs.getValue(arg); active = null; busInitDone = false
                 listOf("OK")
@@ -456,8 +479,16 @@ class SimTransport(val scenario: SimScenario) : Transport {
             noteCollision(header11)
             return canExchange(payload, false, maxResponses).ifEmpty { listOf("NO DATA") }
         }
+        hsRate?.let { rate ->
+            if (scenario.protocol.isCan && rate != bitRate(scenario.protocol)) {
+                transmissions += bus to header11
+                wrongRateTransmissions++
+                return listOf("CAN ERROR")
+            }
+        }
         if (active == null) {
             if (autoProtocol && selected == null) {
+                if (header11 != 0x7DF) searchesWithUnitHeader++
                 prefix += "SEARCHING..."
                 if (!vehicle.ignitionOn) return prefix + "UNABLE TO CONNECT"
                 active = scenario.protocol

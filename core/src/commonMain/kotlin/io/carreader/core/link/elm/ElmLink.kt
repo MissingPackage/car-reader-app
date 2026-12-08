@@ -105,6 +105,10 @@ class ElmLink(
 
     /** The OBD protocol found on pins 6/14 at init. */
     private var protocol: BusProtocol? = null
+    /** The adapter said it has not found the car's protocol yet (`ATDPN` 0): see [findProtocol]. */
+    private var protocolUndetermined = false
+    /** `STPBR` was used in this connection: the bit rate of the high-speed presets is checked from then on. */
+    private var bitRateChanged = false
     /**
      * The bus the adapter is switched to, null when that is not known (a switch failed or was interrupted): the
      * bus is then set again before the next request.
@@ -138,6 +142,8 @@ class ElmLink(
         profile = null
         info = null
         protocol = null
+        protocolUndetermined = false
+        bitRateChanged = false
         activeBus = CanBus.HS_CAN
         activeProtocol = null
         secondBus = null
@@ -207,6 +213,13 @@ class ElmLink(
             optional("ATAT1")
             patient = false
         }
+        if (protocolUndetermined && target.bus == CanBus.HS_CAN && !isObdFunctional(target)) findProtocol()
+        if (!isRepeatable(payload)) {
+            // A request that can change a unit goes out only right after the adapter itself confirmed its bus and
+            // took every addressing setting again: nothing remembered from earlier requests is trusted for it.
+            activeBus = null
+            addressing.invalidate()
+        }
         selectBus(target)
         configureIfCan(target, payload, options)
         val idle = idleTimeout(payload, options)
@@ -228,6 +241,8 @@ class ElmLink(
             // asking once more with adaptive timing off and the longest timeout. Read-only requests only.
             if (!isRepeatable(payload)) throw e
             channel.note("${e.message}: asking once more with adaptive timing off", Direction.ERROR)
+            selectBus(target)
+            configureIfCan(target, payload, options)
             waitLonger()
             parsed = exchange(payload, maxOf(idle, LONGEST_ADAPTER_TIMEOUT_MS + ADAPTER_MARGIN_MS))
             checkErrors(parsed, payload)
@@ -246,8 +261,27 @@ class ElmLink(
             )
         }
         channel.note("Response pending from ${who()} and the adapter stopped listening: listening for the answer")
-        awaitLateAnswers(target, payload, sid, idle, finals, waiting)
+        awaitLateAnswers(target, payload, options, sid, idle, finals, waiting)
         finals.values.flatten()
+    }
+
+    private fun isObdFunctional(target: EcuAddress): Boolean =
+        target.requestId == ElmAddressing.FUNCTIONAL_11 || target.requestId == ElmAddressing.FUNCTIONAL_29
+
+    /**
+     * The adapter does not know the car's protocol yet (ignition was off at connection, or it restarted before a
+     * protocol was found). A request to one control unit must not be what drives its automatic search: the search
+     * would run with that unit's header, and a unit answering on the other identifier length would be taken for
+     * the car's OBD protocol. So the legislated functional request finds the protocol first, as at connection;
+     * while none is found, control units are not asked.
+     */
+    private suspend fun findProtocol() {
+        channel.note("Protocol not known yet: searching with the OBD-II request before asking a control unit")
+        selectBus(EcuAddress.OBD_FUNCTIONAL)
+        configureIfCan(EcuAddress.OBD_FUNCTIONAL, SEARCH_REQUEST, RequestOptions())
+        val search = cmd(SEARCH_REQUEST.toHex(""), SEARCH_TIMEOUT_MS, SEARCH_BUDGET_MS)
+        if (search.promptSeen) refreshProtocol()
+        if (protocol == null && protocolUndetermined) throw LinkException(CoreMessages.NO_VEHICLE_BUS.text())
     }
 
     /** What one listening window after a pending notice showed. */
@@ -275,6 +309,7 @@ class ElmLink(
     private suspend fun awaitLateAnswers(
         target: EcuAddress,
         payload: ByteArray,
+        options: RequestOptions,
         sid: Int,
         idle: Long,
         finals: MutableMap<Int?, MutableList<EcuResponse>>,
@@ -287,7 +322,11 @@ class ElmLink(
         var silentMs = 0L
         var asked = 0
         while (waiting.isNotEmpty()) {
+            val windowStart = clock()
             val late = if (canListen) listenForLate(target, sid, finals, waiting) else Late.DEAF
+            // A window on a busy bus ends when the adapter's output fills up, long before its nominal length: the
+            // silence is what the clock measured (the nominal length where there is no clock).
+            val listened = (clock() - windowStart).takeIf { it > 0 }?.coerceAtMost(PENDING_LISTEN_MS) ?: PENDING_LISTEN_MS
             if (waiting.isEmpty()) break
             when (late) {
                 Late.BUSY, Late.HEARD -> {
@@ -296,7 +335,7 @@ class ElmLink(
                     continue
                 }
                 Late.SILENT -> {
-                    silentMs += PENDING_LISTEN_MS
+                    silentMs += listened
                     // A unit may stay silent for P2* between two notices: until then it may still be working.
                     if (silentMs < PENDING_BUDGET_MS) continue
                 }
@@ -316,6 +355,10 @@ class ElmLink(
                     else -> "No answer from ${who()} within $PENDING_BUDGET_MS ms of the pending notice: asking again"
                 },
             )
+            // Listening changed the adapter's filter, and it may have restarted meanwhile: the bus and every
+            // addressing setting are set again before the request is repeated.
+            selectBus(target)
+            configureIfCan(target, payload, options)
             waitLonger()
             val again = exchange(payload, patientIdle)
             checkErrors(again, payload)
@@ -472,15 +515,34 @@ class ElmLink(
 
     /** Before a request: resynchronize a dirty channel and re-apply settings after an adapter reset. */
     private suspend fun ensureReady() {
-        if (channel.dirty && resync()) needsReinit = true
+        // A restarted adapter prints its banner unasked: look before writing, not after the request went out with
+        // the settings of a fresh adapter (functional header, default bus).
+        if (!channel.dirty) channel.takeUnsolicited()
+        if (channel.dirty) {
+            // The last exchange did not end cleanly: what the adapter kept of its last setting is not known.
+            addressing.invalidate()
+            if (resync()) needsReinit = true
+        }
         if (needsReinit) reinit()
     }
 
     /** Every command goes through here: a dirty channel is resynchronized before anything is written. */
     private suspend fun cmd(command: String, timeoutMs: Long, searchBudgetMs: Long = 0): ElmReply {
         clean(command)
-        return channel.command(command, timeoutMs, searchBudgetMs)
+        val reply = channel.command(command, timeoutMs, searchBudgetMs)
+        // Echo is off and verified: a command that comes back echoed was answered by a restarted adapter, whose
+        // header, filter and bus are the defaults again. Nothing more is sent on what was set before.
+        if (reply.echoed && echoOffVerified && !initializing && reinitDepth == 0 && isSetting(command)) {
+            needsReinit = true
+            channel.markDirty()
+            channel.note("Adapter restart detected (echo back on in the answer to $command)", Direction.ERROR)
+            throw LinkException("The adapter restarted (echo back on, power dip?) and lost its settings. It is re-initialized before the next request")
+        }
+        return reply
     }
+
+    /** An adapter command (AT..., ST...), as opposed to a request for the car, which [exchange] checks itself. */
+    private fun isSetting(command: String): Boolean = command.startsWith("AT") || command.startsWith("ST")
 
     /** A monitoring command ([ElmChannel.monitor]), with the same resynchronization as [cmd]. */
     private suspend fun monitor(command: String, listenMs: Long): ElmReply {
@@ -489,6 +551,7 @@ class ElmLink(
     }
 
     private suspend fun clean(command: String) {
+        if (channel.dirty) addressing.invalidate()
         if (channel.dirty && resync()) {
             if (reinitDepth > 0) throw LinkException("The adapter restarted again while being re-initialized")
             reinit()
@@ -530,6 +593,8 @@ class ElmLink(
         channel.note("Re-applying adapter settings after a restart", Direction.ERROR)
         needsReinit = false
         addressing.reset()
+        val found = protocol
+        val p = profile
         protocol = null
         activeBus = CanBus.HS_CAN
         activeProtocol = null
@@ -538,6 +603,16 @@ class ElmLink(
         var ok = false
         try {
             applySettings()
+            if (found != null && p != null) {
+                // The car's protocol was measured at connection: the adapter is put on it explicitly instead of
+                // being left to search again with whatever request comes next.
+                activeBus = null
+                enterHighSpeed(found, p)
+                protocol = found
+                protocolUndetermined = false
+            } else {
+                protocolUndetermined = true
+            }
             ok = true
         } finally {
             reinitDepth--
@@ -602,7 +677,8 @@ class ElmLink(
             patient = true
         }
         val longest = ElmSetting(ElmSetting.Key.TIMEOUT, "FF", "ATSTFF")
-        if (optional(longest.command)) addressing.applied(longest) else addressing.forget(ElmSetting.Key.TIMEOUT)
+        addressing.forget(ElmSetting.Key.TIMEOUT)
+        if (optional(longest.command)) addressing.applied(longest)
     }
 
     /** The preset on pins 6/14 that reaches [target]: the detected protocol, 29-bit when the target is. */
@@ -655,7 +731,8 @@ class ElmLink(
 
     /**
      * Pins 6/14 with the preset [wanted] (`STP 33`-`36` on STN chips, `ATTP` elsewhere: neither is stored as the
-     * adapter's default), or the automatic search when no protocol was found yet. The adapter must report the
+     * adapter's default; an adapter without `ATTP` gets `ATSP`, which it may store, the car's own protocol in any
+     * case), or the automatic search when no protocol was found yet. The adapter must report the
      * preset back before the bus counts as switched.
      */
     private suspend fun enterHighSpeed(wanted: BusProtocol?, p: AdapterProfile) {
@@ -666,6 +743,7 @@ class ElmLink(
             if (p.supportsStCommands && preset != null) {
                 required("STP$preset")
                 confirm("STPR", preset.toString())
+                if (bitRateChanged) restorePresetBitRate(wanted)
             } else {
                 if (!optional("ATTP${wanted.elmCode}")) required("ATSP${wanted.elmCode}")
                 confirm("ATDPN", wanted.elmCode.toString())
@@ -677,14 +755,38 @@ class ElmLink(
     }
 
     /**
-     * Asks the adapter which preset it is on. An answer other than [expected] fails the switch; an adapter that
-     * cannot answer the question (`?`) is believed, with a note.
+     * After `STPBR` was used for pins 3/11: whether a rate set that way stays when the preset changes is not
+     * documented, so the rate of the high-speed preset is asked back and, when it is not the preset's own, set.
+     * A rate that cannot be put right fails the switch.
      */
-    private suspend fun confirm(question: String, expected: String) {
+    private suspend fun restorePresetBitRate(wanted: BusProtocol) {
+        val expected = bitRateOf(wanted) ?: return
+        fun off(rate: Int) = kotlin.math.abs(rate - expected) > expected / 100
+        val actual = reportedBitRate()
+        if (actual == null) {
+            channel.note("Adapter cannot report its bit rate (STPBRR): the rate of ${wanted.label} is not verified", Direction.ERROR)
+            return
+        }
+        if (!off(actual)) return
+        channel.note("Adapter reports $actual bit/s on ${wanted.label}: setting $expected", Direction.ERROR)
+        required("STPBR$expected")
+        val again = reportedBitRate()
+        if (again == null || off(again)) {
+            throw LinkException("The adapter runs at ${again ?: actual} bit/s after a switch to ${wanted.label}")
+        }
+    }
+
+    /**
+     * Asks the adapter which preset it is on. An answer other than [expected] fails the switch. An adapter that
+     * cannot answer the question (`?`) is believed, with a note, unless [mustAnswer]: on pins 3/11 nothing is
+     * taken on trust.
+     */
+    private suspend fun confirm(question: String, expected: String, mustAnswer: Boolean = false) {
         val reply = cmd(question, COMMAND_TIMEOUT_MS)
         if (!reply.promptSeen) throw LinkException(CoreMessages.ADAPTER_NO_ANSWER.text(question))
         val answer = reply.lines.lastOrNull()?.trim()?.uppercase().orEmpty()
         if (answer == "?" || answer.isEmpty()) {
+            if (mustAnswer) throw LinkException("The adapter does not report its preset ($question): the switch to $expected is not verified")
             channel.note("Adapter cannot report its preset ($question): the switch is not verified", Direction.ERROR)
             return
         }
@@ -700,6 +802,7 @@ class ElmLink(
      * turns out not to be usable the adapter goes back to pins 6/14 before the error is reported.
      */
     private suspend fun enterSecondBus(p: AdapterProfile) {
+        bitRateChanged = true
         val preset = cmd("STP$SECOND_BUS_PRESET", COMMAND_TIMEOUT_MS)
         if (!preset.promptSeen) throw LinkException(CoreMessages.ADAPTER_NO_ANSWER.text("STP $SECOND_BUS_PRESET"))
         if (!isOk(preset)) {
@@ -727,15 +830,47 @@ class ElmLink(
                 throw BusUnavailableException(SILENT_SECOND_BUS)
             }
         }
+        // STPBR never fails: for a rate it cannot make, the adapter takes the closest one (OBDLink MX protocol
+        // commands). So the rate it really runs at is asked back, or, when it cannot say, proved by listening.
         required("STPBR$rate")
-        val actual = cmd("STPBRR", COMMAND_TIMEOUT_MS).takeIf { it.promptSeen }?.lines?.lastOrNull()?.trim()?.toIntOrNull()
-        if (actual != null && kotlin.math.abs(actual - rate) > rate / 100) {
+        val actual = reportedBitRate()
+        if (actual == null) {
+            verifyRateByListening(rate, p)
+        } else if (kotlin.math.abs(actual - rate) > rate / 100) {
             backToHighSpeed(p)
             throw LinkException(CoreMessages.SECOND_BUS_RATE_MISMATCH.text(actual, rate))
         }
-        confirm("STPR", SECOND_BUS_PRESET.toString())
+        try {
+            confirm("STPR", SECOND_BUS_PRESET.toString(), mustAnswer = true)
+        } catch (e: LinkException) {
+            backToHighSpeed(p)
+            throw e
+        }
         activeBus = CanBus.SECOND_CAN
         channel.note("Adapter on pins 3/11 at ${rate / 1000} kbit/s (${if (rate == MS_CAN_BIT_RATE) "MS-CAN" else "second high-speed CAN"})")
+    }
+
+    /** `STPBRR`: the bit rate the adapter runs at, null when it does not answer with a number. */
+    private suspend fun reportedBitRate(): Int? =
+        cmd("STPBRR", COMMAND_TIMEOUT_MS).takeIf { it.promptSeen }?.lines?.lastOrNull()?.trim()?.toIntOrNull()
+
+    /**
+     * For an adapter that cannot report its bit rate: valid frames heard in receive-only mode at the present
+     * setting prove that it matches the bus. Without them nothing is sent on pins 3/11.
+     */
+    private suspend fun verifyRateByListening(rate: Int, p: AdapterProfile) {
+        val frames = if (optional("STCMM0")) {
+            val reply = monitor("STMA", SECOND_BUS_LISTEN_MS)
+            if (!reply.promptSeen) throw LinkException("The adapter did not leave monitoring (STMA)")
+            reply.lines.mapNotNull { ElmResponseParser.parseMonitored(it) }.size
+        } else {
+            0
+        }
+        channel.note("The adapter does not report its bit rate (STPBRR): $frames valid frame(s) heard at ${rate / 1000} kbit/s")
+        if (frames < MIN_HEARD_FRAMES) {
+            backToHighSpeed(p)
+            throw BusUnavailableException(CoreMessages.SECOND_BUS_RATE_UNVERIFIED.text(rate / 1000))
+        }
     }
 
     /**
@@ -852,13 +987,15 @@ class ElmLink(
         val extended = extendedBusFor(target)
         for (setting in addressing.plan(target, payload, options.timeoutMs, extended, p)) {
             val cur = profile ?: p
+            // Unknown from the moment it is written until the adapter says OK: a request cancelled in between
+            // must not leave the old value remembered while the adapter already has the new one.
+            addressing.forget(setting.key)
             val reply = cmd(setting.command, COMMAND_TIMEOUT_MS)
             val ok = reply.promptSeen && reply.lines.any { it.equals("OK", ignoreCase = true) }
             if (ok) {
                 addressing.applied(setting)
                 continue
             }
-            addressing.forget(setting.key)
             when (setting.key) {
                 ElmSetting.Key.TIMEOUT -> {
                     channel.note("Adapter rejected ${setting.command}: keeping its default timeout", Direction.ERROR)
@@ -948,6 +1085,7 @@ class ElmLink(
         }
         // "6" (fixed) or "A6" (found by automatic search); "A0"/"0" = not determined yet.
         val code = reply.lines.lastOrNull()?.trim()?.uppercase()
+        protocolUndetermined = code == "0" || code == "A0"
         protocol = when {
             code.isNullOrEmpty() || code.length > 2 || ElmResponseParser.statusOf(code) != null -> null
             else -> BusProtocol.fromElmCode(code.last()).takeIf { it != BusProtocol.UNKNOWN }
@@ -1008,6 +1146,8 @@ class ElmLink(
         const val COMMAND_TIMEOUT_MS = 1000L
         /** Idle timeout of the init `0100`. */
         const val SEARCH_TIMEOUT_MS = 10_000L
+        /** Service 01 PID 00: the request every OBD-II car answers, used to find the protocol. */
+        private val SEARCH_REQUEST = byteArrayOf(0x01, 0x00)
         /** Total silence tolerated while the adapter reports a protocol search in progress. */
         const val SEARCH_BUDGET_MS = 20_000L
         const val MIN_IDLE_TIMEOUT_MS = 500L

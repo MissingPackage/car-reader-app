@@ -606,6 +606,8 @@
     <string name="msg_second_bus_adapter">Questo adattatore non raggiunge il bus sui pin 3 e 11: serve un OBDLink MX, MX+ o EX.</string>
     <string name="msg_second_bus_preset_rejected">L\'adattatore ha rifiutato l\'impostazione per il bus sui pin 3 e 11 (STP %1$s): %2$s</string>
     <string name="msg_second_bus_rate_mismatch">L\'adattatore usa i pin 3 e 11 a %1$s bit/s invece dei %2$s bit/s misurati: lì non è stato inviato nulla.</string>
+    <string name="msg_second_bus_rate_unverified">L\'adattatore non può confermare di usare i pin 3 e 11 a %1$s kbit/s: lì non è stato inviato nulla.</string>
+    <string name="msg_no_vehicle_bus">L\'adattatore non ha ancora trovato il protocollo dell\'auto (il quadro è acceso?): le centraline non vengono interrogate finché non lo trova.</string>
     <string name="msg_ecu_busy_time">La centralina %1$s è ancora occupata (risposta in attesa) dopo %2$s ms</string>
     <string name="msg_ecu_busy_asks">La centralina %1$s è ancora occupata (risposta in attesa) dopo %2$s richieste ripetute</string>
     <string name="msg_negative_response">La centralina ha rifiutato il servizio 0x%1$s: 0x%2$s %3$s</string>

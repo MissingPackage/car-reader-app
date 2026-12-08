@@ -22,6 +22,14 @@ object CoreMessages : MessageSet() {
         "msg_second_bus_rate_mismatch",
         "The adapter runs pins 3 and 11 at {0} bit/s instead of the {1} bit/s measured: nothing was sent there",
     )
+    val SECOND_BUS_RATE_UNVERIFIED = message(
+        "msg_second_bus_rate_unverified",
+        "The adapter cannot confirm that it runs pins 3 and 11 at {0} kbit/s: nothing was sent there",
+    )
+    val NO_VEHICLE_BUS = message(
+        "msg_no_vehicle_bus",
+        "The adapter has not found the car's protocol yet (is the ignition on?): control units are not asked until it has",
+    )
     val ECU_BUSY_TIME = message("msg_ecu_busy_time", "ECU {0} still busy (response pending) after {1} ms")
     val ECU_BUSY_ASKS = message("msg_ecu_busy_asks", "ECU {0} still busy (response pending) after {1} repeated requests")
     val NEGATIVE_RESPONSE = message("msg_negative_response", "Negative response to 0x{0}: 0x{1} {2}")

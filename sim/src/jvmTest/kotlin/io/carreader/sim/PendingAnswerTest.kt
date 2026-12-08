@@ -64,6 +64,11 @@ class PendingAnswerTest {
         // Asked once more, after the first frame showed the unit had finished: it was never told to hurry.
         assertEquals(2, t.sent(partNumber))
         assertEquals(0, ecu.busyAnswers)
+        // Listening may have changed the adapter's filter and header: both are set again before the second request.
+        val afterListening = t.commands.drop(t.commands.lastIndexOf("ATMA") + 1)
+        val second = afterListening.indexOf(partNumber.replace(" ", ""))
+        assertTrue(afterListening.indexOfFirst { it.startsWith("ATSH") } in 0 until second, "commands: $afterListening")
+        assertTrue(afterListening.indexOfFirst { it.startsWith("ATCRA") || it == "ATAR" } in 0 until second, "commands: $afterListening")
     }
 
     @Test
