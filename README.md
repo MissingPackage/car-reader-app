@@ -59,16 +59,24 @@ Two requests get their own rules:
 
 - The extended diagnostic session (`10 03`) is not a read. The gate passes it only with a stated reason (the
   table row declares the session, or the unit refused the read with 0x7F/0x7E), once per unit, recorded in the
-  audit log; the unit is handed back to the default session afterwards, also when the operation is cancelled.
+  audit log; the unit is handed back to the default session afterwards, also when the operation is cancelled or
+  the answer to the session request was lost.
 - Clearing fault codes (OBD service 04, UDS 0x14) erases information the car holds. It stays off by default, and
-  when enabled it runs only after the records it erases were read from the car and saved to the audit log; they
-  are read again afterwards. Stored codes that cannot be read stop the clear. A KWP2000 fault memory is read and
-  never cleared.
+  when enabled it runs only after the records it erases were read from the car and written to the audit log on
+  disk (every record the unit returned, with its raw status); they are read again afterwards, and the outcome is
+  recorded even when the screen is closed meanwhile. Stored or pending codes or a freeze frame that cannot be read
+  stop the clear. A KWP2000 fault memory is read and never cleared.
 
 The driver does not transmit on a bus it has not measured: the second CAN bus on pins 3/11 is listened to in
 receive-only mode first and used only at a bit rate where valid frames were heard, and request ids that are not
 in the reserved diagnostic range are sent only to cars known to use them or to a connector measured to be behind
-a gateway.
+a gateway. An adapter that restarted (the car's ignition was cycled) is noticed before the next request and set
+up again with the protocol that was measured; a request that must not be repeated is never sent on a bus state
+the driver has not just set.
+
+The mileage check does not accuse on thin evidence: "possible rolled-back odometer" needs two control units above
+a dashboard value that was read, from values whose decoding is verified for the car or borne out by a verified
+value of the same car. Anything less is shown as a difference, with what was not counted and why.
 
 ## Status
 

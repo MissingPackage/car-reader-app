@@ -52,7 +52,10 @@ diagnostics log from a real car answers the open questions; the ones that matter
 - Ford with an OBDLink MX, MX+ or EX: what the log says about pins 3/11 (bit rate heard, or silence), and whether
   the cluster answers 404C or 6180 there. Whether the DD01 values in PCM, TCM, ABS and PSCM follow the cluster.
 - Stellantis: what the listen on pins 6/14 found (quiet behind a gateway, or traffic), which platform was chosen,
-  and whether the PSA units answer the ISO F1xx identification DIDs.
+  and whether the PSA units answer the ISO F1xx identification DIDs. On a PSA electric car, whether the D49C
+  totals of the electric units ever differ from the engine unit's.
+- Any adapter: after the car's ignition is cycled with the app connected, that the log shows the restart being
+  noticed and the adapter set up again before the next request.
 - Toyota: that the tire pressure monitor at 750/2A answers with the adapter in use; whether older units answer
   the KWP2000 fault memory read.
 - Mercedes-Benz and smart: which units answer on 11-bit CAN; on a smart 451, whether the fault memory is read the
@@ -64,12 +67,17 @@ diagnostics log from a real car answers the open questions; the ones that matter
 
 - Mileage check: an indication, not proof. Only identifiers published in OBDb are read; mileage stamps stored
   with UDS fault codes, and airbag/gateway/door units, are not read (no public layout). Differences up to
-  max(100 km, 1 %) are treated as normal. "Possible rolled-back odometer" needs two or more units above the
-  dashboard; one unit alone (possibly a used replacement) is shown as "some values differ". "No differences
-  found" needs two units with a value of their own besides the reference: several values from one unit, and
-  copies of one network value, count once. With fewer the check says "not enough data". Every row shows its
-  source (OBDb table and header/DID, or J1979 PID), whether it is a copy, and whether the table is verified for
-  the car.
+  max(100 km, 1 %) are treated as normal. "Possible rolled-back odometer" needs two or more units above a
+  dashboard value that was read; one unit alone (possibly a used replacement), or any disagreement on a car whose
+  cluster gave no value, is shown as "some values differ". "No differences found" needs two units with a running
+  total of their own besides the reference: several values from one unit, and copies of one network value, count
+  once, and mileages recorded at past events do not count. With fewer the check says "not enough data". A value
+  read through a table row that is not verified for the car counts only when it equals a value read through a
+  verified one; otherwise it is shown and marked as not counted. Every row shows its source (OBDb table and
+  header/DID, or J1979 PID), whether it is a copy, and whether the table is verified for the car. In practice:
+  a Volkswagen-group car can get every verdict; Ford, Toyota 2019+ and PSA cars often get "not enough data" or
+  "some values differ" because their public data has one value of its own per car or rows verified for some
+  years only.
 - Model year: decoded from the VIN only where position 10 is known to carry it (Volkswagen group, North American
   VINs). For other cars the year is unknown, so rows OBDb verifies for some years only are shown under "Not
   verified for this car".

@@ -4,7 +4,8 @@
 Italian translation, all other repo content in English): phase 1 (standard OBD-II) + read-only phase 2 for the VW
 group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus and Ford (docs/TOYOTA_FORD.md),
 Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check. 0.1.8 fixes the findings of the
-adversarial review of 0.1.3-0.1.7 (one critical, five high, ten medium, thirteen low).
+adversarial review of 0.1.3-0.1.7 (one critical, five high, ten medium, thirteen low) and of a second review of
+those fixes (no critical finding; driver state, the record of a clear, the mileage verdict).
 **Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model,
 both written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
 
@@ -20,7 +21,16 @@ both written from the same public sources as the code. docs/TESTING.md lists wha
 - `10 03` only with a stated reason, once per unit, audited. Clearing fault codes reads and saves the records
   first; KWP2000 fault memories are read and never cleared.
 - Mileage: "no differences found" needs two independent units besides the reference; copies of one network value
-  (Ford DD01) count once. Values are never clamped; a counter's ceiling is its field width.
+  (Ford DD01, Toyota 0103, PSA D49C) count once and event stamps are no witnesses. "Possible rolled-back odometer"
+  is said only against a dashboard value that was read. A value read through a row not verified for the car
+  counts only when it equals a value read through a verified row (`MileageAnalyzer.confirmed`); the screen says
+  what was not counted (`VerdictLimit`). Values are never clamped; a counter's ceiling is its field width.
+- The driver notices an adapter restart before it transmits, keeps the measured protocol across a re-init, never
+  sends a non-repeatable request on a bus state it has not just set, and uses the second bus only when the bit
+  rate could be read back or heard.
+- The record of a clear is complete (every record the unit returned, raw status), written to disk before the
+  clear is sent, and the outcome is recorded even when the screen is closed. An extended session is always handed
+  back.
 - Each value says how well its table row fits the car (`DataFit`); every brand is on `ObdbBrandModule`.
 - Texts have codes (`core/text`), the app translates by code.
 
@@ -46,6 +56,10 @@ both written from the same public sources as the code. docs/TESTING.md lists wha
 ## Stellantis follow-ups
 - A real Stellantis log decides: what the listen on pins 6/14 finds on each platform, gateway behaviour
   (0x33/0x34 vs silence), whether PSA units answer the ISO F1xx identification DIDs.
+- Accepted as designed: a European FCA-brand car (ZFA, ZAC...) behind a gateway is also asked the PSA ids, because
+  the PSA-based models share those WMIs and behind a gateway only the gateway hears an id.
+- PSA D49C is treated as one network value on the units that return it; no source says whether each unit counts
+  for itself. A real e-208 log with differing values would settle it.
 - Cluster (dashboard) and ABS/airbag addresses for PSA and FCA: no public source yet.
 
 ## Next (in order)
@@ -53,8 +67,11 @@ both written from the same public sources as the code. docs/TESTING.md lists wha
    0x78 handling, BLE GATT layout if BLE.
 2. Fix what the real logs show; add their traces as simulator scenarios (regression from real data).
 3. Follow-ups: KWP2000/VW TP2.0 transport for pre-MQB cars (needs an EcuAddress transport field), model year for
-   European VINs (no public rule: position 10 is not reliable outside the VW group), Paparazzi goldens are not
-   committed (verify only works locally), a licence for the code.
+   European VINs (no public rule: position 10 is not reliable outside the VW group; without the year, Ford and PSA
+   rows verified for some years only count in the mileage verdict only when a verified value bears them out),
+   Paparazzi goldens are not committed (verify only works locally), a licence for the code.
+   `MessageTemplate.parse` splits values wrongly when a value that is not the last contains the fixed text after
+   it (documented and tested; messages put free text last).
 4. Phase 3 (writes) only after real-car evidence: per-brand gateway research (VW SFD) first.
 
 ## Fog

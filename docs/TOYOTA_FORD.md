@@ -49,22 +49,40 @@ when every bundled table that has the row decodes it the same way (bit layout, s
 value" bounds may differ). Labels are fixed per entry because tables word them differently. Each counter carries
 the fit of its row for the car (`DataFit`), shown in the app.
 
-The verdict counts independent witnesses: a control unit with a value of its own. Several values from one unit
-count once, and so do copies of one network value (`sharedSignal`) that agree with the reference. "No differences
-found" needs two such units besides the reference; with fewer the check says "not enough data".
+The verdict counts independent witnesses: a control unit with a running total of its own. Several values from one
+unit count once. Readings of one network value (`sharedSignal`) that agree with the reference are no witness when
+the reference is the dashboard or that same value, and one witness together otherwise. A mileage recorded at a
+past event is no witness of today's mileage. "No differences found" needs two witnesses besides the reference;
+with fewer the check says "not enough data".
+
+Two more rules keep the verdict honest (`MileageAnalyzer`, `VerdictLimit`):
+
+- "Possible rolled-back odometer" is said only against a dashboard value that was read. Without one, units that
+  disagree are marked and the verdict stops at "some values differ", with the reason on screen.
+- A value read through a row that is not verified for the car (`DataFit`) counts only when the car bears the row
+  out: it equals, within the tolerance, a value read through a verified row or a standard PID. Two unverified rows
+  that agree only with each other are not counted (the same wrong unit moves both the same way). What was not
+  counted is said on the row and next to the verdict.
 
 - Toyota: engine copy 7E0 LID 28 (km); hybrid control 7D2 DID 1FA6 (0.1 km, Yaris Cross / bZ4X); the "odometer in
   the cluster's unit" kept at DID 0103 by 700, 701, 747 and 7D2 (byte 0 = unit, 1 km / 2 miles, then 24 bits),
   read by `ClusterUnitOdometer`, which reports miles as miles so UK and US cars convert correctly. Operating time:
   700 DID 15E8 engine run time, 7D2 DID 15E8 ready-on time. No dashboard source: OBDb has no odometer row for the
   cluster 7C0, so module copies are compared with each other (worst verdict DIFFERENCES), `CLUSTER_NOTE`.
+  DID 0103 is the cluster's total as each unit receives it (the answer carries the cluster's display unit), so its
+  readings are one network value (`sharedSignal = "toyota.0103"`), not four witnesses: a 2019+ car that returns
+  nothing else gets "not enough data". Its rows count as describing the car when two tables or more have them.
+  700 and 701 are the engine and transmission units that answer OBD-II on 7E8 and 7E9 (`obdResponseId`), so their
+  values and PID A6 are one unit each.
 - Ford: dashboard = cluster 720 DID 404C (0.1 km) or 6180 (older Focus), and the instrument-panel total OBDb reads
   at 726 DD01. Many Ford units return the odometer under DID DD01 (PCM 7E0, TCM 7E1, ABS 760, PSCM 730, forward
   sensing 764). No public source says that each unit counts for itself, so DD01 is treated as one network value
   (`sharedSignal = "ford.DD01"`): copies that agree with the dashboard are one witness, not five, and a copy that
   differs is still reported as a difference. The values a unit keeps itself are the PCM's F4A6 and F817 totals.
   So a Ford usually has one independent unit besides the dashboard and gets "not enough data" when everything
-  agrees; a rolled-back cluster shows up as "some values differ" (the PCM is above the dashboard). 720 DD01 is a
+  agrees; a rolled-back cluster shows up as "some values differ" (the PCM is above the dashboard). OBDb verifies
+  the Ford rows for some model years only and a European Ford VIN does not carry the model year, so on those cars
+  the rows count only where a verified value (PID A6, where the car has it) bears them out. 720 DD01 is a
   trip distance in OBDb and is never used.
 
 ## Ford: the second bus on pins 3 and 11

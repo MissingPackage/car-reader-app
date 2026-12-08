@@ -29,12 +29,18 @@ The measurement: at connection the session listens on pins 6/14 without transmit
 receive-only on STN adapters). A connector behind a gateway is silent until asked; one on a production bus
 carries the car's own traffic. The result is `VehicleContext.obdBus` (`obdBusIsolated` when nothing was heard).
 
-- PSA-brand WMI (VF3, VR3, VF7, VR7, VR1, VXK) → PSA, certain.
+- PSA-brand WMI (VF3, VR3, VF7, VR7, VR1, VXK) → PSA, unless the listen heard the car's own traffic on the
+  connector. A PSA-architecture car reaches the connector through the BSI or a gateway; traffic there means a
+  model built on another maker's platform under a PSA-brand WMI (joint-venture city cars and vans), so no PSA id
+  is sent and a silent scan gets `PRODUCTION_BUS_NOTE`. When the adapter cannot listen, the WMI decides.
 - North American WMI (1C4, 1C6, 1J4, 1J8, 3C3, 3C4) → FCA only (measurements from the Jeep tables, also shown on
-  Ram, Dodge and Chrysler models of those WMIs). PSA ids are never sent there.
+  Ram, Dodge and Chrysler models of those WMIs). PSA ids are never sent there. Engine and transmission (7E0, 7E1,
+  ids reserved for OBD) are always asked; the body units with ordinary ids (740, 742, 763, 7AB) only when the
+  connector was measured to be behind a gateway, otherwise `BODY_UNITS_HELD_NOTE` says they were not asked.
 - 29-bit OBD bus → FCA.
 - Other FCA-brand WMI (European Fiat, Alfa Romeo, Lancia, Jeep) → the FCA 29-bit units always; the PSA units too
-  when the connector is behind a gateway (the PSA-based Jeep Avenger, Fiat 600 and 2024 Lancia Ypsilon are). On a
+  when the connector is behind a gateway (the PSA-based Jeep Avenger, Fiat 600 and 2024 Lancia Ypsilon are; an
+  FCA-platform car behind a gateway gets them as well, which is accepted: only the gateway hears them). On a
   bus with unasked traffic no PSA id is sent and a silent scan gets `PRODUCTION_BUS_NOTE`; when the adapter could
   not listen, `NOT_LISTENED_NOTE`.
 - Opel/Vauxhall since 2017 (W0V): PSA-platform models and the last General Motors-platform ones share the WMI, so
@@ -89,7 +95,10 @@ Part numbers and serials are made up; DID layouts follow the bundled tables.
 
 - Mileage check (`StellantisCounters`): PSA engine 6A8/D49C, gearbox 6A9/D802 and the e-208 electric units'
   D49C. OBDb verifies these rows for some model years only (`dbgfilter`), which `UNVERIFIED_NOTE` tells the
-  user; with no instrument-cluster source there is no dashboard value, so the worst verdict is DIFFERENCES.
+  user: where the year is not known they count in the verdict only when a verified value (OBD-II PID A6) bears
+  them out. With no instrument-cluster source there is no dashboard value, so the worst verdict is DIFFERENCES
+  (enforced by the analyzer, `VerdictLimit.NO_DASHBOARD`). D49C on engine and electric units is treated as one
+  network value (`sharedSignal = "psa.D49C"`): no source says each unit counts for itself.
   The PSA engine is read both at 6A8 and as the OBD-II responder 7E8: `EcuDescriptor.obdResponseId` makes the
   analyzer count it once. "No differences found" needs two units besides the reference, so a car with only
   engine and gearbox totals gets "not enough data" when they agree.
