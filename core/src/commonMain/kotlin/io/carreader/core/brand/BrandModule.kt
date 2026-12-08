@@ -43,12 +43,19 @@ data class VehicleContext(
 
 enum class EcuProtocol { UDS, KWP2000 }
 
-/** A control unit a brand module knows how to reach. [code] is the brand's own address label (VAG "01"). */
+/**
+ * A control unit a brand module knows how to reach. [code] is the brand's own address label (VAG "01").
+ *
+ * [obdResponseId] is the id the same unit answers legislated OBD-II requests with, where the brand reaches it on
+ * other ids (ISO 15765-4 gives 7E8 to the engine control unit and 7E9 to the transmission). The mileage check
+ * needs it so that one unit read both ways is one witness, not two.
+ */
 data class EcuDescriptor(
     val code: String,
     val name: String,
     val address: EcuAddress,
     val protocol: EcuProtocol = EcuProtocol.UDS,
+    val obdResponseId: Int? = null,
 )
 
 /** Read services a [DataItem] can use. Both only read: they are on the WriteGuard read-only allow-list. */

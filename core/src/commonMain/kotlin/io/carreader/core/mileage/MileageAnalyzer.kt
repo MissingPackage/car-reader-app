@@ -123,9 +123,11 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
 
     /**
      * The physical unit behind a reading: its CAN response id when known, so the engine's own UDS counters and its
-     * OBD-II PID A6 answer ("OBD-II (7E8)") count as one unit, not two independent witnesses.
+     * OBD-II PID A6 answer ("OBD-II (7E8)") count as one unit, not two independent witnesses. A unit the brand
+     * reaches on other ids than its OBD-II ones says which OBD-II id is its own ([EcuDescriptor.obdResponseId]).
      */
     fun unitKey(reading: CounterReading): String {
+        reading.source.ecu?.obdResponseId?.let { return it.toString(16).uppercase() }
         val address = reading.source.ecu?.address
         val id = address?.responseId
         if (address != null && id != null) {

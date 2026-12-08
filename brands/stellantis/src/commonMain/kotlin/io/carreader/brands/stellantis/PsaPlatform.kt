@@ -20,12 +20,14 @@ import io.carreader.core.link.EcuAddress
 object PsaPlatform : ObdbBackedStellantisPlatform(listOf(ObdbPeugeot208, ObdbPeugeot308, ObdbPeugeot3008, ObdbPeugeotE208)) {
     override val id = StellantisPlatformId.PSA
 
-    private fun ecu(name: String, request: Int, response: Int) =
-        EcuDescriptor(request.toString(16).uppercase(), name, EcuAddress(request, response))
+    private fun ecu(name: String, request: Int, response: Int, obdResponse: Int? = null) =
+        EcuDescriptor(request.toString(16).uppercase(), name, EcuAddress(request, response), obdResponseId = obdResponse)
 
-    val ENGINE = ecu("Engine", 0x6A8, 0x688)
+    // The engine and gearbox units are also the car's legislated OBD-II responders (ISO 15765-4: 7E8 engine,
+    // 7E9 transmission): what they answer there is the same unit's value, not a second witness.
+    val ENGINE = ecu("Engine", 0x6A8, 0x688, obdResponse = 0x7E8)
     val BODY_COMPUTER = ecu("Body computer (BSI)", 0x752, 0x652)
-    val GEARBOX = ecu("Automatic gearbox", 0x6A9, 0x689)
+    val GEARBOX = ecu("Automatic gearbox", 0x6A9, 0x689, obdResponse = 0x7E9)
     val POWER_STEERING = ecu("Power steering", 0x6B5, 0x695)
     val GEAR_SELECTOR = ecu("Gear selector", 0x74D, 0x64D)
     val TRACTION_BATTERY = ecu("High-voltage battery", 0x6B4, 0x694)

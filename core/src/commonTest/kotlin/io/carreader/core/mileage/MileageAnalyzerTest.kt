@@ -153,6 +153,22 @@ class MileageAnalyzerTest {
     }
 
     @Test
+    fun aUnitReadOnItsBrandIdsAndAsObdResponderIsOneWitness() {
+        // PSA: the engine answers its own total on 688 and the OBD-II odometer on 7E8. One unit, read twice.
+        val engine = EcuDescriptor("6A8", "Engine", EcuAddress(0x6A8, 0x688), obdResponseId = 0x7E8)
+        val own = CounterSource("engine.total", CounterKind.DISTANCE, CounterRole.TOTAL, "Engine total", CounterOrigin.BrandData(engine, Item("km")), "test")
+        val readings = listOf(
+            CounterReading(own, "Engine", 90_000.0, ReadingStatus.OK),
+            CounterReading(StandardCounters.odometer, "OBD-II (7E8)", 90_000.0, ReadingStatus.OK),
+            ok(CounterRole.TOTAL, 90_000.0, "gearbox"),
+        )
+        val check = analyzer.analyze(readings)
+        assertEquals(analyzer.unitKey(readings[0]), analyzer.unitKey(readings[1]))
+        assertEquals(1, check.independentUnits, "engine and its OBD-II answer are one unit; only the gearbox is another")
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
+    }
+
+    @Test
     fun copiesOfOneNetworkValueAreOneWitness() {
         // Five units return the same network odometer: after a rollback they all follow the cluster.
         val copies = listOf("pcm", "tcm", "abs", "pscm", "radar").map { ok(CounterRole.TOTAL, 110_000.0, "$it.DD01", ecuId = it, shared = "net") }
