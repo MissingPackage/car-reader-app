@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 26 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 14 of the 14 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,19 +18,19 @@ internal object ObdbMercedesGClass : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7E2|7EA|2001|||2024||GCLASS_TIRE_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||2024||GCLASS_TIRE_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||2024||GCLASS_TIRE_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||2024||GCLASS_TIRE_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001||2025|||GCLASS_TIRE_FL_VSS_W465|Movement|Front left wheel speed|0|16|0|0|9|160|||3686||3686|kilometersPerHour||22
-7E2|7EA|2001||2025|||GCLASS_TIRE_FR_VSS_W465|Movement|Front right wheel speed|16|16|0|0|9|160|||3686||3686|kilometersPerHour||22
-7E2|7EA|2001||2025|||GCLASS_TIRE_RL_VSS_W465|Movement|Rear left wheel speed|32|16|0|0|9|160|||3686||3686|kilometersPerHour||22
-7E2|7EA|2001||2025|||GCLASS_TIRE_RR_VSS_W465|Movement|Rear right wheel speed|48|16|0|0|9|160|||3686||3686|kilometersPerHour||22
-7E2|7EA|2002|||||GCLASS_LNG_G|Orientation|Longitudinal acceleration|0|16|1|0||627.6||-52.21|52.21|||gravity||22
-7E2|7EA|2002|||||GCLASS_LAT_G|Orientation|Lateral acceleration|24|16|1|0||627.6||-52.21|52.21|||gravity||22
-7E2|7EA|2002|||||GCLASS_YAW_RATE|Orientation|Yaw rate|48|16|1|0|2|32767||-2|2|||radians||22
-7E2|7EA|2002|||||GCLASS_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0||10||-3276.8|3276.7|||degrees||22
-7E2|7EA|2002|||||GCLASS_MCYL_BREAK|Orientation|Master break cylinder pressure|96|16|1|0||65.35883831||-501.34|501.34|||bars||22
-7E2|7EA|2002|||||GCLASS_VACC_BREAK|Orientation|Vaccuum cylinder pressure|144|16|1|0||1000||-32|32|||bars||22
+7E2|7EA|2001|||2024||GCLASS_TIRE_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22|||2018|2020,2021,2022,2023
+7E2|7EA|2001|||2024||GCLASS_TIRE_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22|||2018|2020,2021,2022,2023
+7E2|7EA|2001|||2024||GCLASS_TIRE_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22|||2018|2020,2021,2022,2023
+7E2|7EA|2001|||2024||GCLASS_TIRE_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22|||2018|2020,2021,2022,2023
+7E2|7EA|2001||2025|||GCLASS_TIRE_FL_VSS_W465|Movement|Front left wheel speed|0|16|0|0|9|160|||3686||3686|kilometersPerHour||22||2026||
+7E2|7EA|2001||2025|||GCLASS_TIRE_FR_VSS_W465|Movement|Front right wheel speed|16|16|0|0|9|160|||3686||3686|kilometersPerHour||22||2026||
+7E2|7EA|2001||2025|||GCLASS_TIRE_RL_VSS_W465|Movement|Rear left wheel speed|32|16|0|0|9|160|||3686||3686|kilometersPerHour||22||2026||
+7E2|7EA|2001||2025|||GCLASS_TIRE_RR_VSS_W465|Movement|Rear right wheel speed|48|16|0|0|9|160|||3686||3686|kilometersPerHour||22||2026||
+7E2|7EA|2002|||||GCLASS_LNG_G|Orientation|Longitudinal acceleration|0|16|1|0||627.6||-52.21|52.21|||gravity||22||2026|2018|2020,2021,2022,2023,2024
+7E2|7EA|2002|||||GCLASS_LAT_G|Orientation|Lateral acceleration|24|16|1|0||627.6||-52.21|52.21|||gravity||22||2026|2018|2020,2021,2022,2023,2024
+7E2|7EA|2002|||||GCLASS_YAW_RATE|Orientation|Yaw rate|48|16|1|0|2|32767||-2|2|||radians||22||2026|2018|2020,2021,2022,2023,2024
+7E2|7EA|2002|||||GCLASS_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0||10||-3276.8|3276.7|||degrees||22||2026|2018|2020,2021,2022,2023,2024
+7E2|7EA|2002|||||GCLASS_MCYL_BREAK|Orientation|Master break cylinder pressure|96|16|1|0||65.35883831||-501.34|501.34|||bars||22||2026|2018|2020,2021,2022,2023,2024
+7E2|7EA|2002|||||GCLASS_VACC_BREAK|Orientation|Vaccuum cylinder pressure|144|16|1|0||1000||-32|32|||bars||22||2026|2018|2020,2021,2022,2023,2024
 """
 }

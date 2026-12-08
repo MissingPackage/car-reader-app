@@ -17,7 +17,7 @@ import io.carreader.core.link.EcuAddress
  * units serve the other PSA-platform models, which have no OBDb table yet, so values that do not apply to
  * a car simply read as not available.
  */
-object PsaPlatform : ObdbBackedPlatform(listOf(ObdbPeugeot208, ObdbPeugeot308, ObdbPeugeot3008, ObdbPeugeotE208)) {
+object PsaPlatform : ObdbBackedStellantisPlatform(listOf(ObdbPeugeot208, ObdbPeugeot308, ObdbPeugeot3008, ObdbPeugeotE208)) {
     override val id = StellantisPlatformId.PSA
 
     private fun ecu(name: String, request: Int, response: Int) =

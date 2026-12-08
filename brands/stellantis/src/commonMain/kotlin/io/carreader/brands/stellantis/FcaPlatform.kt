@@ -26,7 +26,7 @@ import io.carreader.core.link.EcuAddress
  * ones. The driver switches the identifier length per unit. Unit names other than engine, transmission and body
  * computer describe what OBDb reads there; FCA's own labels are not public.
  */
-object FcaPlatform : ObdbBackedPlatform(
+object FcaPlatform : ObdbBackedStellantisPlatform(
     listOf(
         ObdbFiat500X, ObdbFiat500, ObdbFiatPanda, ObdbJeepRenegade, ObdbJeepCompass, ObdbJeepCherokee,
         ObdbJeepGrandCherokee, ObdbJeepWrangler, ObdbJeepGladiator,

@@ -1,5 +1,6 @@
 package io.carreader.core.mileage
 
+import io.carreader.core.brand.DataFit
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.VehicleContext
@@ -57,6 +58,9 @@ data class CounterSource(
             "Operating-time counters use the OPERATING_TIME role, distances the others: $id"
         }
     }
+
+    /** How well the table row behind a brand counter is known to describe this car; standard PIDs always fit. */
+    val fit: DataFit get() = (origin as? CounterOrigin.BrandData)?.item?.fit ?: DataFit.MATCHED
 
     /** The control unit for brand counters; null for standard OBD-II PIDs (the answering ECU is in the reading). */
     val ecu: EcuDescriptor? get() = (origin as? CounterOrigin.BrandData)?.ecu

@@ -1,15 +1,12 @@
 package io.carreader.brands.stellantis
 
-import io.carreader.core.brand.DataItem
-import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.GatewayFinding
 import io.carreader.core.brand.GenericDtcText
-import io.carreader.core.brand.IdentificationDid
 import io.carreader.core.brand.SecureGatewayCheck
-import io.carreader.core.brand.UdsBrandModule
 import io.carreader.core.brand.VehicleContext
-import io.carreader.core.brand.obdb.IsoIdentification
+import io.carreader.core.brand.platform.PlatformBrandModule
+import io.carreader.core.brand.platform.PlatformChoice
 import io.carreader.core.mileage.CounterCatalog
 
 /**
@@ -28,7 +25,7 @@ import io.carreader.core.mileage.CounterCatalog
 class StellantisBrandModule(
     genericText: GenericDtcText = GenericDtcText.Sae,
     private val platforms: List<StellantisPlatform> = listOf(FcaPlatform, PsaPlatform),
-) : UdsBrandModule(genericText) {
+) : PlatformBrandModule<StellantisPlatform>(genericText) {
     override val id: String = ID
     override val displayName: String = "Stellantis (Fiat, Alfa Romeo, Lancia, Jeep, Abarth, Peugeot, Citroën, DS, Opel/Vauxhall)"
 
@@ -40,9 +37,6 @@ class StellantisBrandModule(
         vehicle.manufacturer?.let { return it.groupId == ID }
         return wmi != null && (wmi in PSA_WMIS || wmi in SHARED_PLATFORM_WMIS || wmi in FCA_WMIS)
     }
-
-    /** The platforms to probe and whether the choice is certain (decides how a silent scan is explained). */
-    data class PlatformChoice(val platforms: List<StellantisPlatform>, val certain: Boolean)
 
     /**
      * Which platform's request ids are sent to this car. Two kinds of id need different care:
@@ -63,7 +57,7 @@ class StellantisBrandModule(
      *   WMI, so PSA ids are sent only behind a gateway;
      * - no VIN on 11-bit CAN: none. Without the VIN the platform cannot be told; [scanNotes] says so.
      */
-    fun choosePlatforms(vehicle: VehicleContext): PlatformChoice {
+    override fun choosePlatforms(vehicle: VehicleContext): PlatformChoice<StellantisPlatform> {
         if (!vehicle.canBus) return PlatformChoice(emptyList(), true)
         val wmi = vehicle.vin?.wmi
         val psaWhenIsolated = if (vehicle.obdBusIsolated) listOf(StellantisPlatformId.PSA) else emptyList()
@@ -84,18 +78,6 @@ class StellantisBrandModule(
         if (!vehicle.canBus || vehicle.extendedCan || vehicle.obdBusIsolated) return false
         return wmi !in PSA_WMIS && wmi.first() !in NORTH_AMERICA
     }
-
-    /** Platforms worth probing for this car, in probing order. */
-    fun platformsFor(vehicle: VehicleContext): List<StellantisPlatform> = choosePlatforms(vehicle).platforms
-
-    public override fun ecuCatalog(vehicle: VehicleContext): List<EcuDescriptor> =
-        platformsFor(vehicle).flatMap { it.ecus(vehicle) }.distinctBy { it.address }
-
-    /** ISO 14229-1 identification DIDs; units that lack one answer 0x31 and the value is skipped. */
-    override val identificationDids: List<IdentificationDid> = IsoIdentification.DIDS
-
-    override fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> =
-        platformsFor(vehicle).firstNotNullOfOrNull { p -> p.dataItems(ecu, vehicle).ifEmpty { null } } ?: emptyList()
 
     override fun scanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> {
         if (!vehicle.canBus) return listOf(NO_CAN_NOTE)

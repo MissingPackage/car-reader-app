@@ -47,7 +47,7 @@ class SmartBrandModuleTest {
     @Test
     fun noLiveDataAndNoCounters() {
         val vehicle = car("WME4533421Y123456")
-        for (ecu in module.ecus(vehicle)) assertTrue(module.catalog.dataItems(ecu, vehicle).isEmpty(), ecu.code)
+        for (ecu in module.ecus(vehicle)) assertTrue(module.dataItems(ecu, vehicle).isEmpty(), ecu.code)
         assertTrue(module.counterCatalog.sources(vehicle).isEmpty())
         assertEquals(listOf(SmartBrandModule.COUNTER_NOTE), module.counterCatalog.notes(vehicle))
         val reports = listOf(EcuReport(module.ecus(vehicle).first(), present = true))

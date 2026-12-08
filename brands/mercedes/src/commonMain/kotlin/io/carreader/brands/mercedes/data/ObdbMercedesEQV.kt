@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 14 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 6 of the 6 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,11 +18,11 @@ internal object ObdbMercedesEQV : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7E5|7ED|2526|||||EQV_HV_COOLANT_T|Battery|HV battery coolant temperature|0|16|1|0|1250|10000|||100|||celsius||22
-7E5|7ED|6050|||||EQV_HV_SOC|Battery|HV battery state of charge|0|16|0|0||100|||100|||percent||22
-7E5|7ED|6053|||||EQV_HV_A|Battery|HV battery amperage|0|16|1|0||10||-3276.8|3276.7|||amps||22
-7E5|7ED|6071|||||EQV_CNVRTR_REQ_V|Battery|DC converter requested voltage|0|16|0|0|250|10000|||1638.375|||volts||22
-7E5|7ED|6075|||||EQV_HV_V|Battery|HV battery voltage|0|16|0|0|25|1000|||1638.375|||volts||22
-7E5|7ED|6504|||||EQV_SERVICE_DIST|Engine|Distance to next service|0|16|0|0|||||65535|||kilometers||22
+7E5|7ED|2526|||||EQV_HV_COOLANT_T|Battery|HV battery coolant temperature|0|16|1|0|1250|10000|||100|||celsius||22||2025|2023|
+7E5|7ED|6050|||||EQV_HV_SOC|Battery|HV battery state of charge|0|16|0|0||100|||100|||percent||22||2025|2023|
+7E5|7ED|6053|||||EQV_HV_A|Battery|HV battery amperage|0|16|1|0||10||-3276.8|3276.7|||amps||22||2025|2023|
+7E5|7ED|6071|||||EQV_CNVRTR_REQ_V|Battery|DC converter requested voltage|0|16|0|0|250|10000|||1638.375|||volts||22||2025|2023|
+7E5|7ED|6075|||||EQV_HV_V|Battery|HV battery voltage|0|16|0|0|25|1000|||1638.375|||volts||22||2025|2023|
+7E5|7ED|6504|||||EQV_SERVICE_DIST|Engine|Distance to next service|0|16|0|0|||||65535|||kilometers||22||2025|2023|
 """
 }

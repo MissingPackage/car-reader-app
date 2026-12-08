@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 7 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 9 of the 9 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,14 +18,14 @@ internal object ObdbMercedesMClass : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7E0|7E8|0163|||||ML_BOOST_AIR_T|Engine|Boost air temperature|48|16|0|0||10|-273.1|-273|6280|||celsius||22
-7E0|7E8|0163|||||ML_BOOST_P|Engine|Boost pressure|120|16|1|0||||-32768|32767|||unknown||22
-7E0|7E8|0168|||||ML_EXH_BACK_P|Engine|Exhaust back pressure|0|16|1|0||||-32768|32767|||unknown||22
-7E0|7E8|0168|||||ML_DPF_DIFF_P|Engine|Diesel particulate filter differential pressure|320|16|1|0||||-32768|32767|||unknown||22
-7E0|7E8|016F|||||ML_FUEL_T|Fuel|Fuel temperature|128|16|0|0||10|-273|-273|6280|||celsius||22
-7E1|7E9|30|||||ML_TQ_CONV_SLIP|Transmission|Torque converter slip|8|8|0|0|||||255|||rpm||21
-7E1|7E9|30|||||ML_CURRENT_GEAR|Transmission|Current gear|80|8|0|0|||||255|||scalar||21
-7E1|7E9|30|||||ML_ATF_T_VAR_1|Transmission|Transmission fluid temperature, variant 1|88|8|0|0|9|5|-58|-58|401|||fahrenheit||21
-7E1|7E9|34|||||ML_ATF_T_VAR_3|Transmission|Transmission fluid temperature, variant 3|72|16|1|0||10||-3276|3276|||celsius||21
+7E0|7E8|0163|||||ML_BOOST_AIR_T|Engine|Boost air temperature|48|16|0|0||10|-273.1|-273|6280|||celsius||22||2013|2011|
+7E0|7E8|0163|||||ML_BOOST_P|Engine|Boost pressure|120|16|1|0||||-32768|32767|||unknown||22||2013|2011|
+7E0|7E8|0168|||||ML_EXH_BACK_P|Engine|Exhaust back pressure|0|16|1|0||||-32768|32767|||unknown||22||2013|2011|
+7E0|7E8|0168|||||ML_DPF_DIFF_P|Engine|Diesel particulate filter differential pressure|320|16|1|0||||-32768|32767|||unknown||22||2013|2011|
+7E0|7E8|016F|||||ML_FUEL_T|Fuel|Fuel temperature|128|16|0|0||10|-273|-273|6280|||celsius||22||2013|2011|
+7E1|7E9|30|||||ML_TQ_CONV_SLIP|Transmission|Torque converter slip|8|8|0|0|||||255|||rpm||21||2013|2011|
+7E1|7E9|30|||||ML_CURRENT_GEAR|Transmission|Current gear|80|8|0|0|||||255|||scalar||21||2013|2011|
+7E1|7E9|30|||||ML_ATF_T_VAR_1|Transmission|Transmission fluid temperature, variant 1|88|8|0|0|9|5|-58|-58|401|||fahrenheit||21||2013|2011|
+7E1|7E9|34|||||ML_ATF_T_VAR_3|Transmission|Transmission fluid temperature, variant 3|72|16|1|0||10||-3276|3276|||celsius||21||2013|2011|
 """
 }

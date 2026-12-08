@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/toyota/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 92 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax
+// flattened to one line per signal, 29-bit ids written in full. 274 of the 274 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.toyota.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -14,282 +15,285 @@ internal object ObdbToyotaAuris : ObdbTable {
     override val url = "https://github.com/OBDb/Toyota-Auris/blob/56591c3ec371eff7d02bc63f7703e1b1e376d4c8/signalsets/v3/default.json"
     const val SIGNAL_COUNT = 274
 
-    override val chunks: Array<String> get() = arrayOf(C0)
+    override val chunks: Array<String> get() = arrayOf(C0, C1)
 
     private const val C0 = """
-750|758|16|||||AURIS_TT_FL|Tires|Front left tire temperature|0|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16|||||AURIS_TT_FR|Tires|Front right tire temperature|8|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16|||||AURIS_TT_RL|Tires|Rear left tire temperature|16|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16|||||AURIS_TT_RR|Tires|Rear right tire temperature|24|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|16|||||AURIS_TT_SPARE|Tires|Spare tire temperature|32|8|0|0|||-40|-40|215|-40|215|celsius||21|2A
-750|758|30|||||AURIS_TP_FL|Tires|Front left tire pressure|0|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30|||||AURIS_TP_FR|Tires|Front right tire pressure|8|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30|||||AURIS_TP_RL|Tires|Rear left tire pressure|16|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30|||||AURIS_TP_RR|Tires|Rear right tire pressure|24|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-750|758|30|||||AURIS_TP_SPARE|Tires|Spare tire pressure|32|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A
-7B0|7B8|03|||||AURIS_TIRE_FR_SPD|Movement|Front right wheel speed|0|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||AURIS_TIRE_FL_SPD|Movement|Front left wheel speed|8|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||AURIS_TIRE_RR_SPD|Movement|Rear right wheel speed|16|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|03|||||AURIS_TIRE_RL_SPD|Movement|Rear left wheel speed|24|8|0|0|256|200|||326.4|||kilometersPerHour||21|
-7B0|7B8|05|||||AURIS_DECEL|Orientation|Deceleration|0|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21|
-7B0|7B8|05|||||AURIS_DECEL_2|Orientation|Deceleration 2|8|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21|
-7B0|7B8|06|||||AURIS_YAW_1|Orientation|Yaw rate, sensor 1|0|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|06|||||AURIS_YAW_2|Orientation|Yaw rate, sensor 2|8|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|07|||||AURIS_WHEEL_CYLINDER_PRESSURE|Tires|Wheel cylinder pressure|0|8|0|0||51|||5|||volts||21|
-7B0|7B8|1D|||||AURIS_RESERVOIR_WARNING_SW|Control|Reservoir warning|1|1|0|0|||||1|||offon||21|
-7B0|7B8|1D|||||AURIS_MAIN_IDLE_SW|Control|Main idle|2|1|0|0|||||1|||offon||21|
-7B0|7B8|1F|||||AURIS_STOP_LIGHT_SW|Lights|Stop light|0|1|0|0|||||1|||offon||21|
-7B0|7B8|1F|||||AURIS_PARKING_BRAKE_SW|Control|Parking brake|1|1|0|0|||||1|||offon||21|
-7B0|7B8|21|||||AURIS_VSS|Movement|Vehicle speed|0|8|0|0|1.35||||323.85|||kilometersPerHour||21|
-7B0|7B8|3C|||||AURIS_STOP_LIGHT_RELAY|Lights|Stop light relay|0|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AURIS_ABS_WARN|Control|Anti-lock brake warning light|0|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AURIS_BRAKE_WARN|Control|Brake warning light|1|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AURIS_SLIP_WARN|Control|Slip indicator light|2|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AURIS_BUZZER|Control|Buzzer|3|1|0|0|||||1|||offon||21|
-7B0|7B8|3D|||||AURIS_ECB_WARN|Control|Electronically controlled brake warning light|6|1|0|0|||||1|||offon||21|
-7B0|7B8|42|||||AURIS_FR_WHEEL_ACCELERATION|Movement|Front right wheel acceleration|0|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||AURIS_FL_WHEEL_ACCELERATION|Movement|Front left wheel acceleration|8|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||AURIS_RR_WHEEL_ACCELERATION|Movement|Rear right wheel acceleration|16|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|42|||||AURIS_RL_WHEEL_ACCELERATION|Movement|Rear left wheel acceleration|24|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21|
-7B0|7B8|46|||||AURIS_ZP_DEC|Orientation|Zero point of deceleration|0|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|46|||||AURIS_ZP_DEC2|Orientation|Zero point of deceleration 2|8|8|1|0||50||-2.56|2.54|||gravity||21|
-7B0|7B8|46|||||AURIS_ZP_YAW|Orientation|Zero point of yaw rate, degrees/sec|16|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|47|||||AURIS_LAT_G|Orientation|Lateral g|0|8|1|0||50||-2.5|2.5|||gravity||21|
-7B0|7B8|47|||||AURIS_LNG_G|Orientation|Longitudinal g|8|8|1|0||50||-2.5|2.5|||gravity||21|
-7B0|7B8|47|||||AURIS_YAW_RATE|Orientation|Yaw rate value, degrees/sec|16|8|0|0|||-128|-128|127|||degrees||21|
-7B0|7B8|47|||||AURIS_STEER_ANGLE|Control|Steering wheel angle|24|16|0|0||10|-3276.8|-3276|3276|||degrees||21|
-7B0|7B8|48|||||AURIS_FR_REGEN_REQUEST|Battery|Regenerative request|0|16|0|0|||||65535|||newtonMeters||21|
-7B0|7B8|48|||||AURIS_FR_REGEN_OPERATION|Battery|Regenerative operation|16|16|0|0|||||65535|||newtonMeters||21|
-7B0|7B8|58|||||AURIS_REGEN_COOPERATION|Battery|Regenerative braking cooperation|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_TRC_TRAC__CTRL|Tires|Traction control, status|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_TRC_TRAC__ENGINE_CTRL|Tires|Traction control, engine status|1|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_TRC_TRAC__BRAKE_CTRL|Control|Traction control, brake status|2|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_FR_WHEEL_VSC_CTRL|Tires|Front right wheel vehicle stability control status|8|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_FL_WHEEL_VSC_CTRL|Tires|Front left wheel vehicle stability control status|9|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_RR_WHEEL_VSC_CTRL|Tires|Rear right wheel vehicle stability control status|10|1|0|0|||||1|||offon||21|
-7B0|7B8|5A|||||AURIS_RL_WHEEL_VSC_CTRL|Tires|Rear left wheel vehicle stability control status|11|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_FR_WHEEL_ABS_CTRL|Tires|Front right wheel ABS status|0|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_FL_WHEEL_ABS_CTRL|Tires|Front left wheel ABS status|1|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_RR_WHEEL_ABS_CTRL|Tires|Rear right wheel ABS status|2|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_RL_WHEEL_ABS_CTRL|Tires|Rear left wheel ABS status|3|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_RR_WHEEL_EBD_CTRL|Tires|Rear right wheel EBS status|6|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_RL_WHEEL_EBD_CTRL|Tires|Rear left wheel EBS status|7|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_BA_CTRL_STATUS|Tires|Brake assist status|11|1|0|0|||||1|||offon||21|
-7B0|7B8|5F|||||AURIS_PBA_CTRL_STATUS|Tires|Predictive brake assist status|12|1|0|0|||||1|||offon||21|
-7B0|7B8|A1|||||AURIS_ZERO_POINT_OF_YAW_RATE|Orientation|Zero point of yaw rate|0|8|0|0|||-128|-128|127|||scalar||21|
-7B0|7B8|A3|||||AURIS_SLA_SOLENOID_CURRENT|Battery|Main relay a, solenoid current|0|8|0|0|||||255|||milliamps||21|
-7B0|7B8|A3|||||AURIS_SLR_SOLENOID_CURRENT|Battery|Main relay r solenoid current|8|8|0|0|||||255|||milliamps||21|
-7B0|7B8|A3|||||AURIS_SSC_SOLENOID_CURRENT|Battery|Service contactor solenoid current|16|8|0|0|||||255|||milliamps||21|
-7B0|7B8|A3|||||AURIS_SCC_SOLENOID_CURRENT|Battery|Charge contactor current|24|8|0|0|||||255|||milliamps||21|
-7B0|7B8|A3|||||AURIS_SMC_SOLENOID_CURRENT|Battery|Main connector solenoid current|32|8|0|0|||||255|||milliamps||21|
-7B0|7B8|A3|||||AURIS_SRC_SOLENOID_CURRENT|Battery|Relay control solenoid current|40|8|0|0|||||255|||milliamps||21|
-7B0|7B8|A6|||||AURIS_INSPECTION_MODE|Details|Inspection mode|0|1|0|0|||||1|||offon||21|
-7B0|7B8|BC|||||AURIS_HAZARD_SWITCH_HISTORY|Lights|Hazard switch history|2|1|0|0||||||||scalar|0=Incomplete;1=Complete|21|
-7B0|7B8|BE|||||AURIS_FR_WHEEL_SPEED_OPEN|Movement|Front right wheel speed?|0|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_FL_WHEEL_SPEED_OPEN|Movement|Front left wheel speed?|1|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_RR_WHEEL_SPEED_OPEN|Movement|Rear right wheel speed?|2|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_RL_WHEEL_SPEED_OPEN|Movement|Rear left wheel speed?|3|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_YAW_RATE_OPEN_ERROR|Orientation|Yaw rate, error?|5|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_DECELERATION_OPEN|Orientation|Deceleration open|6|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_MASTER_CYLINDER_OPEN|Engine|Master cylinder open|8|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_STROKE_OPEN|Engine|Stroke open|10|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_FR_WHEEL_CYLINDER_OPEN|Tires|Front right wheel cylinder open|12|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_ACCUMULATOR_OPEN|Engine|Accumulator open|16|1|0|0|||||1|||noyes||21|
-7B0|7B8|BE|||||AURIS_HV_COMM_OPEN|Engine|Hydraulic valve, communication open|17|1|0|0|||||1|||noyes||21|
-7C0|7C8|12|||||AURIS_TAIL_CANCEL_LIGHT|Lights|Tail cancel SW|2|1|0|0|||||1|||offon||21|
-7C0|7C8|12|||||AURIS_P_SEATBELT_BUCKLE_LIGHT|Lights|P-seatbelt buckle SW|8|1|0|0|||||1|||offon||21|
-7C0|7C8|12|||||AURIS_CHECK_ENGINE_LIGHT|Lights|Check engine SW|15|1|0|0|||||1|||offon||21|
-7C0|7C8|12|||||AURIS_EOP_LIGHT|Lights|Oil pressure switch|35|1|0|0|||||1|||offon||21|
-7C0|7C8|13|||||AURIS_BAT_V|Battery|Battery voltage|0|8|0|0||10|||25.5|||volts||21|
-7C0|7C8|21|||||AURIS_VSS_7C0|Movement|Speed|0|8|0|0|||||255|||kilometersPerHour||21|
-7C0|7C8|23|||||AURIS_ECT_7C0|Engine|Engine coolant temperature|0|8|0|0||2|||127.5|||celsius||21|
-7C0|7C8|29|||||AURIS_FLI_VOL|Fuel|Fuel level, volume|0|8|0|0|500|3785|||21|||gallons||21|
-7C0|7C8|A1|||||AURIS_KEY_REMIND_SOUND|Control|Key remind sound|0|8|0|0|||||255|||scalar||21|
-7C0|7C8|A7|||||AURIS_SEAT_BELT_BEEP_DRIVER|Seatbelts|Seat belt beep, driver|0|1|0|0|||||1|||offon||21|
-7C0|7C8|A7|||||AURIS_SEAT_BELT_BEEP_PASSENGER|Seatbelts|Seat belt beep, passenger|1|1|0|0|||||1|||offon||21|
-7C0|7C8|A7|||||AURIS_SEAT_BELT_BEEP_REMINDER|Seatbelts|Seat belt beep, reminder|2|1|0|0|||||1|||offon||21|
-7C0|7C8|AC|||||AURIS_REVERSE_BEEP|Seatbelts|Reverse beep|1|1|0|0|||||1|||onoff||21|
-7C4|7CC|21|||||AURIS_CABIN_T|Climate|Cabin temperature|0|8|0|0|63.75|255|-6.5|-6.5|57.25|||celsius||21|
-7C4|7CC|22|||||AURIS_AAT_7C4|Climate|Ambient air temperature|0|8|0|0|89.25|255|-23.3|-23.3|65.95|||celsius||21|
-7C4|7CC|24|||||AURIS_SOLAR_DRIVER|Climate|Solar sensor, driver side|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|26|||||AURIS_ECT|Engine|Engine coolant temperature|0|8|0|0|89.25|255|1.3|1.3|90.55|||celsius||21|
-7C4|7CC|3C|||||AURIS_BLOWER_MOTOR_SPEED_LEVEL|Climate|Blower motor speed level|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|3D|||||AURIS_ADJUSTED_AMBIENT_T|Climate|Adjusted ambient temperature|0|8|0|0|81.6|255|-30.8|-30.8|50.8|||celsius||21|
-7C4|7CC|41|||||AURIS_AIR_MIX_SERVO_TARG_D|Engine|Air mix servo target pulse, driver|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|41|||||AURIS_AIR_MIX_SERVO_ACT_D|Engine|Air mix servo, actual pulse, d|8|8|0|0|||||255|||scalar||21|
-7C4|7CC|43|||||AURIS_AIR_OUTLET_SERVO_PULSE_D|Climate|Air outlet servo pulse, driver|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|43|||||AURIS_AIR_OUTLET_SERVO_ACTU_PULSE_D|Climate|Air outlet servo actual pulse, driver|8|8|0|0|||||255|||scalar||21|
-7C4|7CC|44|||||AURIS_AIR_INLET_DAMPER_TARGET_PULSE|Climate|Air inlet damper target pulse|0|8|0|0|||||255|||scalar||21|
-7C4|7CC|44|||||AURIS_AIR_INLET_DAMPER_ACTUAL_PULSE|Climate|Air inlet damper actual pulse|8|8|0|0|||||255|||scalar||21|
-7C4|7CC|49|||||AURIS_COMP_SPD|Movement|Compressor speed|0|16|0|0|||||65535|||rpm||21|
-7C4|7CC|4A|||||AURIS_COMP_TGT_SPD|Movement|Compressor, target speed|0|16|0|0|||||65535|||rpm||21|
-7C4|7CC|4B|||||AURIS_EVAP_FIN_THERMISTOR|Climate|Evaporator fin thermistor|0|8|0|0|89.25|255|-29.7|-29.7|59.55|||celsius||21|
-7C4|7CC|4C|||||AURIS_EVAP_TARGET_T|Climate|Evaporator target temperature|0|16|0|0||100|-327.68|-327.68|327.67|||scalar||21|
-7C4|7CC|53|||||AURIS_REGULATOR_P|Engine|Regulator pressure|0|8|0|0|375105|25500|-456.68|-456.68|3294|||kilopascal||21|
-7D0|7D8|62|||||AURIS_PARKING_BRAKE|Control|Parking brake|6|1|0|0|||||1|||offon||21|
-7E0|7E8|01|||||AURIS_CALCULATED_LOAD_7E0|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AURIS_MAF_7E0|Engine|Mass air flow|24|16|0|0||100|||655.35|||gramsPerSecond||21|
-7E0|7E8|01|||||AURIS_MAP_7E0|Engine|Manifold absolute pressure|40|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01|||||AURIS_INTAKE_AIR_7E0|Engine|Intake air temperature|48|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01|||||AURIS_ATMOSPHERE_PRESSURE|Engine|Atmospheric pressure|56|8|0|0|||||255|||kilopascal||21|
-7E0|7E8|01|||||AURIS_COOLANT_TEMP_7E0|Engine|Coolant temperature|64|8|0|0|||-40|-40|215|||celsius||21|
-7E0|7E8|01|||||AURIS_ENGINE_SPEED_7E0|Engine|Engine speed|72|16|0|0||4|||16383.75|||rpm||21|
-7E0|7E8|01|||||AURIS_VEHICLE_SPEED_7E0|Movement|Vehicle speed|88|8|0|0|||||255|||kilometersPerHour||21|
-7E0|7E8|01|||||AURIS_ENGINE_RUN_TIME|Engine|Engine run time|96|16|0|0|||||65535|||seconds||21|
-7E0|7E8|01|||||AURIS_THROTTLE_SENSOR_POSITION|Engine|Throttle sensor position|112|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AURIS_THROTTLE_SENSOR_VOLT|Engine|Throttle sensor voltage, 1|120|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AURIS_THROTTLE_SENSOR_2_VOLT|Engine|Throttle sensor voltage, 2|128|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AURIS_THROTTLE_MOTOR_DUTY|Engine|Throttle motor duty|136|8|0|0|100|255|||100|||percent||21|
-7E0|7E8|01|||||AURIS_WARMUP_CYCLES_DTC_CLEARED|Engine|Warm-up cycles since DTCs cleared|152|8|0|0|||||255|||scalar||21|
-7E0|7E8|01|||||AURIS_TIME_SINCE_DTC_CLEARED|Engine|Time since DTCs cleared|168|16|0|0|||||65535|||minutes||21|
-7E0|7E8|01|||||AURIS_BATTERY_VOLTAGE_7E0|Battery|Battery voltage|184|16|0|0||1000|||65.535|||volts||21|
-7E0|7E8|03|||||AURIS_SHORT_FT_B1|Engine|Short term fuel trim, bank 1|16|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AURIS_LONG_FT_B1|Engine|Long term fuel trim, bank 1|24|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AURIS_SHORT_FT_B2|Engine|Short term fuel trim, bank 2|32|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AURIS_LONG_FT_B2|Engine|Long term fuel trim, bank 2|40|8|0|0|200|256|-100|-100|99.21|||percent||21|
-7E0|7E8|03|||||AURIS_IGN_ADVANCE|Engine|Ignition timing advance|48|8|0|0||2|-64|-64|63.5|||degrees||21|
-7E0|7E8|04|||||AURIS_LAMBDA_TARGET|Fuel|Target air-fuel equivalence ratio|0|16|0|0|1.99|65535|||1.99|||scalar||21|
-7E0|7E8|04|||||AURIS_AF_LAMBDA_B1S1|Engine|Air-fuel equivalence ratio, bank 1 sensor 1|16|16|0|0|1.99|65535|||1.99|||scalar||21|
-7E0|7E8|04|||||AURIS_AFS_V_B1S1|Engine|Air-fuel sensor voltage, bank 1 sensor 1|32|16|0|0|7.99|65535|||7.99|||volts||21|
-7E0|7E8|04|||||AURIS_AFS_I_B1S1|Engine|Air-fuel sensor current, bank 1 sensor 1|96|16|0|0||256|-128|-128|127.99|||milliamps||21|
-7E0|7E8|04|||||AURIS_O2S_B1S2|Engine|Oxygen sensor voltage, bank 1 sensor 2|144|8|0|0|5|1000|||1.275|||volts||21|
-7E0|7E8|05|||||AURIS_CAT_T_B1S1|Engine|Catalyst temperature, bank 1 sensor 1|16|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|05|||||AURIS_CAT_T_B1S2|Engine|Catalyst temperature, bank 1 sensor 2|48|16|0|0||10|-40|-40|6513.5|||celsius||21|
-7E0|7E8|06|||||AURIS_MIL|DTCs|MIL|0|1|0|0|||||1|||offon||21|
-7E0|7E8|06|||||AURIS_NUMBER_OF_EMISSION_DTC|DTCs|Number of emission DTC|1|7|0|0|||||127|||scalar||21|
-7E0|7E8|06|||||AURIS_COMPLETE_PARTS_MONITOR_AVAIL|DTCs|Complete parts monitor available?|13|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_FUEL_SYSTEM_MONITOR_AVAIL|DTCs|Fuel system monitor available?|14|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_MISFIRE_MONITOR_AVAIL|DTCs|Misfire monitor available?|15|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_EGR_VVT_MONITOR_AVAIL|DTCs|EGR/VVT monitor available?|16|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_O2S_A_FS_HEATER_MONITOR_AVAIL|DTCs|O2S heater monitor available?|17|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_O2S_A_FS_MONITOR_AVAIL|DTCs|O2S monitor available?|18|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_A_C_MONITOR_AVAIL|DTCs|A/C monitor available?|19|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_2ND_AIR_MONITOR_AVAIL|DTCs|2nd air monitor available?|20|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_EVAP_MONITOR_AVAIL|DTCs|EVAP monitor available?|21|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_HEATED_CATALYST_MONITOR_AVAIL|DTCs|Heated catalyst monitor available?|22|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_CATALYST_MONITOR_AVAIL|DTCs|Catalyst monitor available?|23|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_EGR_VVT_MONITOR_INCMPL|DTCs|EGR/VVT monitor incomplete?|24|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_O2S_A_FS_HEATER_MONITOR_INCMPL|DTCs|O2S heater monitor incomplete?|25|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_O2S_A_FS_MONITOR_INCMPL|DTCs|O2S monitor incomplete?|26|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_A_C_MONITOR_INCMPL|DTCs|A/C monitor incomplete?|27|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_2ND_AIR_MONITOR_INCMPL|DTCs|2nd air monitor incomplete?|28|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_EVAP_MONITOR_ICMPL|DTCs|EVAP monitor_icmpl|29|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_HEATED_CATALYST_MONITOR_INCMPL|DTCs|Heated catalyst monitor incomplete?|30|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_CATALYST_MONITOR_INCMPL|DTCs|Catalyst monitor incomplete?|31|1|0|0|||||1|||noyes||21|
-7E0|7E8|06|||||AURIS_MILON_RUN_DISTANCE|DTCs|MIL ON run distance|48|16|0|0|||||65535|||kilometers||21|
-7E0|7E8|06|||||AURIS_RUNNING_TIME_FROM_MIL_ON|DTCs|Running time from MIL ON|64|16|0|0|||||65535|||minutes||21|
-7E0|7E8|24|||||AURIS_COMMUNICATION_WITH_HV|Climate|Communication with HV|2|1|0|0|||||1|||offon||21|
-7E0|7E8|24|||||AURIS_COMMUNICATION_WITH_BRAKE|Control|Communication with brake|4|1|0|0|||||1|||offon||21|
-7E0|7E8|24|||||AURIS_COMM_WITH_AIR_CONDITIONER|Climate|Communication with air conditioner|5|1|0|0|||||1|||offon||21|
-7E0|7E8|24|||||AURIS_COMM_WITH_VALVEMATIC_COMM|Climate|Communication with valvematic|6|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_POWER_STEERING_SIGNAL|Control|Power steering|4|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_STOP_LIGHT_SWITCH|Lights|Stop light|5|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_CRUISE_CONTROL_LIVE_BRAKE_CANCEL_SWITCH|Control|Cruise control live brake cancel|6|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_STARTER_SIGNAL|Control|Starter signal|11|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_STARTER_CONTROL|Control|Starter control|12|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_ELECTRICAL_LOAD_SIGNAL_1|Control|Electrical load signal 1|16|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_ELECTRICAL_LOAD_SIGNAL_2|Control|Electrical load signal 2|17|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_P_RANGE|Control|Shift SW status, parking|24|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_R_RANGE|Control|Shift SW status, reverse|25|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_N_RANGE|Control|Shift SW status, neutral|26|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_D_RANGE|Control|Shift SW status, drive|27|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SPORTS_MODE_SELECTION_SW|Control|Sports mode selection|32|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SPORTS_SHIFT_UP_SW|Control|Sports shift up|33|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_SPORTS_SHIFT_DOWN_SW|Control|Sports shift down|34|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_PATTERN_SWITCH_PWR_M|Control|Pattern switch|42|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_NEUTRAL_POSITION_SW_SIGNAL|Control|Neutral position|53|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_TC_TERMINAL|Control|TC|61|1|0|0|||||1|||scalar||21|
-7E0|7E8|25|||||AURIS_A_C_COMPRESSOR|Control|A/C compressor|64|1|0|0|||||1|||offon||21|
-7E0|7E8|28||2010|||AURIS_ODO|Trips|Odometer|0|24|0|0|||||16777215||16777215|kilometers||21|
-7E0|7E8|37|||||AURIS_INITIAL_ECT|Engine|Initial engine coolant temperature|0|8|0|0|531|850|-40|-40|119.3|||scalar||21|
-7E0|7E8|37|||||AURIS_INITIAL_IAT|Engine|Initial intake air temperature|8|8|0|0|5|8|-40|-40|119|||celsius||21|
-7E0|7E8|37|||||AURIS_KNOCK_CORRECT_LEARN|Engine|Knock correct learn value|16|16|0|0||32|-1024|-1024|1023|||degrees||21|
-7E0|7E8|37|||||AURIS_KNOCK_ADJUST_7E0|Engine|Knock adjust|32|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21|
-7E0|7E8|37|||||AURIS_KNOCK_FEEDBACK_7E0|Engine|Knock feedback|48|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21|
-7E0|7E8|37|||||AURIS_EVAP_PURGE_FLOW|Engine|Evaporative purge flow|64|16|0|0|25|4096|||399.99|||percent||21|
-7E0|7E8|37|||||AURIS_IG_OFF_ELAPSED_TIME|Engine|IG OFF elapsed time|80|16|0|0|10||||655350|||minutes||21|
-7E0|7E8|37|||||AURIS_DIST_BATT_CABLE|Engine|Dist battery cable disconnect|96|16|0|0|||||65535|||kilometers||21|
-7E0|7E8|37|||||AURIS_IMMOBILIZER_ON|Engine|Immobilizer communication on|120|1|0|0|||||1|||scalar||21|
-7E0|7E8|37|||||AURIS_FUEL_CUT_7E0|Fuel|Fuel cut|121|1|0|0|||||1|||offon||21|
-7E0|7E8|37|||||AURIS_CLOSED_THROTTLE_POS_ON|Engine|Closed throttle position switch on|125|1|0|0|||||1|||scalar||21|
-7E0|7E8|37|||||AURIS_FC_TAU_ON|Engine|Fuel cut TAU on|127|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_ACIS_VSV_ON|Engine|Acoustic control induction system vacuum switching valve on|3|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_EVAP_PURGE_VSV_ON|Engine|Evaporative purge vacuum switching valve on|11|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_FUEL_PMP_SPD_STAT_ON|Fuel|Fuel pump/speed status on|14|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_VARIABLE_VLV_TIM_1_ON|Engine|Variable valve timing control status 1 on|22|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_TQ_CONV_TE1_ON|Transmission|Torque converter and TE1 on|30|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_ELEC_FAN_MOTOR_ON|Engine|Electric fan motor on|34|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_ACC_RELAY_ON|Engine|Accessory relay on|46|1|0|0|||||1|||scalar||21|
-7E0|7E8|39|||||AURIS_STARTER_RELAY_ON|Engine|Starter relay on|47|1|0|0|||||1|||scalar||21|
-7E0|7E8|3A|||||AURIS_VALVEMATIC_TGT_ANG|Engine|Valvematic, target angle|0|16|0|0|5|512|||639.9|||degrees||21|
-7E0|7E8|3A|||||AURIS_PURGE_CUT_VSV_DUTY|Engine|Purge cut vacuum switching valve duty|16|16|0|0|25|4096|||399.9|||percent||21|
-7E0|7E8|3A|||||AURIS_F_HEATER_DUTY_B1S1|Engine|A/F heater duty bank 1 sensor 1|32|16|0|0|25|4096|||399.9|||percent||21|
-7E0|7E8|3A|||||AURIS_O2_HEATER_CURR_VAL|Engine|O2 heater current val bank 1 sensor 2|48|16|0|0||13107|||4.999|||amps||21|
-7E0|7E8|3A|||||AURIS_O2_HEATER_B1S2|Engine|O2 heater b1s2_active|68|1|0|0|||||1|||scalar||21|
-7E0|7E8|3C|||||AURIS_INJ_VOL_CYL_1|Engine|Injection volume per 10 injections, cylinder 1|0|16|0|0||32000000|||0.002|||liters||21|
-7E0|7E8|3C|||||AURIS_INJ_DUR_CYL_1|Engine|Injection duration for cylinder 1|16|16|0|0||1000|||65.535|||milliseconds||21|
-7E0|7E8|3C|||||AURIS_TOT_FT_1|Engine|Total fuel trim, bank 1|32|8|0|0|100|256|-50|-50|49.6|||percent||21|
-7E0|7E8|41|||||AURIS_THROTTLE_SENS_OPEN_1|Engine|Throttle sensor open position 1|0|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_THROTTLE_SENS_OPEN_2|Engine|Throttle sensor open position 2|8|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_ACCEL_FULLY_CLOSE_1|Movement|Accelerator fully close learn 1|16|8|0|0|125|256|||124.5|||degrees||21|
-7E0|7E8|41|||||AURIS_ACCEL_FULLY_CLOSE_2|Movement|Accelerator fully close learn 2|24|8|0|0|125|256|||124.5|||degrees||21|
-7E0|7E8|41|||||AURIS_THROTTLE_POS_COMMAND|Engine|Throttle position command|32|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_ACCEL_POS|Movement|Accelerator position|40|16|0|0|25|4096|||399.9|||percent||21|
-7E0|7E8|41|||||AURIS_BM_V|Battery|+BM voltage|56|16|0|0|5|4096|||79.998|||volts||21|
-7E0|7E8|41|||||AURIS_ACCEL_SENS_OUT_1|Movement|Accelerator sensor out, number 1|72|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_ACCEL_SENS_OUT_2|Movement|Accelerator sensor out, number 2|80|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_THROTTLE_POS_NUMBER_1|Engine|Throttle position, number 1|88|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_THROTTLE_POS_NUMBER_2|Engine|Throttle position, number 2|96|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_THROTTLE_REQUIRE_POS|Engine|Throttle require position|104|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_THROTTLE_FULLY_CLOSE|Engine|Throttle fully close learn|112|8|0|0|5|256|||4.98|||volts||21|
-7E0|7E8|41|||||AURIS_THROTTLE_MOTOR_DUTY_OPEN|Engine|Throttle motor duty, open|120|8|0|0|||||255|||percent||21|
-7E0|7E8|41|||||AURIS_THROTTLE_MOTOR_DUTY_CLOSE|Engine|Throttle motor duty, close|128|8|0|0|||||255|||percent||21|
-7E0|7E8|41|||||AURIS_THROTTLE_MOTOR|Engine|Throttle motor current|136|8|0|0|5|64|||19.9|||amps||21|
-7E0|7E8|41|||||AURIS_SYSTEM_GUARD_ON|Engine|System guard on|144|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||AURIS_OPEN_SIDE_ON|Engine|Open side malfunction on|145|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||AURIS_ACTUATOR_POWER_SUP_ON|Engine|Actuator power supply on|146|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||AURIS_ACCEL_IDLE_POS_ON|Movement|Accelerator idle position on|148|1|0|0|||||1|||scalar||21|
-7E0|7E8|41|||||AURIS_THROTTLE_IDLE_POS_ON|Engine|Throttle idle position on|149|1|0|0|||||1|||scalar||21|
-7E0|7E8|44|||||AURIS_VARIABLE_VLV_TIM_AIM_1|Engine|Variable valve timing aim angle 1|0|16|0|0|1333|218450|||399|||percent||21|
-7E0|7E8|44|||||AURIS_VARIABLE_VLV_TIM_OIL_1|Engine|Variable valve timing oil control valve duty 1|16|16|0|0|0.0061020829||||399|||percent||21|
-7E0|7E8|44|||||AURIS_VARIABLE_VLV_TIM_1|Engine|Variable valve timing change angle 1|32|16|0|0|0.0097642481||||639|||degrees||21|
-7E0|7E8|45|||||AURIS_MISFIRE_RPM_7E0|Engine|Misfire RPM|8|8|0|0|25||||6375|||rpm||21|
-7E0|7E8|45|||||AURIS_MISFIRE_LOAD_7E0|Engine.Misfires|Misfire load|16|8|0|0|4|256|||3.98|||scalar||21|
-7E0|7E8|45|||||AURIS_CYL1_MISFIRE_CNT|Engine.Misfires|Cylinder #1 misfire count|24|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AURIS_CYL2_MISFIRE_CNT|Engine.Misfires|Cylinder #2 misfire count|32|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AURIS_CYL3_MISFIRE_CNT|Engine.Misfires|Cylinder #3 misfire count|40|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AURIS_CYL4_MISFIRE_CNT|Engine.Misfires|Cylinder #4 misfire count|48|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AURIS_ALL_CYLINDERS_MISFIRE_CNT|Engine.Misfires|All cylinders misfire count|56|8|0|0|||||255|||scalar||21|
-7E0|7E8|45|||||AURIS_IGNITION_TRIG_CNT|Control|Ignition trigger count|64|16|0|0|||||65535|||scalar||21|
-7E0|7E8|45|||||AURIS_MISFIRE_MARGIN_7E0|Engine.Misfires|Misfire margin|80|8|0|0|||-128|-128|127|||percent||21|
-7E0|7E8|47|||||AURIS_EGR_STEP_POSITION|Engine|Exhaust gas recirculation step position|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|49|||||AURIS_REQ_ENG_TQ|Engine|Requested engine torque|0|16|0|0||4|||16383|||scalar||21|
-7E0|7E8|49|||||AURIS_HIGH_V_TGT_RPM|Movement|High voltage, target engine speed|16|8|0|0|25||||6375|||rpm||21|
-7E0|7E8|49|||||AURIS_ACT_ENG_TQ|Engine|Actual engine torque|24|16|0|0|||-32768|-32768|32767|||newtonMeters||21|
-7E0|7E8|49|||||AURIS_ENG_RUN_TIME_UP_255|Engine|Engine run time, up to 255 sec. only|40|8|0|0|||||255|||seconds||21|
-7E0|7E8|49|||||AURIS_REQ_ENG_RUN_TIME|Engine|Request engine run time|48|8|0|0||10|||25.5|||seconds||21|
-7E0|7E8|49|||||AURIS_JUDGE_TIME_ENG_IGN|Engine|Judge time engine ignition|56|8|0|0||10|||25.5|||seconds||21|
-7E0|7E8|49|||||AURIS_JUDGE_TIME_ENG|Engine|Judge time engine output|64|8|0|0||10|||25.5|||seconds||21|
-7E0|7E8|49|||||AURIS_IDLE_SPD_CTRL_L_S|Engine|Idle speed control learning value, l/s|72|16|0|0|0.0012206912||||79.99|||scalar||21|
-7E0|7E8|49|||||AURIS_ENG_INDEPENDENT_CTRL|Engine|Engine independent control|88|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||AURIS_REQ_WARM_UP|Engine|Request warm-up|89|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||AURIS_RACING_OPERATION|Engine|Racing operation|90|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||AURIS_ENG_INDEPENDENT|Engine|Engine independent|91|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||AURIS_F_C_ENG_STOP_REQ|Engine|Fuel cut for engine stop request|92|1|0|0|||||1|||offon||21|
-7E0|7E8|49|||||AURIS_IDLE_SPD_CTRL|Engine|Idle speed control learning|93|1|0|0|||||1|||offon||21|
-7E0|7E8|54|||||AURIS_RPM_CYL_1|Movement|Engine speed of cylinder 1|0|16|0|0|25|32|||51199||51199|rpm||21|
-7E0|7E8|54|||||AURIS_RPM_CYL_2|Movement|Engine speed of cylinder 2|16|16|0|0|25|32|||51199||51199|rpm||21|
-7E0|7E8|54|||||AURIS_RPM_CYL_3|Movement|Engine speed of cylinder 3|32|16|0|0|25|32|||51199||51199|rpm||21|
-7E0|7E8|54|||||AURIS_RPM_CYL_4|Movement|Engine speed of cylinder 4|48|16|0|0|25|32|||51199||51199|rpm||21|
-7E0|7E8|54|||||AURIS_AV_RPM_ALL_CYL|Movement|Average engine speed of all cylinders|64|16|0|0|25|32|||51199||51199|rpm||21|
-7E0|7E8|C1|||||AURIS_CYLINDER_NUMBER|Engine|Cylinder number|104|8|0|0|||||255|||scalar||21|
-7E0|7E8|C1|||||AURIS_DESTINATION|Engine|Destination|120|8|0|0|||||255|||scalar||21|
-7E0|7E8|C1|||||AURIS_MODEL_YEAR|Engine|Model year|128|8|0|0|||1900|1900|2155|||scalar||21|
-7E0|7E8|E1|||||AURIS_CODES_INCLUDE|Engine|Codes, include history|0|8|0|0|||||255|||scalar||21|
-7E0|7E8|E3|||||AURIS_CHECK_MODE_ON|Engine|Check mode on|0|1|0|0|||||1|||scalar||21|
-7E0|7E8|E3|||||AURIS_SPD_TEST_RESULT|Engine|Vehicle speed sensor test result, incomplete|2|1|0|0|||||1|||scalar||21|
-7E0|7E8|E3|||||AURIS_MIS_TEST_RESULT|Engine|Misfire test result, incomplete|5|1|0|0|||||1|||scalar||21|
-7E0|7E8|E3|||||AURIS_OXS1_FS2_TEST_RESULT|Engine|OXS1, A/FS2 test result, incomplete|7|1|0|0|||||1|||offon||21|
-7E0|7E8|E3|||||AURIS_F_TEST_RESULTS_1|Engine|A/F test results 1, incomplete|15|1|0|0|||||1|||scalar||21|
+750|758|16|||||AURIS_TT_FL|Tires|Front left tire temperature|0|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2016|2014|
+750|758|16|||||AURIS_TT_FR|Tires|Front right tire temperature|8|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2016|2014|
+750|758|16|||||AURIS_TT_RL|Tires|Rear left tire temperature|16|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2016|2014|
+750|758|16|||||AURIS_TT_RR|Tires|Rear right tire temperature|24|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2016|2014|
+750|758|16|||||AURIS_TT_SPARE|Tires|Spare tire temperature|32|8|0|0|||-40|-40|215|-40|215|celsius||21|2A|2016|2014|
+750|758|30|||||AURIS_TP_FL|Tires|Front left tire pressure|0|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2019|2014|2016,2017
+750|758|30|||||AURIS_TP_FR|Tires|Front right tire pressure|8|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2019|2014|2016,2017
+750|758|30|||||AURIS_TP_RL|Tires|Rear left tire pressure|16|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2019|2014|2016,2017
+750|758|30|||||AURIS_TP_RR|Tires|Rear right tire pressure|24|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2019|2014|2016,2017
+750|758|30|||||AURIS_TP_SPARE|Tires|Spare tire pressure|32|8|0|0||58|-0.5||3.896|0|3.896|bars||21|2A|2019|2014|2016,2017
+7B0|7B8|03|||||AURIS_TIRE_FR_SPD|Movement|Front right wheel speed|0|8|0|0|256|200|||326.4|||kilometersPerHour||21||2019|2014|2016
+7B0|7B8|03|||||AURIS_TIRE_FL_SPD|Movement|Front left wheel speed|8|8|0|0|256|200|||326.4|||kilometersPerHour||21||2019|2014|2016
+7B0|7B8|03|||||AURIS_TIRE_RR_SPD|Movement|Rear right wheel speed|16|8|0|0|256|200|||326.4|||kilometersPerHour||21||2019|2014|2016
+7B0|7B8|03|||||AURIS_TIRE_RL_SPD|Movement|Rear left wheel speed|24|8|0|0|256|200|||326.4|||kilometersPerHour||21||2019|2014|2016
+7B0|7B8|05|||||AURIS_DECEL|Orientation|Deceleration|0|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21||2019|2014|2016,2017
+7B0|7B8|05|||||AURIS_DECEL_2|Orientation|Deceleration 2|8|8|0|0|36.36|255|-18.18|-18.18|18.18|||metersPerSecondSquared||21||2019|2014|2016,2017
+7B0|7B8|06|||||AURIS_YAW_1|Orientation|Yaw rate, sensor 1|0|8|0|0|||-128|-128|127|||scalar||21||2019|2014|2016,2017
+7B0|7B8|06|||||AURIS_YAW_2|Orientation|Yaw rate, sensor 2|8|8|0|0|||-128|-128|127|||scalar||21||2019|2014|2016,2017
+7B0|7B8|07|||||AURIS_WHEEL_CYLINDER_PRESSURE|Tires|Wheel cylinder pressure|0|8|0|0||51|||5|||volts||21||2019|2014|2016,2017
+7B0|7B8|1D|||||AURIS_RESERVOIR_WARNING_SW|Control|Reservoir warning|1|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|1D|||||AURIS_MAIN_IDLE_SW|Control|Main idle|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|1F|||||AURIS_STOP_LIGHT_SW|Lights|Stop light|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|1F|||||AURIS_PARKING_BRAKE_SW|Control|Parking brake|1|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|21|||||AURIS_VSS|Movement|Vehicle speed|0|8|0|0|1.35||||323.85|||kilometersPerHour||21||2019|2014|2016
+7B0|7B8|3C|||||AURIS_STOP_LIGHT_RELAY|Lights|Stop light relay|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|3D|||||AURIS_ABS_WARN|Control|Anti-lock brake warning light|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|3D|||||AURIS_BRAKE_WARN|Control|Brake warning light|1|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|3D|||||AURIS_SLIP_WARN|Control|Slip indicator light|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|3D|||||AURIS_BUZZER|Control|Buzzer|3|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|3D|||||AURIS_ECB_WARN|Control|Electronically controlled brake warning light|6|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|42|||||AURIS_FR_WHEEL_ACCELERATION|Movement|Front right wheel acceleration|0|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2019|2014|2016,2017
+7B0|7B8|42|||||AURIS_FL_WHEEL_ACCELERATION|Movement|Front left wheel acceleration|8|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2019|2014|2016,2017
+7B0|7B8|42|||||AURIS_RR_WHEEL_ACCELERATION|Movement|Rear right wheel acceleration|16|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2019|2014|2016,2017
+7B0|7B8|42|||||AURIS_RL_WHEEL_ACCELERATION|Movement|Rear left wheel acceleration|24|8|1|0|1.56906|||-200.83|199.27|||metersPerSecondSquared||21||2019|2014|2016,2017
+7B0|7B8|46|||||AURIS_ZP_DEC|Orientation|Zero point of deceleration|0|8|1|0||50||-2.56|2.54|||gravity||21||2019|2014|2016,2017
+7B0|7B8|46|||||AURIS_ZP_DEC2|Orientation|Zero point of deceleration 2|8|8|1|0||50||-2.56|2.54|||gravity||21||2019|2014|2016,2017
+7B0|7B8|46|||||AURIS_ZP_YAW|Orientation|Zero point of yaw rate, degrees/sec|16|8|0|0|||-128|-128|127|||scalar||21||2019|2014|2016,2017
+7B0|7B8|47|||||AURIS_LAT_G|Orientation|Lateral g|0|8|1|0||50||-2.5|2.5|||gravity||21||2019|2014|2016
+7B0|7B8|47|||||AURIS_LNG_G|Orientation|Longitudinal g|8|8|1|0||50||-2.5|2.5|||gravity||21||2019|2014|2016
+7B0|7B8|47|||||AURIS_YAW_RATE|Orientation|Yaw rate value, degrees/sec|16|8|0|0|||-128|-128|127|||degrees||21||2019|2014|2016
+7B0|7B8|47|||||AURIS_STEER_ANGLE|Control|Steering wheel angle|24|16|0|0||10|-3276.8|-3276|3276|||degrees||21||2019|2014|2016
+7B0|7B8|48|||||AURIS_FR_REGEN_REQUEST|Battery|Regenerative request|0|16|0|0|||||65535|||newtonMeters||21||2019|2014|2016,2017
+7B0|7B8|48|||||AURIS_FR_REGEN_OPERATION|Battery|Regenerative operation|16|16|0|0|||||65535|||newtonMeters||21||2019|2014|2016,2017
+7B0|7B8|58|||||AURIS_REGEN_COOPERATION|Battery|Regenerative braking cooperation|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_TRC_TRAC__CTRL|Tires|Traction control, status|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_TRC_TRAC__ENGINE_CTRL|Tires|Traction control, engine status|1|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_TRC_TRAC__BRAKE_CTRL|Control|Traction control, brake status|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_FR_WHEEL_VSC_CTRL|Tires|Front right wheel vehicle stability control status|8|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_FL_WHEEL_VSC_CTRL|Tires|Front left wheel vehicle stability control status|9|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_RR_WHEEL_VSC_CTRL|Tires|Rear right wheel vehicle stability control status|10|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5A|||||AURIS_RL_WHEEL_VSC_CTRL|Tires|Rear left wheel vehicle stability control status|11|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_FR_WHEEL_ABS_CTRL|Tires|Front right wheel ABS status|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_FL_WHEEL_ABS_CTRL|Tires|Front left wheel ABS status|1|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_RR_WHEEL_ABS_CTRL|Tires|Rear right wheel ABS status|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_RL_WHEEL_ABS_CTRL|Tires|Rear left wheel ABS status|3|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_RR_WHEEL_EBD_CTRL|Tires|Rear right wheel EBS status|6|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_RL_WHEEL_EBD_CTRL|Tires|Rear left wheel EBS status|7|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_BA_CTRL_STATUS|Tires|Brake assist status|11|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|5F|||||AURIS_PBA_CTRL_STATUS|Tires|Predictive brake assist status|12|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|A1|||||AURIS_ZERO_POINT_OF_YAW_RATE|Orientation|Zero point of yaw rate|0|8|0|0|||-128|-128|127|||scalar||21||2019|2014|2016,2017
+7B0|7B8|A3|||||AURIS_SLA_SOLENOID_CURRENT|Battery|Main relay a, solenoid current|0|8|0|0|||||255|||milliamps||21||2019|2014|2016,2017
+7B0|7B8|A3|||||AURIS_SLR_SOLENOID_CURRENT|Battery|Main relay r solenoid current|8|8|0|0|||||255|||milliamps||21||2019|2014|2016,2017
+7B0|7B8|A3|||||AURIS_SSC_SOLENOID_CURRENT|Battery|Service contactor solenoid current|16|8|0|0|||||255|||milliamps||21||2019|2014|2016,2017
+7B0|7B8|A3|||||AURIS_SCC_SOLENOID_CURRENT|Battery|Charge contactor current|24|8|0|0|||||255|||milliamps||21||2019|2014|2016,2017
+7B0|7B8|A3|||||AURIS_SMC_SOLENOID_CURRENT|Battery|Main connector solenoid current|32|8|0|0|||||255|||milliamps||21||2019|2014|2016,2017
+7B0|7B8|A3|||||AURIS_SRC_SOLENOID_CURRENT|Battery|Relay control solenoid current|40|8|0|0|||||255|||milliamps||21||2019|2014|2016,2017
+7B0|7B8|A6|||||AURIS_INSPECTION_MODE|Details|Inspection mode|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7B0|7B8|BC|||||AURIS_HAZARD_SWITCH_HISTORY|Lights|Hazard switch history|2|1|0|0||||||||scalar|0=Incomplete;1=Complete|21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_FR_WHEEL_SPEED_OPEN|Movement|Front right wheel speed?|0|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_FL_WHEEL_SPEED_OPEN|Movement|Front left wheel speed?|1|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_RR_WHEEL_SPEED_OPEN|Movement|Rear right wheel speed?|2|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_RL_WHEEL_SPEED_OPEN|Movement|Rear left wheel speed?|3|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_YAW_RATE_OPEN_ERROR|Orientation|Yaw rate, error?|5|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_DECELERATION_OPEN|Orientation|Deceleration open|6|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_MASTER_CYLINDER_OPEN|Engine|Master cylinder open|8|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_STROKE_OPEN|Engine|Stroke open|10|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_FR_WHEEL_CYLINDER_OPEN|Tires|Front right wheel cylinder open|12|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_ACCUMULATOR_OPEN|Engine|Accumulator open|16|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7B0|7B8|BE|||||AURIS_HV_COMM_OPEN|Engine|Hydraulic valve, communication open|17|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7C0|7C8|12|||||AURIS_TAIL_CANCEL_LIGHT|Lights|Tail cancel SW|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|12|||||AURIS_P_SEATBELT_BUCKLE_LIGHT|Lights|P-seatbelt buckle SW|8|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|12|||||AURIS_CHECK_ENGINE_LIGHT|Lights|Check engine SW|15|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|12|||||AURIS_EOP_LIGHT|Lights|Oil pressure switch|35|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|13|||||AURIS_BAT_V|Battery|Battery voltage|0|8|0|0||10|||25.5|||volts||21||2019|2014|2016,2017
+7C0|7C8|21|||||AURIS_VSS_7C0|Movement|Speed|0|8|0|0|||||255|||kilometersPerHour||21||2019|2014|2016,2017
+7C0|7C8|23|||||AURIS_ECT_7C0|Engine|Engine coolant temperature|0|8|0|0||2|||127.5|||celsius||21||2019|2014|2016,2017
+7C0|7C8|29|||||AURIS_FLI_VOL|Fuel|Fuel level, volume|0|8|0|0|500|3785|||21|||gallons||21||2019|2014|2016
+7C0|7C8|A1|||||AURIS_KEY_REMIND_SOUND|Control|Key remind sound|0|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C0|7C8|A7|||||AURIS_SEAT_BELT_BEEP_DRIVER|Seatbelts|Seat belt beep, driver|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|A7|||||AURIS_SEAT_BELT_BEEP_PASSENGER|Seatbelts|Seat belt beep, passenger|1|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|A7|||||AURIS_SEAT_BELT_BEEP_REMINDER|Seatbelts|Seat belt beep, reminder|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7C0|7C8|AC|||||AURIS_REVERSE_BEEP|Seatbelts|Reverse beep|1|1|0|0|||||1|||onoff||21||2019|2014|2016,2017
+7C4|7CC|21|||||AURIS_CABIN_T|Climate|Cabin temperature|0|8|0|0|63.75|255|-6.5|-6.5|57.25|||celsius||21||2019|2014|2016,2017
+7C4|7CC|22|||||AURIS_AAT_7C4|Climate|Ambient air temperature|0|8|0|0|89.25|255|-23.3|-23.3|65.95|||celsius||21||2019|2014|2016,2017
+7C4|7CC|24|||||AURIS_SOLAR_DRIVER|Climate|Solar sensor, driver side|0|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C4|7CC|26|||||AURIS_ECT|Engine|Engine coolant temperature|0|8|0|0|89.25|255|1.3|1.3|90.55|||celsius||21||2019|2014|2016,2017
+7C4|7CC|3C|||||AURIS_BLOWER_MOTOR_SPEED_LEVEL|Climate|Blower motor speed level|0|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C4|7CC|3D|||||AURIS_ADJUSTED_AMBIENT_T|Climate|Adjusted ambient temperature|0|8|0|0|81.6|255|-30.8|-30.8|50.8|||celsius||21||2019|2014|2016,2017
+7C4|7CC|41|||||AURIS_AIR_MIX_SERVO_TARG_D|Engine|Air mix servo target pulse, driver|0|8|0|0|||||255|||scalar||21||2019|2017|
+7C4|7CC|41|||||AURIS_AIR_MIX_SERVO_ACT_D|Engine|Air mix servo, actual pulse, d|8|8|0|0|||||255|||scalar||21||2019|2017|
+7C4|7CC|43|||||AURIS_AIR_OUTLET_SERVO_PULSE_D|Climate|Air outlet servo pulse, driver|0|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C4|7CC|43|||||AURIS_AIR_OUTLET_SERVO_ACTU_PULSE_D|Climate|Air outlet servo actual pulse, driver|8|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C4|7CC|44|||||AURIS_AIR_INLET_DAMPER_TARGET_PULSE|Climate|Air inlet damper target pulse|0|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C4|7CC|44|||||AURIS_AIR_INLET_DAMPER_ACTUAL_PULSE|Climate|Air inlet damper actual pulse|8|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7C4|7CC|49|||||AURIS_COMP_SPD|Movement|Compressor speed|0|16|0|0|||||65535|||rpm||21||2019|2017|
+7C4|7CC|4A|||||AURIS_COMP_TGT_SPD|Movement|Compressor, target speed|0|16|0|0|||||65535|||rpm||21||2019|2017|
+7C4|7CC|4B|||||AURIS_EVAP_FIN_THERMISTOR|Climate|Evaporator fin thermistor|0|8|0|0|89.25|255|-29.7|-29.7|59.55|||celsius||21||2019|2014|2016,2017
+7C4|7CC|4C|||||AURIS_EVAP_TARGET_T|Climate|Evaporator target temperature|0|16|0|0||100|-327.68|-327.68|327.67|||scalar||21||2019|2014|2016,2017
+7C4|7CC|53|||||AURIS_REGULATOR_P|Engine|Regulator pressure|0|8|0|0|375105|25500|-456.68|-456.68|3294|||kilopascal||21||2019|2014|2016,2017
+7D0|7D8|62|||||AURIS_PARKING_BRAKE|Control|Parking brake|6|1|0|0|||||1|||offon||21||2019|2014|2016
+7E0|7E8|01|||||AURIS_CALCULATED_LOAD_7E0|Engine|Calculated load|0|8|0|0|100|255|||100|||percent||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_MAF_7E0|Engine|Mass air flow|24|16|0|0||100|||655.35|||gramsPerSecond||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_MAP_7E0|Engine|Manifold absolute pressure|40|8|0|0|||||255|||kilopascal||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_INTAKE_AIR_7E0|Engine|Intake air temperature|48|8|0|0|||-40|-40|215|||celsius||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_ATMOSPHERE_PRESSURE|Engine|Atmospheric pressure|56|8|0|0|||||255|||kilopascal||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_COOLANT_TEMP_7E0|Engine|Coolant temperature|64|8|0|0|||-40|-40|215|||celsius||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_ENGINE_SPEED_7E0|Engine|Engine speed|72|16|0|0||4|||16383.75|||rpm||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_VEHICLE_SPEED_7E0|Movement|Vehicle speed|88|8|0|0|||||255|||kilometersPerHour||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_ENGINE_RUN_TIME|Engine|Engine run time|96|16|0|0|||||65535|||seconds||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_THROTTLE_SENSOR_POSITION|Engine|Throttle sensor position|112|8|0|0|100|255|||100|||percent||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_THROTTLE_SENSOR_VOLT|Engine|Throttle sensor voltage, 1|120|8|0|0|100|255|||100|||percent||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_THROTTLE_SENSOR_2_VOLT|Engine|Throttle sensor voltage, 2|128|8|0|0|100|255|||100|||percent||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_THROTTLE_MOTOR_DUTY|Engine|Throttle motor duty|136|8|0|0|100|255|||100|||percent||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_WARMUP_CYCLES_DTC_CLEARED|Engine|Warm-up cycles since DTCs cleared|152|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_TIME_SINCE_DTC_CLEARED|Engine|Time since DTCs cleared|168|16|0|0|||||65535|||minutes||21||2019|2014|2016,2017
+7E0|7E8|01|||||AURIS_BATTERY_VOLTAGE_7E0|Battery|Battery voltage|184|16|0|0||1000|||65.535|||volts||21||2019|2014|2016,2017
+7E0|7E8|03|||||AURIS_SHORT_FT_B1|Engine|Short term fuel trim, bank 1|16|8|0|0|200|256|-100|-100|99.21|||percent||21||2019|2014|2016,2017
+7E0|7E8|03|||||AURIS_LONG_FT_B1|Engine|Long term fuel trim, bank 1|24|8|0|0|200|256|-100|-100|99.21|||percent||21||2019|2014|2016,2017
+7E0|7E8|03|||||AURIS_SHORT_FT_B2|Engine|Short term fuel trim, bank 2|32|8|0|0|200|256|-100|-100|99.21|||percent||21||2019|2014|2016,2017
+7E0|7E8|03|||||AURIS_LONG_FT_B2|Engine|Long term fuel trim, bank 2|40|8|0|0|200|256|-100|-100|99.21|||percent||21||2019|2014|2016,2017
+7E0|7E8|03|||||AURIS_IGN_ADVANCE|Engine|Ignition timing advance|48|8|0|0||2|-64|-64|63.5|||degrees||21||2019|2014|2016,2017
+7E0|7E8|04|||||AURIS_LAMBDA_TARGET|Fuel|Target air-fuel equivalence ratio|0|16|0|0|1.99|65535|||1.99|||scalar||21||2019|2014|2016,2017
+7E0|7E8|04|||||AURIS_AF_LAMBDA_B1S1|Engine|Air-fuel equivalence ratio, bank 1 sensor 1|16|16|0|0|1.99|65535|||1.99|||scalar||21||2019|2014|2016,2017
+7E0|7E8|04|||||AURIS_AFS_V_B1S1|Engine|Air-fuel sensor voltage, bank 1 sensor 1|32|16|0|0|7.99|65535|||7.99|||volts||21||2019|2014|2016,2017
+7E0|7E8|04|||||AURIS_AFS_I_B1S1|Engine|Air-fuel sensor current, bank 1 sensor 1|96|16|0|0||256|-128|-128|127.99|||milliamps||21||2019|2014|2016,2017
+7E0|7E8|04|||||AURIS_O2S_B1S2|Engine|Oxygen sensor voltage, bank 1 sensor 2|144|8|0|0|5|1000|||1.275|||volts||21||2019|2014|2016,2017
+7E0|7E8|05|||||AURIS_CAT_T_B1S1|Engine|Catalyst temperature, bank 1 sensor 1|16|16|0|0||10|-40|-40|6513.5|||celsius||21||2019|2014|2016,2017
+7E0|7E8|05|||||AURIS_CAT_T_B1S2|Engine|Catalyst temperature, bank 1 sensor 2|48|16|0|0||10|-40|-40|6513.5|||celsius||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_MIL|DTCs|MIL|0|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_NUMBER_OF_EMISSION_DTC|DTCs|Number of emission DTC|1|7|0|0|||||127|||scalar||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_COMPLETE_PARTS_MONITOR_AVAIL|DTCs|Complete parts monitor available?|13|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_FUEL_SYSTEM_MONITOR_AVAIL|DTCs|Fuel system monitor available?|14|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_MISFIRE_MONITOR_AVAIL|DTCs|Misfire monitor available?|15|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_EGR_VVT_MONITOR_AVAIL|DTCs|EGR/VVT monitor available?|16|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_O2S_A_FS_HEATER_MONITOR_AVAIL|DTCs|O2S heater monitor available?|17|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_O2S_A_FS_MONITOR_AVAIL|DTCs|O2S monitor available?|18|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_A_C_MONITOR_AVAIL|DTCs|A/C monitor available?|19|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_2ND_AIR_MONITOR_AVAIL|DTCs|2nd air monitor available?|20|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_EVAP_MONITOR_AVAIL|DTCs|EVAP monitor available?|21|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_HEATED_CATALYST_MONITOR_AVAIL|DTCs|Heated catalyst monitor available?|22|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_CATALYST_MONITOR_AVAIL|DTCs|Catalyst monitor available?|23|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_EGR_VVT_MONITOR_INCMPL|DTCs|EGR/VVT monitor incomplete?|24|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_O2S_A_FS_HEATER_MONITOR_INCMPL|DTCs|O2S heater monitor incomplete?|25|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_O2S_A_FS_MONITOR_INCMPL|DTCs|O2S monitor incomplete?|26|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_A_C_MONITOR_INCMPL|DTCs|A/C monitor incomplete?|27|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_2ND_AIR_MONITOR_INCMPL|DTCs|2nd air monitor incomplete?|28|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_EVAP_MONITOR_ICMPL|DTCs|EVAP monitor_icmpl|29|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_HEATED_CATALYST_MONITOR_INCMPL|DTCs|Heated catalyst monitor incomplete?|30|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_CATALYST_MONITOR_INCMPL|DTCs|Catalyst monitor incomplete?|31|1|0|0|||||1|||noyes||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_MILON_RUN_DISTANCE|DTCs|MIL ON run distance|48|16|0|0|||||65535|||kilometers||21||2019|2014|2016,2017
+7E0|7E8|06|||||AURIS_RUNNING_TIME_FROM_MIL_ON|DTCs|Running time from MIL ON|64|16|0|0|||||65535|||minutes||21||2019|2014|2016,2017
+7E0|7E8|24|||||AURIS_COMMUNICATION_WITH_HV|Climate|Communication with HV|2|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7E0|7E8|24|||||AURIS_COMMUNICATION_WITH_BRAKE|Control|Communication with brake|4|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7E0|7E8|24|||||AURIS_COMM_WITH_AIR_CONDITIONER|Climate|Communication with air conditioner|5|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7E0|7E8|24|||||AURIS_COMM_WITH_VALVEMATIC_COMM|Climate|Communication with valvematic|6|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_POWER_STEERING_SIGNAL|Control|Power steering|4|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_STOP_LIGHT_SWITCH|Lights|Stop light|5|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_CRUISE_CONTROL_LIVE_BRAKE_CANCEL_SWITCH|Control|Cruise control live brake cancel|6|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_STARTER_SIGNAL|Control|Starter signal|11|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_STARTER_CONTROL|Control|Starter control|12|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_ELECTRICAL_LOAD_SIGNAL_1|Control|Electrical load signal 1|16|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_ELECTRICAL_LOAD_SIGNAL_2|Control|Electrical load signal 2|17|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_P_RANGE|Control|Shift SW status, parking|24|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_R_RANGE|Control|Shift SW status, reverse|25|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_N_RANGE|Control|Shift SW status, neutral|26|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SHIFT_SW_STATUS_D_RANGE|Control|Shift SW status, drive|27|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SPORTS_MODE_SELECTION_SW|Control|Sports mode selection|32|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SPORTS_SHIFT_UP_SW|Control|Sports shift up|33|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_SPORTS_SHIFT_DOWN_SW|Control|Sports shift down|34|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_PATTERN_SWITCH_PWR_M|Control|Pattern switch|42|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_NEUTRAL_POSITION_SW_SIGNAL|Control|Neutral position|53|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_TC_TERMINAL|Control|TC|61|1|0|0|||||1|||scalar||21||2019|2014|2016,2017
+7E0|7E8|25|||||AURIS_A_C_COMPRESSOR|Control|A/C compressor|64|1|0|0|||||1|||offon||21||2019|2014|2016,2017
+7E0|7E8|28||2010|||AURIS_ODO|Trips|Odometer|0|24|0|0|||||16777215||16777215|kilometers||21||2019|2014|2016
+7E0|7E8|37|||||AURIS_INITIAL_ECT|Engine|Initial engine coolant temperature|0|8|0|0|531|850|-40|-40|119.3|||scalar||21||2019|2017|
+7E0|7E8|37|||||AURIS_INITIAL_IAT|Engine|Initial intake air temperature|8|8|0|0|5|8|-40|-40|119|||celsius||21||2019|2017|
+7E0|7E8|37|||||AURIS_KNOCK_CORRECT_LEARN|Engine|Knock correct learn value|16|16|0|0||32|-1024|-1024|1023|||degrees||21||2019|2017|
+7E0|7E8|37|||||AURIS_KNOCK_ADJUST_7E0|Engine|Knock adjust|32|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21||2019|2017|
+7E0|7E8|37|||||AURIS_KNOCK_FEEDBACK_7E0|Engine|Knock feedback|48|16|0|0|2048|65535|-1024|-1024|1024|||degrees||21||2019|2017|
+7E0|7E8|37|||||AURIS_EVAP_PURGE_FLOW|Engine|Evaporative purge flow|64|16|0|0|25|4096|||399.99|||percent||21||2019|2017|
+7E0|7E8|37|||||AURIS_IG_OFF_ELAPSED_TIME|Engine|IG OFF elapsed time|80|16|0|0|10||||655350|||minutes||21||2019|2017|
+7E0|7E8|37|||||AURIS_DIST_BATT_CABLE|Engine|Dist battery cable disconnect|96|16|0|0|||||65535|||kilometers||21||2019|2017|
+7E0|7E8|37|||||AURIS_IMMOBILIZER_ON|Engine|Immobilizer communication on|120|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|37|||||AURIS_FUEL_CUT_7E0|Fuel|Fuel cut|121|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|37|||||AURIS_CLOSED_THROTTLE_POS_ON|Engine|Closed throttle position switch on|125|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|37|||||AURIS_FC_TAU_ON|Engine|Fuel cut TAU on|127|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_ACIS_VSV_ON|Engine|Acoustic control induction system vacuum switching valve on|3|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_EVAP_PURGE_VSV_ON|Engine|Evaporative purge vacuum switching valve on|11|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_FUEL_PMP_SPD_STAT_ON|Fuel|Fuel pump/speed status on|14|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_VARIABLE_VLV_TIM_1_ON|Engine|Variable valve timing control status 1 on|22|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_TQ_CONV_TE1_ON|Transmission|Torque converter and TE1 on|30|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_ELEC_FAN_MOTOR_ON|Engine|Electric fan motor on|34|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_ACC_RELAY_ON|Engine|Accessory relay on|46|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|39|||||AURIS_STARTER_RELAY_ON|Engine|Starter relay on|47|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|3A|||||AURIS_VALVEMATIC_TGT_ANG|Engine|Valvematic, target angle|0|16|0|0|5|512|||639.9|||degrees||21||2019|2017|
+7E0|7E8|3A|||||AURIS_PURGE_CUT_VSV_DUTY|Engine|Purge cut vacuum switching valve duty|16|16|0|0|25|4096|||399.9|||percent||21||2019|2017|
+7E0|7E8|3A|||||AURIS_F_HEATER_DUTY_B1S1|Engine|A/F heater duty bank 1 sensor 1|32|16|0|0|25|4096|||399.9|||percent||21||2019|2017|
+7E0|7E8|3A|||||AURIS_O2_HEATER_CURR_VAL|Engine|O2 heater current val bank 1 sensor 2|48|16|0|0||13107|||4.999|||amps||21||2019|2017|
+7E0|7E8|3A|||||AURIS_O2_HEATER_B1S2|Engine|O2 heater b1s2_active|68|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|3C|||||AURIS_INJ_VOL_CYL_1|Engine|Injection volume per 10 injections, cylinder 1|0|16|0|0||32000000|||0.002|||liters||21||2019|2017|
+7E0|7E8|3C|||||AURIS_INJ_DUR_CYL_1|Engine|Injection duration for cylinder 1|16|16|0|0||1000|||65.535|||milliseconds||21||2019|2017|
+7E0|7E8|3C|||||AURIS_TOT_FT_1|Engine|Total fuel trim, bank 1|32|8|0|0|100|256|-50|-50|49.6|||percent||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_SENS_OPEN_1|Engine|Throttle sensor open position 1|0|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_SENS_OPEN_2|Engine|Throttle sensor open position 2|8|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACCEL_FULLY_CLOSE_1|Movement|Accelerator fully close learn 1|16|8|0|0|125|256|||124.5|||degrees||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACCEL_FULLY_CLOSE_2|Movement|Accelerator fully close learn 2|24|8|0|0|125|256|||124.5|||degrees||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_POS_COMMAND|Engine|Throttle position command|32|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACCEL_POS|Movement|Accelerator position|40|16|0|0|25|4096|||399.9|||percent||21||2019|2017|
+7E0|7E8|41|||||AURIS_BM_V|Battery|+BM voltage|56|16|0|0|5|4096|||79.998|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACCEL_SENS_OUT_1|Movement|Accelerator sensor out, number 1|72|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACCEL_SENS_OUT_2|Movement|Accelerator sensor out, number 2|80|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_POS_NUMBER_1|Engine|Throttle position, number 1|88|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_POS_NUMBER_2|Engine|Throttle position, number 2|96|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_REQUIRE_POS|Engine|Throttle require position|104|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_FULLY_CLOSE|Engine|Throttle fully close learn|112|8|0|0|5|256|||4.98|||volts||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_MOTOR_DUTY_OPEN|Engine|Throttle motor duty, open|120|8|0|0|||||255|||percent||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_MOTOR_DUTY_CLOSE|Engine|Throttle motor duty, close|128|8|0|0|||||255|||percent||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_MOTOR|Engine|Throttle motor current|136|8|0|0|5|64|||19.9|||amps||21||2019|2017|
+7E0|7E8|41|||||AURIS_SYSTEM_GUARD_ON|Engine|System guard on|144|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|41|||||AURIS_OPEN_SIDE_ON|Engine|Open side malfunction on|145|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACTUATOR_POWER_SUP_ON|Engine|Actuator power supply on|146|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|41|||||AURIS_ACCEL_IDLE_POS_ON|Movement|Accelerator idle position on|148|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|41|||||AURIS_THROTTLE_IDLE_POS_ON|Engine|Throttle idle position on|149|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|44|||||AURIS_VARIABLE_VLV_TIM_AIM_1|Engine|Variable valve timing aim angle 1|0|16|0|0|1333|218450|||399|||percent||21||2019|2017|
+7E0|7E8|44|||||AURIS_VARIABLE_VLV_TIM_OIL_1|Engine|Variable valve timing oil control valve duty 1|16|16|0|0|0.0061020829||||399|||percent||21||2019|2017|
+7E0|7E8|44|||||AURIS_VARIABLE_VLV_TIM_1|Engine|Variable valve timing change angle 1|32|16|0|0|0.0097642481||||639|||degrees||21||2019|2017|
+7E0|7E8|45|||||AURIS_MISFIRE_RPM_7E0|Engine|Misfire RPM|8|8|0|0|25||||6375|||rpm||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_MISFIRE_LOAD_7E0|Engine.Misfires|Misfire load|16|8|0|0|4|256|||3.98|||scalar||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_CYL1_MISFIRE_CNT|Engine.Misfires|Cylinder #1 misfire count|24|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_CYL2_MISFIRE_CNT|Engine.Misfires|Cylinder #2 misfire count|32|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_CYL3_MISFIRE_CNT|Engine.Misfires|Cylinder #3 misfire count|40|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_CYL4_MISFIRE_CNT|Engine.Misfires|Cylinder #4 misfire count|48|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+"""
+
+    private const val C1 = """
+7E0|7E8|45|||||AURIS_ALL_CYLINDERS_MISFIRE_CNT|Engine.Misfires|All cylinders misfire count|56|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_IGNITION_TRIG_CNT|Control|Ignition trigger count|64|16|0|0|||||65535|||scalar||21||2019|2014|2016,2017
+7E0|7E8|45|||||AURIS_MISFIRE_MARGIN_7E0|Engine.Misfires|Misfire margin|80|8|0|0|||-128|-128|127|||percent||21||2019|2014|2016,2017
+7E0|7E8|47|||||AURIS_EGR_STEP_POSITION|Engine|Exhaust gas recirculation step position|0|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|49|||||AURIS_REQ_ENG_TQ|Engine|Requested engine torque|0|16|0|0||4|||16383|||scalar||21||2019|2017|
+7E0|7E8|49|||||AURIS_HIGH_V_TGT_RPM|Movement|High voltage, target engine speed|16|8|0|0|25||||6375|||rpm||21||2019|2017|
+7E0|7E8|49|||||AURIS_ACT_ENG_TQ|Engine|Actual engine torque|24|16|0|0|||-32768|-32768|32767|||newtonMeters||21||2019|2017|
+7E0|7E8|49|||||AURIS_ENG_RUN_TIME_UP_255|Engine|Engine run time, up to 255 sec. only|40|8|0|0|||||255|||seconds||21||2019|2017|
+7E0|7E8|49|||||AURIS_REQ_ENG_RUN_TIME|Engine|Request engine run time|48|8|0|0||10|||25.5|||seconds||21||2019|2017|
+7E0|7E8|49|||||AURIS_JUDGE_TIME_ENG_IGN|Engine|Judge time engine ignition|56|8|0|0||10|||25.5|||seconds||21||2019|2017|
+7E0|7E8|49|||||AURIS_JUDGE_TIME_ENG|Engine|Judge time engine output|64|8|0|0||10|||25.5|||seconds||21||2019|2017|
+7E0|7E8|49|||||AURIS_IDLE_SPD_CTRL_L_S|Engine|Idle speed control learning value, l/s|72|16|0|0|0.0012206912||||79.99|||scalar||21||2019|2017|
+7E0|7E8|49|||||AURIS_ENG_INDEPENDENT_CTRL|Engine|Engine independent control|88|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|49|||||AURIS_REQ_WARM_UP|Engine|Request warm-up|89|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|49|||||AURIS_RACING_OPERATION|Engine|Racing operation|90|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|49|||||AURIS_ENG_INDEPENDENT|Engine|Engine independent|91|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|49|||||AURIS_F_C_ENG_STOP_REQ|Engine|Fuel cut for engine stop request|92|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|49|||||AURIS_IDLE_SPD_CTRL|Engine|Idle speed control learning|93|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|54|||||AURIS_RPM_CYL_1|Movement|Engine speed of cylinder 1|0|16|0|0|25|32|||51199||51199|rpm||21||2019|2017|
+7E0|7E8|54|||||AURIS_RPM_CYL_2|Movement|Engine speed of cylinder 2|16|16|0|0|25|32|||51199||51199|rpm||21||2019|2017|
+7E0|7E8|54|||||AURIS_RPM_CYL_3|Movement|Engine speed of cylinder 3|32|16|0|0|25|32|||51199||51199|rpm||21||2019|2017|
+7E0|7E8|54|||||AURIS_RPM_CYL_4|Movement|Engine speed of cylinder 4|48|16|0|0|25|32|||51199||51199|rpm||21||2019|2017|
+7E0|7E8|54|||||AURIS_AV_RPM_ALL_CYL|Movement|Average engine speed of all cylinders|64|16|0|0|25|32|||51199||51199|rpm||21||2019|2017|
+7E0|7E8|C1|||||AURIS_CYLINDER_NUMBER|Engine|Cylinder number|104|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|C1|||||AURIS_DESTINATION|Engine|Destination|120|8|0|0|||||255|||scalar||21||2019|2014|2016,2017
+7E0|7E8|C1|||||AURIS_MODEL_YEAR|Engine|Model year|128|8|0|0|||1900|1900|2155|||scalar||21||2019|2014|2016,2017
+7E0|7E8|E1|||||AURIS_CODES_INCLUDE|Engine|Codes, include history|0|8|0|0|||||255|||scalar||21||2019|2017|
+7E0|7E8|E3|||||AURIS_CHECK_MODE_ON|Engine|Check mode on|0|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|E3|||||AURIS_SPD_TEST_RESULT|Engine|Vehicle speed sensor test result, incomplete|2|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|E3|||||AURIS_MIS_TEST_RESULT|Engine|Misfire test result, incomplete|5|1|0|0|||||1|||scalar||21||2019|2017|
+7E0|7E8|E3|||||AURIS_OXS1_FS2_TEST_RESULT|Engine|OXS1, A/FS2 test result, incomplete|7|1|0|0|||||1|||offon||21||2019|2017|
+7E0|7E8|E3|||||AURIS_F_TEST_RESULTS_1|Engine|A/F test results 1, incomplete|15|1|0|0|||||1|||scalar||21||2019|2017|
 """
 }

@@ -9,12 +9,16 @@ import io.carreader.core.obd2.LiveValue
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.vin.Manufacturer
 import io.carreader.core.vin.Vin
+import io.carreader.core.vin.VinModelYear
 
 /** What we know about the car when choosing and driving a brand module. */
 data class VehicleContext(
     val vin: Vin?,
     val manufacturer: Manufacturer?,
-    /** Model year if known (user input or decoded); brand modules may pick variants with it. */
+    /**
+     * Model year, when the VIN carries it for this manufacturer ([BrandModule.vinCarriesModelYear]); null when not
+     * known. Brand modules use it to apply the model-year filters of their tables.
+     */
     val modelYear: Int? = null,
     val canBus: Boolean,
     /** The diagnostic bus uses 29-bit CAN identifiers (ISO 15765-4 protocols 7 and 9). */
@@ -64,6 +68,41 @@ interface DataItem {
     val did: Int
     val service: Int get() = DataServices.READ_DATA_BY_IDENTIFIER
     fun decode(data: ByteArray): LiveValue
+
+    /** How well the table row behind this item is known to describe the connected car. */
+    val fit: DataFit get() = DataFit.MATCHED
+
+    /** The model whose table the row comes from ("Toyota Camry"), for the texts of [fit]; null when there is none. */
+    val origin: String? get() = null
+}
+
+/**
+ * How well a table row is known to describe the connected car. Community tables are written per model and model
+ * year, and the app often knows neither: a row decoded for another model can show a plausible, wrong number, so
+ * every item says where it stands and the UI lists the unverified ones apart.
+ */
+enum class DataFit {
+    /** From the table of this car's model, and not marked unverified for its model year. */
+    MATCHED,
+
+    /** The model is not known, but two or more model tables of the brand define the value identically and none differently. */
+    COMMON,
+
+    /** The model is not known and only one model's table has the value ([DataItem.origin]). */
+    SINGLE_MODEL,
+
+    /** The model is not known and the brand's tables decode these bits differently: at most one variant is right. */
+    MODEL_CONFLICT,
+
+    /** The source marks the row as not verified for this car's model year. */
+    YEAR_UNVERIFIED,
+
+    /** The row applies to, or is verified for, some model years only, and this car's model year is not known. */
+    YEAR_UNKNOWN,
+    ;
+
+    /** The row can be shown as a value of this car without a caveat. */
+    val verified: Boolean get() = this == MATCHED || this == COMMON
 }
 
 /** Result of interrogating one ECU. */
@@ -93,6 +132,12 @@ interface BrandModule {
     val displayName: String
 
     fun supports(vehicle: VehicleContext): Boolean
+
+    /**
+     * Whether position 10 of [vin] is the model year for this brand. True by default only for North American
+     * VINs, where the law requires it; a brand whose VINs carry it everywhere overrides this.
+     */
+    fun vinCarriesModelYear(vin: Vin): Boolean = VinModelYear.northAmerican(vin)
 
     /** ECUs to probe for this vehicle, most important first. */
     fun ecus(vehicle: VehicleContext): List<EcuDescriptor>

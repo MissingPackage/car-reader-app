@@ -100,7 +100,7 @@ class MileageEndToEndTest {
 
     @Test
     fun unknownModelUsesOnlySharedRows() = runTest {
-        val ids = VagCounters.sources(
+        val ids = VagBrandModule().counterCatalog.sources(
             io.carreader.core.brand.VehicleContext(vin = null, manufacturer = null, canBus = true),
         ).map { it.id }
         assertTrue(ids.isNotEmpty())

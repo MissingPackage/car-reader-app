@@ -45,6 +45,7 @@ import io.carreader.core.uds.ExtendedSessions
 import io.carreader.core.uds.SessionTrackingUdsClient
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.vin.Vin
+import io.carreader.core.vin.VinModelYear
 import io.carreader.core.vin.WmiResolver
 import io.carreader.core.vin.WmiTable
 import kotlinx.coroutines.CancellationException
@@ -131,6 +132,19 @@ class DefaultVehicleSession(
         info("disconnected")
     }
 
+    /**
+     * The model year from VIN position 10, only where that position is known to hold it: for the brand's VINs
+     * when a module serves the car, else for North American VINs. A year that would not fit the measured bus is
+     * left unknown.
+     */
+    private fun modelYear(vin: Vin?, brand: BrandModule?, canBus: Boolean): Int? {
+        if (vin == null) return null
+        val carried = brand?.takeIf { it.supports(VehicleContext(vin, wmi.resolve(vin), canBus = canBus)) }
+            ?.vinCarriesModelYear(vin) ?: VinModelYear.northAmerican(vin)
+        if (!carried) return null
+        return VinModelYear.decode(vin, canBus, VinModelYear.yearOf(clock(), notBefore = BUILD_YEAR))
+    }
+
     override suspend fun identify(): VehicleSummary {
         val id = runCatchingNonCancel { obd.identification() } ?: VehicleIdentification(vin = null)
         val vin = Vin.parseOrNull(id.vin)
@@ -138,12 +152,13 @@ class DefaultVehicleSession(
         val bus = rawLink.busProtocol
         // A short, silent listen: is the connector on a production bus or behind a gateway? Nothing is transmitted.
         val obdBus = if (bus?.isCan == true) runCatchingNonCancel { rawLink.listen(CanBus.HS_CAN) } else null
-        val context = VehicleContext(
+        val unknownYear = VehicleContext(
             vin, manufacturer, modelYear = null, canBus = bus?.isCan == true, extendedCan = bus?.extendedId == true,
             adapterBuses = rawLink.adapterInfo?.canBuses ?: setOf(CanBus.HS_CAN),
             obdBus = obdBus,
         )
-        val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(context)
+        val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(unknownYear)
+        val context = unknownYear.copy(modelYear = modelYear(vin, brand, unknownYear.canBus))
         val voltage = guardContext.batteryVoltage()
         return VehicleSummary(id, context, brand, voltage).also { summary = it }
     }
@@ -330,6 +345,9 @@ class DefaultVehicleSession(
 
     private companion object {
         const val MAX_EMPTY_ROUNDS = 5
+
+        /** The year this code was written: the phone's clock cannot be earlier, whatever it says. */
+        const val BUILD_YEAR = 2026
     }
 
     private fun info(text: String) = traffic.record(TrafficEntry(clock(), Direction.INFO, text))

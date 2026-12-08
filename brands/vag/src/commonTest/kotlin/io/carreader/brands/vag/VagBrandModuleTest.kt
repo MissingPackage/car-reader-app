@@ -1,12 +1,13 @@
 package io.carreader.brands.vag
 
 import io.carreader.brands.vag.data.ObdbAudiQ5
-import io.carreader.brands.vag.data.ObdbSignalTable
 import io.carreader.brands.vag.data.ObdbVolkswagenPassat
 import io.carreader.core.brand.BrandRegistry
+import io.carreader.core.brand.DataFit
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.ScaledDataItem
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.brand.obdb.ObdbSignalTable
 import io.carreader.core.uds.DefaultUdsClient
 import io.carreader.core.vin.Manufacturer
 import io.carreader.core.vin.Vin
@@ -56,8 +57,8 @@ class VagBrandModuleTest {
 
     @Test
     fun obdbTablesParseAndMapToKnownEcus() {
-        val passatSignals = ObdbSignalTable.parse(ObdbVolkswagenPassat.chunks, "p")
-        val q5Signals = ObdbSignalTable.parse(ObdbAudiQ5.chunks, "q")
+        val passatSignals = ObdbSignalTable.parse(ObdbVolkswagenPassat)
+        val q5Signals = ObdbSignalTable.parse(ObdbAudiQ5)
         assertEquals(ObdbVolkswagenPassat.SIGNAL_COUNT, passatSignals.size)
         assertEquals(ObdbAudiQ5.SIGNAL_COUNT, q5Signals.size)
         val headers = VagEcus.all.map { it.address.requestId }.toSet()
@@ -83,6 +84,30 @@ class VagBrandModuleTest {
         assertEquals(any.size, any.map { it.key }.toSet().size)
         assertTrue(vag.dataItems(VagEcus.GATEWAY, passat).isNotEmpty())
         assertTrue(vag.dataItems(VagEcus.AIRBAG, passat).isEmpty())
+    }
+
+    @Test
+    fun everyItemSaysHowWellItFitsTheCar() {
+        val engine = VagEcus.ENGINE
+        // Known model and year: the model's own rows count as this car's, unless the source has not verified them
+        // for that year.
+        val known = vag.dataItems(engine, passat.copy(modelYear = 2018))
+        assertTrue(known.all { it.fit == DataFit.MATCHED || it.fit == DataFit.YEAR_UNVERIFIED }, known.groupBy { it.fit }.keys.toString())
+        assertTrue(known.any { it.fit == DataFit.MATCHED })
+        // Known model, year not known: year-dependent rows say so.
+        val noYear = vag.dataItems(engine, passat)
+        assertTrue(noYear.all { it.fit == DataFit.MATCHED || it.fit == DataFit.YEAR_UNKNOWN })
+        // A group car with no table of its own: only what both tables agree on counts as verified.
+        val other = vag.dataItems(engine, unknownVag.copy(modelYear = 2018))
+        assertTrue(other.any { it.fit == DataFit.COMMON })
+        assertTrue(other.any { it.fit == DataFit.SINGLE_MODEL })
+        assertTrue(other.none { it.fit == DataFit.MATCHED })
+        assertTrue(other.filter { it.fit == DataFit.SINGLE_MODEL }.all { it.origin == "Volkswagen Passat" || it.origin == "Audi Q5" })
+    }
+
+    @Test
+    fun modelYearComesFromTheVinForTheWholeGroup() {
+        assertTrue(vag.vinCarriesModelYear(Vin("WVWZZZ3CZJE123456")))
     }
 
     @Test

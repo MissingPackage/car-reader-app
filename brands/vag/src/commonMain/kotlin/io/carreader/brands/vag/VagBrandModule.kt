@@ -1,23 +1,27 @@
 package io.carreader.brands.vag
 
-import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.GenericDtcText
 import io.carreader.core.brand.IdFormat
 import io.carreader.core.brand.IdentificationDid
-import io.carreader.core.brand.UdsBrandModule
 import io.carreader.core.brand.VehicleContext
-import io.carreader.core.mileage.CounterCatalog
+import io.carreader.core.brand.obdb.ObdbBrandModule
+import io.carreader.core.brand.obdb.ObdbCounterEntry
+import io.carreader.core.brand.obdb.ObdbTable
+import io.carreader.core.vin.Vin
 
 /**
  * Volkswagen group (VW, Audi, Skoda, Seat, Cupra) on UDS over 11-bit CAN: MQB and MLB-evo cars, e.g.
  * Passat B8 (2015+) and Q5 FY (2017+). Older cars (Passat B6/B7, Q5 8R) reach most modules only through
  * KWP2000 over VW TP2.0, which ELM327 adapters cannot do; [scanNotes] says so when it looks like that case.
  *
+ * Measurements and counters come from the bundled OBDb tables through the shared [ObdbBrandModule]: the table of
+ * the car's model when VIN positions 7-8 name a Passat or a Q5 ([VagData.modelOf]), both tables merged otherwise.
+ *
  * The UI can force this module for any car through [io.carreader.core.brand.BrandRegistry.byId] ("vag").
  */
-class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : UdsBrandModule(genericText) {
+class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(VagData.tables, genericText) {
     override val id: String = ID
     override val displayName: String = "Volkswagen Group (VW, Audi, Skoda, Seat, Cupra)"
 
@@ -28,7 +32,12 @@ class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : UdsBran
         return wmi in VAG_WMIS
     }
 
-    override fun ecuCatalog(vehicle: VehicleContext): List<EcuDescriptor> = VagEcus.all
+    override fun units(vehicle: VehicleContext): List<EcuDescriptor> = VagEcus.all
+
+    override fun modelTables(vehicle: VehicleContext): List<ObdbTable>? = VagData.modelOf(vehicle).tables
+
+    /** The group writes the model year in VIN position 10 for every market. */
+    override fun vinCarriesModelYear(vin: Vin): Boolean = true
 
     override val identificationDids: List<IdentificationDid> = listOf(
         IdentificationDid("Part number", 0xF187),
@@ -41,10 +50,11 @@ class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : UdsBran
         IdentificationDid("Coding", 0x0600, IdFormat.HEX),
     )
 
-    override val counterCatalog: CounterCatalog get() = VagCounters
+    override val counterEntries: List<ObdbCounterEntry> get() = VagCounters.entries
 
-    override fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> =
-        VagData.itemsFor(ecu.address.requestId, vehicle)
+    override val commonCountersOnly: Boolean = true
+
+    override fun counterNotes(vehicle: VehicleContext): List<String> = listOf(VagCounters.SNAPSHOT_NOTE, VagCounters.UNITS_NOTE)
 
     override fun absentNote(ecu: EcuDescriptor): String? =
         if (ecu.address.requestId == VagEcus.GATEWAY.address.requestId) TP20_NOTE else null

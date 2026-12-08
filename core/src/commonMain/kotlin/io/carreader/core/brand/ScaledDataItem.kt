@@ -118,6 +118,8 @@ class ScaledDataItem(
     val source: String? = null,
     /** Read service: UDS 0x22 (2-byte [did]) or KWP2000 0x21 (1-byte local identifier). */
     override val service: Int = DataServices.READ_DATA_BY_IDENTIFIER,
+    override val fit: DataFit = DataFit.MATCHED,
+    override val origin: String? = null,
 ) : DataItem {
     init {
         require(service == DataServices.READ_DATA_BY_IDENTIFIER || service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER) {
@@ -160,6 +162,10 @@ class ScaledDataItem(
             else -> LiveValue(key, name, value, unit, number)
         }
     }
+
+    /** The same row under another name or with another standing; everything that decodes the value is kept. */
+    fun with(name: String = this.name, fit: DataFit = this.fit, origin: String? = this.origin): ScaledDataItem =
+        ScaledDataItem(key, name, did, format, group, requiredSession, source, service, fit, origin)
 
     override fun toString(): String = "ScaledDataItem($key, service=${service.toString(16)}, did=${did.toString(16)})"
 }

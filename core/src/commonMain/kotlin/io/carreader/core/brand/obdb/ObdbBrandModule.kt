@@ -28,6 +28,16 @@ abstract class ObdbBrandModule(
     /** Units to probe on this car, most important first; empty when the car's bus cannot reach them. */
     protected abstract fun units(vehicle: VehicleContext): List<EcuDescriptor>
 
+    /**
+     * The tables of this car's own model, when the brand can tell the model (usually from the VIN's model code);
+     * null when it cannot. With a known model only its tables are used and their rows count as this car's; with
+     * null all tables are merged and every row says how far they agree ([io.carreader.core.brand.DataFit]).
+     */
+    protected open fun modelTables(vehicle: VehicleContext): List<ObdbTable>? = null
+
+    /** For an unknown model, offer a counter only when two model tables or more have its row. */
+    protected open val commonCountersOnly: Boolean = false
+
     /** Mileage and operating-time counters, in the order the analyzer should prefer them. */
     protected open val counterEntries: List<ObdbCounterEntry> = emptyList()
 
@@ -55,7 +65,7 @@ abstract class ObdbBrandModule(
 
     override fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> {
         if (units(vehicle).none { it.address == ecu.address }) return emptyList()
-        return catalog.dataItems(ecu, vehicle)
+        return catalog.dataItems(ecu, vehicle, modelTables(vehicle))
     }
 
     override val counterCatalog: CounterCatalog by lazy {
@@ -65,7 +75,8 @@ abstract class ObdbBrandModule(
                 val probed = units.map { it.address.requestId }.toSet()
                 // Same id on another bus or extended address is another unit: offer only the entries of probed units.
                 val entries = counterEntries.filter { entry -> units.any { it.address == entry.ecu.address } }
-                return catalog.counterSources(id, entries, probed, vehicle) + extraCounterSources(vehicle, probed)
+                return catalog.counterSources(id, entries, probed, vehicle, modelTables(vehicle), commonCountersOnly) +
+                    extraCounterSources(vehicle, probed)
             }
 
             override fun notes(vehicle: VehicleContext): List<String> = counterNotes(vehicle)

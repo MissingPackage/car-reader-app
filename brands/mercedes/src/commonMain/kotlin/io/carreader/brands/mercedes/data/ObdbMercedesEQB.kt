@@ -3,8 +3,9 @@
 // Licensed CC BY-SA 4.0, derived from OBDb (https://github.com/OBDb). See brands/mercedes/ATTRIBUTION.md.
 // Changes from the source: Mode 22 and 21 signals only; 37 signals flagged "dbg", 0 signals
 // needing a non-default, non-extended session and 0 on unsupported addressing left out; fields
-// flattened to one line per signal, 29-bit ids written in full.
-// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc
+// flattened to one line per signal, 29-bit ids written in full. 18 of the 18 kept signals carry
+// a "dbgfilter": model years OBDb has not verified them for (columns dyFrom, dyTo, dyYears).
+// Columns: hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax|dyFrom|dyTo|dyYears
 package io.carreader.brands.mercedes.data
 
 import io.carreader.core.brand.obdb.ObdbTable
@@ -17,23 +18,23 @@ internal object ObdbMercedesEQB : ObdbTable {
     override val chunks: Array<String> get() = arrayOf(C0)
 
     private const val C0 = """
-7E2|7EA|2001|||||EQB_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||EQB_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||EQB_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2001|||||EQB_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22
-7E2|7EA|2002|||||EQB_LON_ACC|Orientation|Longitudinal acceleration|0|16|1|0||627.6||-52.21|52.21|||gravity||22
-7E2|7EA|2002|||||EQB_LAT_ACC|Orientation|Lateral acceleration|24|16|1|0||627.6||-52.21|52.21|||gravity||22
-7E2|7EA|2002|||||EQB_YAW_RATE|Orientation|Yaw rate|48|16|1|0|34.97|10000||-114|114|||degrees||22
-7E2|7EA|2002|||||EQB_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0|1000|10000||-3276|3276|||degrees||22
-7E2|7EA|2002|||||EQB_MASTER_BREAK_CYLINDER_PRESSURE|Engine|Master break cylinder pressure|96|16|1|0|153|10000||-500|500|||bars||22
-7E2|7EA|2002|||||EQB_VACUUM_BREAK_PRESSURE|Engine|Vacuum break pressure|144|16|0|0||1000|||65|||bars||22
-7E5||2005|||||EQB_AUX_V|Battery|Auxiliary battery voltage|0|8|0|0|25.9|255|||25.9|||volts||22
-7E5||2526|||||EQB_HV_COOLANT_T|Battery|HV battery coolant temperature|0|16|1|0|1250|10000|||100|||celsius||22
-7E5||6050|||||EQB_HV_SOC|Battery|HV battery state of charge|0|16|0|0||100|||100|||percent||22
-7E5||6053|||||EQB_HV_A|Battery|HV battery amperage|0|16|1|0||10||-3276.8|3276.7|||amps||22
-7E5||6071|||||EQB_CNVRTR_REQ_V|Battery|DC converter requested voltage|0|16|0|0|250|10000|||1638.375|||volts||22
-7E5||6075|||||EQB_HV_V|Battery|HV battery voltage|0|16|0|0|25|1000|||1638.375|||volts||22
-7E5||6502|||||EQB_HV_RANGE|Trips|HV battery remaining distance|0|32|0|0|||||1000|||kilometers||22
-7E5||6504|||||EQB_SERVICE_DIST|Engine|Distance to next service|0|16|0|0|||||65535|||kilometers||22
+7E2|7EA|2001|||||EQB_FL_VSS|Movement|Front left wheel speed|0|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2026|2022|
+7E2|7EA|2001|||||EQB_FR_VSS|Movement|Front right wheel speed|16|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2026|2022|
+7E2|7EA|2001|||||EQB_RL_VSS|Movement|Rear left wheel speed|32|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2026|2022|
+7E2|7EA|2001|||||EQB_RR_VSS|Movement|Rear right wheel speed|48|16|0|0||100|||655.34||655.34|kilometersPerHour||22||2026|2022|
+7E2|7EA|2002|||||EQB_LON_ACC|Orientation|Longitudinal acceleration|0|16|1|0||627.6||-52.21|52.21|||gravity||22||2026|2022|
+7E2|7EA|2002|||||EQB_LAT_ACC|Orientation|Lateral acceleration|24|16|1|0||627.6||-52.21|52.21|||gravity||22||2026|2022|
+7E2|7EA|2002|||||EQB_YAW_RATE|Orientation|Yaw rate|48|16|1|0|34.97|10000||-114|114|||degrees||22||2026|2022|
+7E2|7EA|2002|||||EQB_STEER_ANGLE|Control|Steering wheel angle|72|16|1|0|1000|10000||-3276|3276|||degrees||22||2026|2022|
+7E2|7EA|2002|||||EQB_MASTER_BREAK_CYLINDER_PRESSURE|Engine|Master break cylinder pressure|96|16|1|0|153|10000||-500|500|||bars||22||2026|2022|
+7E2|7EA|2002|||||EQB_VACUUM_BREAK_PRESSURE|Engine|Vacuum break pressure|144|16|0|0||1000|||65|||bars||22||2026|2022|
+7E5||2005|||||EQB_AUX_V|Battery|Auxiliary battery voltage|0|8|0|0|25.9|255|||25.9|||volts||22||2025|2023|
+7E5||2526|||||EQB_HV_COOLANT_T|Battery|HV battery coolant temperature|0|16|1|0|1250|10000|||100|||celsius||22||2025|2023|
+7E5||6050|||||EQB_HV_SOC|Battery|HV battery state of charge|0|16|0|0||100|||100|||percent||22||2025|2023|
+7E5||6053|||||EQB_HV_A|Battery|HV battery amperage|0|16|1|0||10||-3276.8|3276.7|||amps||22||2025|2023|
+7E5||6071|||||EQB_CNVRTR_REQ_V|Battery|DC converter requested voltage|0|16|0|0|250|10000|||1638.375|||volts||22||2025|2023|
+7E5||6075|||||EQB_HV_V|Battery|HV battery voltage|0|16|0|0|25|1000|||1638.375|||volts||22||2025|2023|
+7E5||6502|||||EQB_HV_RANGE|Trips|HV battery remaining distance|0|32|0|0|||||1000|||kilometers||22||2025|2023|
+7E5||6504|||||EQB_SERVICE_DIST|Engine|Distance to next service|0|16|0|0|||||65535|||kilometers||22||2025|2023|
 """
 }
