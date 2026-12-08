@@ -7,6 +7,8 @@ import io.carreader.brands.stellantis.data.ObdbPeugeot308
 import io.carreader.brands.stellantis.data.ObdbPeugeot3008
 import io.carreader.brands.stellantis.data.ObdbPeugeotE208
 import io.carreader.core.brand.BrandRegistry
+import io.carreader.core.link.BusActivity
+import io.carreader.core.link.CanBus
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.obdb.ObdbSignalTable
@@ -20,9 +22,11 @@ import kotlin.test.assertTrue
 class StellantisBrandModuleTest {
     private val module = StellantisBrandModule()
 
-    private fun car(vin: String, extended: Boolean = false, can: Boolean = true): VehicleContext {
+    /** [traffic]: frames heard unasked on pins 6/14 (0 = behind a gateway), null = the bus was not listened to. */
+    private fun car(vin: String, extended: Boolean = false, can: Boolean = true, traffic: Int? = null): VehicleContext {
         val v = Vin(vin)
-        return VehicleContext(v, WmiTable.resolve(v), canBus = can, extendedCan = extended)
+        val heard = traffic?.let { BusActivity(CanBus.HS_CAN, 500_000, it, if (it > 0) setOf(0x0C1, 0x1A0) else emptySet(), 300) }
+        return VehicleContext(v, WmiTable.resolve(v), canBus = can, extendedCan = extended, obdBus = heard)
     }
 
     @Test
@@ -40,9 +44,33 @@ class StellantisBrandModuleTest {
     fun platformFollowsBusAndVin() {
         assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("VF3LBHNSZNS123456")).map { it.id })
         assertEquals(listOf(StellantisPlatformId.FCA), module.platformsFor(car("ZFA3340000P712345", extended = true)).map { it.id })
-        // A European FCA brand on 11-bit CAN: a PSA-based model (Jeep Avenger, Fiat 600), not certain.
-        assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("ZACNJABB0LPL12345")).map { it.id })
-        assertFalse(module.choosePlatforms(car("ZACNJABB0LPL12345")).certain)
+        // A European FCA brand whose OBD protocol is 11-bit: the FCA units are asked on their 29-bit ids (reserved
+        // for diagnostics, the driver switches the identifier length), whatever the bus carries.
+        for (traffic in listOf(null, 0, 40)) {
+            val fca = module.ecus(car("ZFA31200003123456", traffic = traffic)).filter { it.address.extendedId }
+            assertEquals(FcaPlatform.extended, fca, "traffic $traffic")
+        }
+        // PSA ids go to such a car only when the connector was heard to be behind a gateway (a PSA-based model:
+        // Jeep Avenger, Fiat 600), never onto a bus with the car's own traffic, and never without listening first.
+        assertEquals(listOf(StellantisPlatformId.FCA, StellantisPlatformId.PSA), module.platformsFor(car("ZACNJABB0LPL12345", traffic = 0)).map { it.id })
+        assertEquals(listOf(StellantisPlatformId.FCA), module.platformsFor(car("ZACNJABB0LPL12345", traffic = 40)).map { it.id })
+        assertEquals(listOf(StellantisPlatformId.FCA), module.platformsFor(car("ZACNJABB0LPL12345")).map { it.id })
+        assertFalse(module.choosePlatforms(car("ZACNJABB0LPL12345", traffic = 0)).certain)
+        for (traffic in listOf(null, 40)) {
+            val sent = module.ecus(car("ZFA31200003123456", traffic = traffic)).map { it.address.requestId }
+            assertTrue(sent.none { it in PsaPlatform.all.map { u -> u.address.requestId } }, "PSA ids with traffic $traffic: $sent")
+        }
+        // Opel since 2017: PSA-platform and General Motors-platform cars share the WMI, so the bus decides.
+        assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("W0VBD6EA5MG123456", traffic = 0)).map { it.id })
+        assertTrue(module.ecus(car("W0VBD6EA5MG123456", traffic = 40)).isEmpty())
+        assertTrue(module.ecus(car("W0VBD6EA5MG123456")).isEmpty())
+        assertEquals(
+            listOf(StellantisBrandModule.PRODUCTION_BUS_NOTE),
+            module.scanNotes(car("W0VBD6EA5MG123456", traffic = 40), emptyList()),
+        )
+        assertEquals(listOf(StellantisBrandModule.NOT_LISTENED_NOTE), module.scanNotes(car("W0VBD6EA5MG123456"), emptyList()))
+        // A PSA-brand car is PSA whatever was heard.
+        assertEquals(listOf(StellantisPlatformId.PSA), module.platformsFor(car("VF3LBHNSZNS123456", traffic = 40)).map { it.id })
         // North America: FCA 11-bit units only, never PSA ids on that bus.
         for (vin in listOf("1C4HJXEN5LW123456", "1C6JJTBG0LL123456", "3C4NJDCB5LT123456")) {
             val choice = module.choosePlatforms(car(vin))

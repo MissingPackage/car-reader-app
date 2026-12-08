@@ -120,7 +120,11 @@ object ElmResponseParser {
      * 11-bit line has an odd number of hex digits (3 + 2 per byte), a 29-bit line an even one (8 + 2 per byte).
      */
     fun parseMonitored(line: String): CanFrame? {
-        val hex = line.filter { it != ' ' }
+        // "<DATA ERROR" marks a frame that is not in ISO 15765 format (broadcast traffic never is): it was still
+        // received correctly, so it counts. "<RX ERROR" is a reception error and does not.
+        val marker = line.indexOf('<')
+        if (marker >= 0 && !line.substring(marker).uppercase().contains("DATA ERROR")) return null
+        val hex = (if (marker >= 0) line.substring(0, marker) else line).filter { it != ' ' }
         return parseCan(hex, extended = hex.length % 2 == 0)
     }
 

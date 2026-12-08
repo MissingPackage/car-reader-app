@@ -7,6 +7,7 @@ import io.carreader.core.log.RingTrafficLog
 import io.carreader.core.session.ConnectionState
 import io.carreader.core.session.DefaultVehicleSession
 import io.carreader.sim.Scenarios
+import io.carreader.sim.SimAdapterProfile
 import io.carreader.sim.SimScenario
 import io.carreader.sim.SimTransport
 import io.carreader.sim.StellantisScenarios
@@ -19,8 +20,10 @@ import kotlin.test.assertTrue
 
 /** The whole stack as the app wires it, over simulated Stellantis cars. */
 class StellantisSessionTest {
-    private fun session(scenario: SimScenario) = DefaultVehicleSession(
-        transport = SimTransport(scenario),
+    private fun session(scenario: SimScenario) = sessionOn(SimTransport(scenario))
+
+    private fun sessionOn(transport: SimTransport) = DefaultVehicleSession(
+        transport = transport,
         brands = BrandRegistry(listOf(VagBrandModule(), StellantisBrandModule())),
         policy = ClearOnlyPolicy { false },
         confirmation = { _, _ -> false },
@@ -145,15 +148,59 @@ class StellantisSessionTest {
     }
 
     @Test
-    fun europeanFiatOnElevenBitIsProbedAsPsaWithoutBlamingTheGateway() = runTest {
-        val s = session(Scenarios.genericPetrol())
+    fun europeanFiatBehindAGatewayIsAskedOnBothPlatforms() = runTest {
+        // Fiat VIN, 11-bit OBD protocol, no unasked traffic on pins 6/14: the connector is behind a gateway, so the
+        // FCA 29-bit units and the PSA units (a PSA-based model) are both asked. Nothing answers in this scenario.
+        val transport = SimTransport(Scenarios.genericPetrol())
+        val s = sessionOn(transport)
         s.connect()
         val summary = s.identify()
         assertEquals("stellantis", summary.brand?.id)
+        assertEquals(true, summary.context.obdBusIsolated)
         val reports = s.scanEcus().toList()
-        assertTrue(reports.all { it.ecu.address.requestId in 0x6A0..0x7FF && it.ecu.code != "7E0" }, "codes: ${reports.map { it.ecu.code }}")
+        assertEquals(FcaPlatform.extended.map { it.code } + PsaPlatform.all.map { it.code }, reports.map { it.ecu.code })
+        assertEquals(0, transport.idCollisions)
         // An older FCA-platform car: its units are unknown, so the silence is not blamed on a gateway alone.
         assertEquals(listOf(StellantisBrandModule.UNKNOWN_UNITS_NOTE), s.scanNotes(reports))
+    }
+
+    @Test
+    fun fiatOnAProductionBusGetsNoPsaIdAndItsUnitsAreFoundOn29Bit() = runTest {
+        for (adapter in listOf(SimAdapterProfile.SIMULATOR, SimAdapterProfile.OBDLINK_MX, SimAdapterProfile.CLONE_V21, SimAdapterProfile.CLONE_V15)) {
+            val transport = SimTransport(StellantisScenarios.fiatPandaOnProductionBus(adapter))
+            val s = sessionOn(transport)
+            assertTrue(s.connect() is ConnectionState.Connected, adapter.ati)
+            val summary = s.identify()
+            assertEquals("stellantis", summary.brand?.id)
+            assertEquals(false, summary.context.obdBusIsolated, "the car's own traffic was heard (${adapter.ati})")
+            val reports = s.scanEcus().toList()
+            // The OBD protocol is 11-bit, the body computer is found on its 29-bit id all the same.
+            assertEquals(listOf("40"), reports.filter { it.present }.map { it.ecu.code }, adapter.ati)
+            assertTrue(reports.first { it.ecu.code == "40" }.dtcs.any { it.code == "B1A01" })
+            assertTrue(s.scanNotes(reports).isEmpty(), "notes: ${s.scanNotes(reports)}")
+            s.readCounters().toList()
+            // No PSA request id, nor any other id the car uses for its own messages, was put on its bus.
+            val psa = PsaPlatform.all.map { it.address.requestId }.toSet()
+            assertTrue(transport.transmissions.none { it.second in psa }, "PSA ids sent: ${transport.transmissions}")
+            assertEquals(0, transport.idCollisions, adapter.ati)
+            // Standard OBD-II still works after the 29-bit requests: the adapter is back on the 11-bit preset.
+            assertTrue(s.readDtcs(io.carreader.core.obd2.DtcSource.STORED).any { it.code == "P0135" })
+            s.disconnect()
+            assertEquals(io.carreader.core.link.BusProtocol.CAN_11_500, transport.adapterProtocol, adapter.ati)
+        }
+    }
+
+    @Test
+    fun gmPlatformOpelWithAStellantisEraVinGetsNoBrandId() = runTest {
+        val transport = SimTransport(StellantisScenarios.opelAstraKOnProductionBus())
+        val s = sessionOn(transport)
+        s.connect()
+        assertEquals("stellantis", s.identify().brand?.id)
+        val reports = s.scanEcus().toList()
+        assertTrue(reports.isEmpty(), "probed: ${reports.map { it.ecu.code }}")
+        assertEquals(0, transport.idCollisions)
+        assertTrue(transport.transmissions.all { it.second in setOf(0x7DF, 0x7E0) }, "sent: ${transport.transmissions}")
+        assertEquals(listOf(StellantisBrandModule.PRODUCTION_BUS_NOTE), s.scanNotes(reports))
     }
 
     @Test

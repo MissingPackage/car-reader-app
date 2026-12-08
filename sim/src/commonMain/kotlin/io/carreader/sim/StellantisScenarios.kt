@@ -134,6 +134,57 @@ object StellantisScenarios {
         )
     }
 
+    /**
+     * A Fiat Panda (type 312) as this app expects many European FCA cars to be, for the cases that matter when the
+     * platform is guessed wrong: the OBD-II protocol is 11-bit (engine at 7E0), the body computer answers UDS on
+     * its 29-bit id on the same bus, and the connector sits directly on the car's bus, which carries its own
+     * traffic. Two of the broadcast identifiers are the ones the PSA platform uses as request ids (6A8, 752): a
+     * tester that sends PSA requests here collides with them ([SimTransport.idCollisions]). Synthetic: built to
+     * test that foreign ids are never sent onto a production bus, not from a recording of a real Panda.
+     */
+    fun fiatPandaOnProductionBus(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR): SimScenario {
+        val vin = "ZFA31200003123456"
+        val vehicle = SimVehicleState(fuelLevelPercent = 48.0, ambientC = 14.0, odometerKm = 88_410)
+        val signals = LiveSignals(vehicle, diesel = false)
+        val bcm = ComposedEcu(
+            "Body computer", 0x18DA40F1, 0x18DAF140,
+            listOf(
+                UdsEcu(
+                    dids = ids("51998765", "MARELLI", "BCM-312", "BCM", vin),
+                    extraDids = mapOf(0x1004 to { bytesOf((signals.moduleVolts / 0.16).roundToInt().coerceIn(0, 255)) }),
+                    dtcs = listOf(SimUdsDtc("B1A01", 0x13, 0x28)),
+                ),
+            ),
+            answersObdFunctional = false,
+        )
+        return SimScenario(
+            name = "Fiat Panda (2016), connector on the car's bus",
+            description = "OBD-II on CAN 11-bit 500k, body computer on its 29-bit id; the bus carries the car's own traffic",
+            protocol = BusProtocol.CAN_11_500, adapter = adapter,
+            ecus = listOf(obdEngine(0x7E0, 0x7E8, signals, vin, stored = listOf("P0135"), calibration = "55263624 A1"), bcm),
+            vehicle = vehicle, signals = signals,
+            backgroundTraffic = mapOf(SimBus.HS_CAN to listOf(0x0C1, 0x1A0, 0x380, 0x6A8, 0x752)),
+        )
+    }
+
+    /**
+     * An Opel Astra K (General Motors platform, WMI W0V like the PSA-platform Opels): OBD-II only, the connector
+     * on the car's high-speed bus with its own traffic. Synthetic, same purpose as [fiatPandaOnProductionBus].
+     */
+    fun opelAstraKOnProductionBus(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR): SimScenario {
+        val vin = "W0VBD6EA5HG123456"
+        val vehicle = SimVehicleState(fuelLevelPercent = 55.0, ambientC = 10.0, odometerKm = 121_300)
+        val signals = LiveSignals(vehicle, diesel = false)
+        return SimScenario(
+            name = "Opel Astra K (2017), connector on the car's bus",
+            description = "General Motors platform with a Stellantis-era Opel VIN: OBD-II answers, the bus carries the car's own traffic",
+            protocol = BusProtocol.CAN_11_500, adapter = adapter,
+            ecus = listOf(obdEngine(0x7E0, 0x7E8, signals, vin, stored = emptyList(), calibration = "55490016")),
+            vehicle = vehicle, signals = signals,
+            backgroundTraffic = mapOf(SimBus.HS_CAN to listOf(0x0C9, 0x1E9, 0x3D1, 0x6A8, 0x752)),
+        )
+    }
+
     // --- builders ----------------------------------------------------------------------------------
 
     private fun obdEngine(request: Int, response: Int, signals: SignalSource, vin: String, stored: List<String>, calibration: String): SimEcu =

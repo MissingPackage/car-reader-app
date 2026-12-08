@@ -14,12 +14,9 @@ import io.carreader.core.mileage.CounterCatalog
 
 /**
  * Stellantis group: Fiat, Abarth, Alfa Romeo, Lancia, Jeep (FCA architecture) and Peugeot, Citroën, DS,
- * Opel/Vauxhall (PSA architecture), read-only over UDS. The platform is chosen per car:
- * - a 29-bit CAN bus means the FCA architecture;
- * - an 11-bit bus with a PSA-group VIN means the PSA architecture;
- * - an 11-bit bus with a North American VIN means FCA units on 11-bit CAN (Jeep Wrangler, Grand Cherokee);
- * - an 11-bit bus with another FCA-brand VIN means a PSA-based model (Jeep Avenger, Fiat 600, Lancia Ypsilon),
- *   probed as PSA; see [choosePlatforms].
+ * Opel/Vauxhall (PSA architecture), read-only over UDS. The platform is chosen per car from the VIN and from what
+ * a silent listen on the diagnostic bus showed, never from the VIN's brand alone: a request id of one platform is
+ * not sent onto a production bus of the other. See [choosePlatforms].
  *
  * Secure gateway: FCA fitted a Secure Gateway Module to most vehicles from model year 2018 (basic reads
  * pass, clearing DTCs and active tests need an authenticated tool); recent PSA-platform cars have a
@@ -41,33 +38,51 @@ class StellantisBrandModule(
         val wmi = vehicle.vin?.wmi
         if (wmi in GM_ERA_OPEL_WMIS) return false
         vehicle.manufacturer?.let { return it.groupId == ID }
-        return wmi != null && (wmi in PSA_WMIS || wmi in FCA_WMIS)
+        return wmi != null && (wmi in PSA_WMIS || wmi in SHARED_PLATFORM_WMIS || wmi in FCA_WMIS)
     }
 
     /** The platforms to probe and whether the choice is certain (decides how a silent scan is explained). */
     data class PlatformChoice(val platforms: List<StellantisPlatform>, val certain: Boolean)
 
     /**
-     * - 29-bit bus: FCA (PSA cars diagnose on 11-bit CAN);
-     * - PSA-group WMI: PSA;
-     * - North American WMI (1-5...): FCA on 11-bit CAN only. PSA request ids are never sent there: on those
-     *   cars the OBD port can sit on a production bus, where foreign ids are not harmless;
-     * - other FCA-brand WMI on 11-bit CAN: PSA (recent PSA-based Fiat, Jeep, Lancia, Alfa Romeo models), not
-     *   certain: older FCA-platform cars on 11-bit CAN use addresses no source names;
-     * - no VIN on 11-bit CAN: none. Without the VIN the platform cannot be told, and each platform's ids could
-     *   land on the other's production bus; [scanNotes] says so.
+     * Which platform's request ids are sent to this car. Two kinds of id need different care:
+     * - FCA 29-bit ids (18DA..F1) are in the identifier range ISO 15765 reserves for diagnostics: safe on any bus;
+     * - PSA ids (6A8, 752...) and the North American FCA 11-bit body ids are ordinary 11-bit identifiers. On a
+     *   production bus another unit may use the same identifier for its own messages, so they are sent only where
+     *   the car is known to be of that platform, or where the connector was measured to be behind a gateway
+     *   ([VehicleContext.obdBusIsolated]: no unasked traffic on pins 6/14), where only the gateway hears them.
+     *
+     * The rules:
+     * - PSA-brand WMI: PSA, certain (these cars reach the connector through the BSI or a gateway);
+     * - North American WMI: FCA only;
+     * - 29-bit OBD bus: FCA;
+     * - other FCA-brand WMI (European Fiat, Alfa Romeo, Lancia, Jeep): the FCA 29-bit units always, and the PSA
+     *   units too when the connector is behind a gateway (the PSA-based Jeep Avenger, Fiat 600, Lancia Ypsilon
+     *   all are). On a bus with unasked traffic no PSA id is sent;
+     * - Opel/Vauxhall since 2017 (W0V): PSA-platform models and the last General Motors-platform ones share the
+     *   WMI, so PSA ids are sent only behind a gateway;
+     * - no VIN on 11-bit CAN: none. Without the VIN the platform cannot be told; [scanNotes] says so.
      */
     fun choosePlatforms(vehicle: VehicleContext): PlatformChoice {
         if (!vehicle.canBus) return PlatformChoice(emptyList(), true)
         val wmi = vehicle.vin?.wmi
+        val psaWhenIsolated = if (vehicle.obdBusIsolated) listOf(StellantisPlatformId.PSA) else emptyList()
         val (wanted, certain) = when {
+            wmi != null && wmi in PSA_WMIS -> listOf(StellantisPlatformId.PSA) to true
+            wmi != null && wmi.first() in NORTH_AMERICA -> listOf(StellantisPlatformId.FCA) to true
             vehicle.extendedCan -> listOf(StellantisPlatformId.FCA) to true
             wmi == null -> emptyList<StellantisPlatformId>() to false
-            wmi in PSA_WMIS -> listOf(StellantisPlatformId.PSA) to true
-            wmi.first() in NORTH_AMERICA -> listOf(StellantisPlatformId.FCA) to true
-            else -> listOf(StellantisPlatformId.PSA) to false
+            wmi in SHARED_PLATFORM_WMIS -> psaWhenIsolated to false
+            else -> (listOf(StellantisPlatformId.FCA) + psaWhenIsolated) to false
         }
         return PlatformChoice(platforms.filter { it.id in wanted && it.ecus(vehicle).isNotEmpty() }, certain)
+    }
+
+    /** PSA request ids were held back because pins 6/14 carry unasked traffic (or could not be listened to). */
+    fun psaHeldBack(vehicle: VehicleContext): Boolean {
+        val wmi = vehicle.vin?.wmi ?: return false
+        if (!vehicle.canBus || vehicle.extendedCan || vehicle.obdBusIsolated) return false
+        return wmi !in PSA_WMIS && wmi.first() !in NORTH_AMERICA
     }
 
     /** Platforms worth probing for this car, in probing order. */
@@ -89,9 +104,18 @@ class StellantisBrandModule(
         if (!supports(vehicle)) return emptyList()
         val choice = choosePlatforms(vehicle)
         val open = choice.platforms.flatMap { it.openUnits }.toSet()
-        return when (SecureGatewayCheck.assess(reports, open, obdReachable = vehicle.vin != null)) {
+        val held = psaHeldBack(vehicle)
+        val finding = if (choice.platforms.isEmpty()) GatewayFinding.ONLY_OPEN_UNITS_ANSWERED
+        else SecureGatewayCheck.assess(reports, open, obdReachable = vehicle.vin != null)
+        return when (finding) {
             GatewayFinding.ACCESS_DENIED -> listOf(GATEWAY_DENIED_NOTE)
-            GatewayFinding.ONLY_OPEN_UNITS_ANSWERED -> listOf(if (choice.certain) GATEWAY_SILENT_NOTE else UNKNOWN_UNITS_NOTE)
+            GatewayFinding.ONLY_OPEN_UNITS_ANSWERED -> listOf(
+                when {
+                    choice.certain -> GATEWAY_SILENT_NOTE
+                    held -> if (vehicle.obdBus == null) NOT_LISTENED_NOTE else PRODUCTION_BUS_NOTE
+                    else -> UNKNOWN_UNITS_NOTE
+                },
+            )
             GatewayFinding.NONE -> emptyList()
         }
     }
@@ -114,14 +138,32 @@ class StellantisBrandModule(
             "Fiat, Alfa Romeo and Lancia platforms use addresses no public source names, and a Secure Gateway can " +
             "also block these requests. Standard OBD-II data above is still valid."
 
+        const val PRODUCTION_BUS_NOTE = "None of the control units this app can safely ask answered. This car's " +
+            "diagnostic connector sits directly on a working CAN bus (the app listened first and heard the car's own " +
+            "messages), so only identifiers reserved for diagnostics were sent: the addresses known for other " +
+            "Stellantis platforms were not tried, because on such a bus they could disturb other units. Older Fiat, " +
+            "Alfa Romeo, Lancia and Opel platforms use addresses no public source names. Standard OBD-II data above " +
+            "is still valid."
+
+        const val NOT_LISTENED_NOTE = "None of the control units this app can safely ask answered. The adapter " +
+            "could not listen to the car's bus, so the app could not tell whether the connector is behind a gateway " +
+            "and sent only identifiers reserved for diagnostics. Standard OBD-II data above is still valid."
+
         const val NO_VIN_NOTE = "The VIN could not be read, so the app cannot tell which Stellantis platform this " +
             "car uses and did not probe its control units. Standard OBD-II data is still available."
 
         const val NO_CAN_NOTE = "This car does not use CAN for diagnostics: Stellantis control units on K-line are " +
             "not supported yet. Standard OBD-II data is still available."
 
-        /** Groupe PSA world manufacturer identifiers (Peugeot, Citroën, DS, Stellantis-era Opel). */
-        val PSA_WMIS: Set<String> = setOf("VF3", "VR3", "VF7", "VR7", "VR1", "VXK", "W0V")
+        /** Groupe PSA world manufacturer identifiers (Peugeot, Citroën, DS): always the PSA architecture. */
+        val PSA_WMIS: Set<String> = setOf("VF3", "VR3", "VF7", "VR7", "VR1", "VXK")
+
+        /**
+         * Opel/Vauxhall since 2017: PSA-platform models (Corsa F, Mokka B, Grandland...) and, by this app's
+         * unconfirmed reading of the WMI, the last General Motors-platform ones (Astra K, Insignia B). The VIN
+         * alone does not say which, so the bus decides ([choosePlatforms]).
+         */
+        val SHARED_PLATFORM_WMIS: Set<String> = setOf("W0V")
 
         /** FCA-brand identifiers (Fiat, Alfa Romeo, Lancia, Maserati, Jeep, Chrysler). */
         val FCA_WMIS: Set<String> = setOf(
