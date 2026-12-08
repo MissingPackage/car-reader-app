@@ -10,6 +10,7 @@ import io.carreader.core.obd2.LiveValue
 import io.carreader.core.uds.FailureTypes
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.NoResponseException
+import io.carreader.core.uds.SessionReason
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.uds.UdsDtcRecord
 import io.carreader.core.uds.UdsSession
@@ -40,8 +41,12 @@ data class IdentificationDid(val label: String, val did: Int, val format: IdForm
  * [ecuCatalog], [identificationDids], [dataCatalog] and optionally [describeManufacturerDtc]; the scan,
  * identification, DTC conversion and data reading algorithms live here.
  *
- * Reads work in the default session; the extended session (0x10 03) is opened only when the ECU refuses a
- * read with "not supported in active session" / "out of range", or when a [ScaledDataItem] requires it.
+ * Reads work in the default session. The extended session (0x10 03) is opened only where there is a stated reason
+ * ([SessionReason]): the unit answered "service / sub-function not supported in the active session" (0x7F, 0x7E),
+ * or the [ScaledDataItem] being read declares that it needs it. "Request out of range" (0x31) and "conditions not
+ * correct" (0x22) are the ordinary answers to an identifier a unit does not have: they never open a session. The
+ * session state belongs to the connection, not to one read ([UdsClient.enterExtendedSession]): a scan hands each
+ * unit back in the default session, and the session does the same when live data or the mileage check ends.
  */
 abstract class UdsBrandModule(
     private val genericText: GenericDtcText = GenericDtcText.Sae,
@@ -126,7 +131,7 @@ abstract class UdsBrandModule(
             emptyList()
         }
         if (state.extended) {
-            try { uds.startSession(address, UdsSession.DEFAULT) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            try { uds.leaveExtendedSession(address) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
         return EcuReport(
             ecu, present = true, identification = identification, dtcs = dtcs,
@@ -140,7 +145,7 @@ abstract class UdsBrandModule(
             return null // a service this module does not send
         }
         val state = ScanState(uds, ecu.address)
-        if ((item as? ScaledDataItem)?.requiredSession == UdsSession.EXTENDED.id) state.enterExtended()
+        if ((item as? ScaledDataItem)?.requiredSession == UdsSession.EXTENDED.id) state.enterExtended(SessionReason.DECLARED_BY_TABLE)
         return try {
             val data = state.withSessionFallback {
                 when (item.service) {
@@ -228,11 +233,11 @@ abstract class UdsBrandModule(
         var accessDenied = false
             private set
 
-        suspend fun enterExtended(): Boolean {
+        suspend fun enterExtended(reason: SessionReason): Boolean {
             if (extended) return true
             if (extendedFailed) return false
             return try {
-                uds.startSession(address, UdsSession.EXTENDED)
+                uds.enterExtendedSession(address, reason)
                 extended = true
                 true
             } catch (e: CancellationException) {
@@ -247,7 +252,7 @@ abstract class UdsBrandModule(
             try {
                 block()
             } catch (e: NegativeResponseException) {
-                if (!extended && e.nrc in SESSION_NRCS && enterExtended()) block() else throw e
+                if (!extended && e.nrc in SESSION_NRCS && enterExtended(SessionReason.REQUESTED_BY_UNIT)) block() else throw e
             }
         } catch (e: NegativeResponseException) {
             if (recordRefusal && e.nrc in ACCESS_DENIED_NRCS) accessDenied = true
@@ -258,7 +263,11 @@ abstract class UdsBrandModule(
     companion object {
         private const val NRC_INVALID_FORMAT = 0x13
         private const val NRC_OUT_OF_RANGE = 0x31
-        private val SESSION_NRCS = setOf(0x7F, 0x7E, 0x31, 0x22)
+        /**
+         * serviceNotSupportedInActiveSession and subFunctionNotSupportedInActiveSession: the only answers by which a
+         * unit says that another session is needed.
+         */
+        private val SESSION_NRCS = setOf(0x7F, 0x7E)
 
         /** ISO 14229-1 securityAccessDenied (0x33) and authenticationRequired (0x34, 2020 edition). */
         val ACCESS_DENIED_NRCS: Set<Int> = setOf(0x33, 0x34)

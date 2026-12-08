@@ -22,6 +22,12 @@ enum class MutationKind(val label: String, val serviceIds: Set<Int>) {
     CLEAR_ECU_DTC("Clear ECU DTCs (UDS/KWP 14)", setOf(0x14)),
     WRITE_DATA("Write data by identifier (UDS 2E)", setOf(0x2E)),
     ROUTINE("Routine control (UDS 31)", setOf(0x31)),
+
+    /**
+     * A change to a non-default read session (UDS 10 03). Not a write, and never approved through
+     * [WriteGuard.execute]: the gate lets it through only with a stated reason ([GatedLink.permitExtendedSession]).
+     */
+    SESSION_CHANGE("Diagnostic session change (UDS 10)", setOf(0x10)),
 }
 
 data class MutationRequest(
@@ -171,6 +177,14 @@ class WriteGuard(
         return results
     }
 
+    internal suspend fun recordSessionChange(target: EcuAddress, reason: String) {
+        val request = MutationRequest(
+            MutationKind.SESSION_CHANGE, target, "0x${target.requestId.toString(16).uppercase()}",
+            "Extended diagnostic session for reading: $reason",
+        )
+        safeAudit(AuditEvent(clock(), request, "session opened"))
+    }
+
     internal suspend fun recordGateDenial(target: EcuAddress, sid: Int) {
         val request = MutationRequest(
             MutationKind.entries.firstOrNull { sid in it.serviceIds } ?: MutationKind.WRITE_DATA,
@@ -197,6 +211,21 @@ class WriteGuard(
  * Implemented explicitly (no delegation) so any new port method must be gated consciously.
  */
 class GatedLink(private val inner: DiagnosticLink, private val guard: WriteGuard) : GatedDiagnosticLink {
+    private val sessionPermits = HashMap<EcuAddress, String>()
+    private val sessionLock = Mutex()
+
+    /**
+     * Lets one request for a non-default read session (`10 03`) through to [target]. A session change writes
+     * nothing, but it changes the unit's state, so the gate passes it only where a stated [reason] exists: the
+     * table row being read declares that it needs the session, or the unit itself answered that the service is
+     * not available in the active session. Each permit is used once and recorded in the audit log.
+     */
+    suspend fun permitExtendedSession(target: EcuAddress, reason: String) {
+        sessionLock.withLock { sessionPermits[target] = reason }
+    }
+
+    private suspend fun takeSessionPermit(target: EcuAddress): String? = sessionLock.withLock { sessionPermits.remove(target) }
+
     override suspend fun initialize() = inner.initialize()
     override val busProtocol get() = inner.busProtocol
     override val adapterInfo get() = inner.adapterInfo
@@ -208,7 +237,17 @@ class GatedLink(private val inner: DiagnosticLink, private val guard: WriteGuard
 
     override suspend fun request(target: EcuAddress, payload: ByteArray, options: RequestOptions): List<EcuResponse> {
         require(payload.isNotEmpty()) { "Empty diagnostic request" }
-        if (!ReadOnlyServices.isReadOnly(payload)) {
+        if (ReadOnlyServices.opensReadSession(payload)) {
+            val reason = takeSessionPermit(target)
+            if (reason == null) {
+                guard.recordGateDenial(target, 0x10)
+                throw GuardDenied(
+                    null,
+                    listOf("Diagnostic session change to 0x${target.requestId.toString(16).uppercase()} without a stated reason"),
+                )
+            }
+            guard.recordSessionChange(target, reason)
+        } else if (!ReadOnlyServices.isReadOnly(payload)) {
             val sid = payload[0].toInt() and 0xFF
             val permit = currentCoroutineContext()[MutationPermit]
             if (permit == null || permit.guard !== guard || !permit.covers(target, sid)) {
@@ -241,22 +280,37 @@ object ReadOnlyServices {
         0x21, // KWP2000 ReadDataByLocalIdentifier
     )
 
-    /** DiagnosticSessionControl sub-functions that only open read sessions (suppress-response bit masked). */
-    private val readSessions = setOf(
+    /** DiagnosticSessionControl sub-functions that go back to the default session: what a unit does by itself after a few seconds. */
+    private val defaultSessions = setOf(
         0x01, // UDS default
-        0x03, // UDS extended
         0x81, // KWP2000 default diagnostic mode [VERIFY against ISO 14230-3 before KWP support]
+    )
+
+    /** Sub-functions that open a session in which more can be read (and nothing else is asked for). */
+    private val extendedReadSessions = setOf(
+        0x03, // UDS extended
         0x89, // KWP2000 VAG extended diagnostic mode [VERIFY]
     )
 
+    /**
+     * Requests that pass the gate with no permit at all: reads, and the return to the default session. Opening a
+     * non-default session is not in this list ([opensReadSession]).
+     */
     fun isReadOnly(payload: ByteArray): Boolean {
         val sid = payload[0].toInt() and 0xFF
         if (sid in readServices) return true
         if (sid == 0x10 && payload.size >= 2) {
             val sub = payload[1].toInt() and 0xFF
             // UDS sub-functions use bit 7 as suppressPosRspMsgIndicationBit; KWP modes use the whole byte.
-            return sub in readSessions || (sub and 0x7F) in setOf(0x01, 0x03)
+            return sub in defaultSessions || (sub and 0x7F) == 0x01
         }
         return false
+    }
+
+    /** `10 03` and its equivalents: allowed only with a session permit ([GatedLink.permitExtendedSession]). */
+    fun opensReadSession(payload: ByteArray): Boolean {
+        if (payload.size < 2 || (payload[0].toInt() and 0xFF) != 0x10) return false
+        val sub = payload[1].toInt() and 0xFF
+        return sub in extendedReadSessions || (sub and 0x7F) == 0x03
     }
 }

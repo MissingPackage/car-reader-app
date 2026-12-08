@@ -5,6 +5,15 @@ import io.carreader.core.link.EcuAddress
 /** UDS diagnostic sessions (ISO 14229-1 0x10). Programming (0x02) is intentionally absent: no flashing. */
 enum class UdsSession(val id: Int) { DEFAULT(0x01), EXTENDED(0x03) }
 
+/** Why the extended session is opened on a unit: the only two reasons this app accepts. */
+enum class SessionReason(val text: String) {
+    /** The table row being read says it is answered in the extended session only. */
+    DECLARED_BY_TABLE("the data row declares it"),
+
+    /** The unit answered 0x7F or 0x7E: service or sub-function not supported in the active session. */
+    REQUESTED_BY_UNIT("the unit answered that the active session does not allow the read"),
+}
+
 /** A raw UDS DTC record from ReadDTCInformation 0x19 sub-function 0x02. */
 data class UdsDtcRecord(val dtc: Int, val status: Int) {
     /** High 16 bits as SAE J2012 code ("P0301"), low byte = failure type. */
@@ -47,6 +56,18 @@ object Nrc {
  */
 interface UdsClient {
     suspend fun startSession(target: EcuAddress, session: UdsSession)
+
+    /**
+     * Opens the extended session on [target] for [reason]. Clients that track sessions ([SessionTrackingUdsClient])
+     * send `10 03` only when the unit is not in that session already; a plain client sends it every time.
+     */
+    suspend fun enterExtendedSession(target: EcuAddress, reason: SessionReason) = startSession(target, UdsSession.EXTENDED)
+
+    /**
+     * Hands [target] back in the default session. Tracking clients send `10 01` only to a unit they opened the
+     * extended session on.
+     */
+    suspend fun leaveExtendedSession(target: EcuAddress) = startSession(target, UdsSession.DEFAULT)
 
     suspend fun testerPresent(target: EcuAddress)
 

@@ -10,7 +10,6 @@ import io.carreader.core.transport.TransportException
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.NoResponseException
 import io.carreader.core.uds.UdsClient
-import io.carreader.core.uds.UdsSession
 import io.carreader.core.brand.EcuProtocol
 import io.carreader.core.uds.UdsTimeoutAdjustable
 import kotlinx.coroutines.CancellationException
@@ -75,9 +74,10 @@ class CounterReader(
                 }
             }
         }
-        // Reads may have opened the extended session (0x10 03); hand every unit back in the default one.
+        // Reads may have opened the extended session (0x10 03): those units, and only those when the client tracks
+        // sessions, are handed back in the default one.
         val touched = sources.mapNotNull { it.ecu }.filter { presence[it.address] == true }.distinctBy { it.address }
-        for (ecu in touched) softly { uds.startSession(ecu.address, UdsSession.DEFAULT) }
+        for (ecu in touched) softly { uds.leaveExtendedSession(ecu.address) }
     }
 
     /** Runs [block]; a lost adapter and cancellation propagate, any other failure gives null. */

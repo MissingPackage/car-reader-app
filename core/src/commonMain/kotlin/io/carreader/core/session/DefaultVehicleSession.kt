@@ -41,6 +41,8 @@ import io.carreader.core.transport.Transport
 import io.carreader.core.transport.TransportException
 import io.carreader.core.link.LinkException
 import io.carreader.core.uds.DefaultUdsClient
+import io.carreader.core.uds.ExtendedSessions
+import io.carreader.core.uds.SessionTrackingUdsClient
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.vin.Vin
 import io.carreader.core.vin.WmiResolver
@@ -77,7 +79,11 @@ class DefaultVehicleSession(
     private val guard = WriteGuard(policy, checks, confirmation, audit, clock)
     private val link: GatedLink = GatedLink(rawLink, guard)
     private val obd: Obd2Port = Obd2Service(link)
-    private val uds: UdsClient = DefaultUdsClient(link)
+    /** One session state for the whole connection: scan, live data and mileage check share it. */
+    private val uds = SessionTrackingUdsClient(
+        DefaultUdsClient(link),
+        ExtendedSessions(permit = { target, reason -> link.permitExtendedSession(target, reason.text) }, clock = clock),
+    )
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     override val state: StateFlow<ConnectionState> = _state.asStateFlow()
@@ -113,7 +119,13 @@ class DefaultVehicleSession(
         }
     }
 
+    /** Every unit a brand read put in the extended diagnostic session goes back to the default one. */
+    private suspend fun releaseSessions() {
+        runCatchingNonCancel { uds.leaveAllExtendedSessions() }
+    }
+
     override suspend fun disconnect() {
+        if (_state.value is ConnectionState.Connected) releaseSessions()
         runCatchingNonCancel { rawLink.close() }
         _state.value = ConnectionState.Disconnected
         info("disconnected")
@@ -201,10 +213,15 @@ class DefaultVehicleSession(
     override fun scanEcus(): Flow<EcuReport> = flow {
         val s = currentSummary()
         val brand = s.brand ?: return@flow
-        for (ecu in brand.ecus(s.context)) {
-            val report = runCatchingNonCancel { brand.scan(ecu, uds) }
-                ?: EcuReport(ecu, present = false, error = "Scan failed")
-            emit(report)
+        try {
+            for (ecu in brand.ecus(s.context)) {
+                val report = runCatchingNonCancel { brand.scan(ecu, uds) }
+                    ?: EcuReport(ecu, present = false, error = "Scan failed")
+                emit(report)
+            }
+        } finally {
+            // A scan cancelled in the middle of a unit must not leave it in the extended session.
+            uds.leaveAllExtendedSessions()
         }
     }
 
@@ -220,9 +237,14 @@ class DefaultVehicleSession(
 
     override suspend fun readBrandData(ecu: EcuDescriptor, items: List<DataItem>): List<LiveValue> {
         val brand = currentSummary().brand ?: return emptyList()
-        // Many signals share one DID: read each DID once per refresh.
+        // Many signals share one DID: read each DID once per refresh. Rows that need the extended session open it
+        // once for the unit, and the unit is handed back in the default session when the refresh ends.
         val cached = DidCachingUdsClient(uds)
-        return items.mapNotNull { item -> runCatchingNonCancel { brand.readData(ecu, item, cached) } }
+        return try {
+            items.mapNotNull { item -> runCatchingNonCancel { brand.readData(ecu, item, cached) } }
+        } finally {
+            uds.leaveAllExtendedSessions()
+        }
     }
 
     override suspend fun clearEcuDtcs(ecu: EcuDescriptor) {
@@ -252,6 +274,8 @@ class DefaultVehicleSession(
         } catch (e: Throwable) {
             if (e is TransportException || e.cause is TransportException) markLost(e)
             throw e
+        } finally {
+            if (_state.value is ConnectionState.Connected) uds.leaveAllExtendedSessions()
         }
     }
 

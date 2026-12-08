@@ -54,8 +54,32 @@ class WriteGuardTest {
         val (_, gated) = setup()
         gated.request(EcuAddress.OBD_FUNCTIONAL, byteArrayOf(0x01, 0x0C), RequestOptions())
         gated.request(ecu, byteArrayOf(0x22, 0xF1.toByte(), 0x87.toByte()), RequestOptions())
-        gated.request(ecu, byteArrayOf(0x10, 0x03), RequestOptions())
+        gated.request(ecu, byteArrayOf(0x10, 0x01), RequestOptions()) // back to the default session: always allowed
         assertEquals(3, link.sent.size)
+    }
+
+    @Test
+    fun extendedSessionNeedsAStatedReasonEachTime() = runTest {
+        val (_, gated) = setup()
+        val extended = byteArrayOf(0x10, 0x03)
+        assertFailsWith<GuardDenied> { gated.request(ecu, extended, RequestOptions()) }
+        assertFailsWith<GuardDenied> { gated.request(ecu, byteArrayOf(0x10, 0x83.toByte()), RequestOptions()) }
+        assertTrue(link.sent.isEmpty())
+        assertEquals(listOf("denied at gate", "denied at gate"), audit)
+
+        gated.permitExtendedSession(ecu, "the data row declares it")
+        // The permit is for that unit only...
+        assertFailsWith<GuardDenied> { gated.request(EcuAddress(0x7E0, 0x7E8), extended, RequestOptions()) }
+        gated.request(ecu, extended, RequestOptions())
+        assertEquals(listOf("713:10 03"), link.sent)
+        assertEquals("session opened", audit.last())
+        // ...and for one request.
+        assertFailsWith<GuardDenied> { gated.request(ecu, extended, RequestOptions()) }
+        // A session permit never lets a write or another session through.
+        gated.permitExtendedSession(ecu, "test")
+        assertFailsWith<GuardDenied> { gated.request(ecu, byteArrayOf(0x10, 0x02), RequestOptions()) }
+        assertFailsWith<GuardDenied> { gated.request(ecu, byteArrayOf(0x2E, 0x01, 0x02, 0x03), RequestOptions()) }
+        assertEquals(1, link.sent.size)
     }
 
     @Test

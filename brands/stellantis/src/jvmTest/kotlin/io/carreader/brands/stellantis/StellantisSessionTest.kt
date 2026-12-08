@@ -204,6 +204,28 @@ class StellantisSessionTest {
     }
 
     @Test
+    fun extendedSessionIsOpenedOncePerRefreshAndHandedBack() = runTest {
+        val scenario = StellantisScenarios.fiat500x()
+        val transport = SimTransport(scenario)
+        val s = sessionOn(transport)
+        s.connect(); s.identify()
+        val reports = s.scanEcus().toList()
+        // Units that lack an identification DID answer 0x31: that is not a reason to change their session.
+        assertEquals(0, transport.commands.count { it == "1003" }, "a scan opened the extended session")
+        assertEquals(0, transport.commands.count { it == "1001" })
+
+        val engine = reports.first { it.ecu.code == "10" }.ecu
+        val items = s.brandDataItems(engine).filter { it.did in setOf(0x1000, 0x1003, 0x1955) }
+        assertTrue(items.size >= 3)
+        repeat(2) { s.readBrandData(engine, items) }
+        // Rows that declare the extended session: one 10 03 per refresh for the unit, not one per row, and the
+        // unit is handed back in the default session each time.
+        assertEquals(2, transport.commands.count { it == "1003" }, "commands: ${transport.commands.takeLast(30)}")
+        assertEquals(2, transport.commands.count { it == "1001" })
+        assertEquals(0x01, scenario.behavior<io.carreader.sim.UdsEcu>(0x18DA10F1)!!.session)
+    }
+
+    @Test
     fun gmEraOpelIsNotClaimed() = runTest {
         val s = session(Scenarios.kLineLegacy())
         s.connect()
