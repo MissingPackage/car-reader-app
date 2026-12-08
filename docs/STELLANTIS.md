@@ -95,8 +95,9 @@ Part numbers and serials are made up; DID layouts follow the bundled tables.
 
 - Mileage check (`StellantisCounters`): PSA engine 6A8/D49C, gearbox 6A9/D802 and the e-208 electric units'
   D49C. OBDb verifies these rows for some model years only (`dbgfilter`), which `UNVERIFIED_NOTE` tells the
-  user: where the year is not known they count in the verdict only when a verified value (OBD-II PID A6) bears
-  them out. With no instrument-cluster source there is no dashboard value, so the worst verdict is DIFFERENCES
+  user: where the year is not known they count in the verdict only when the car bears them out (OBD-II PID A6, or
+  the engine and gearbox rows, which are decoded in different ways, giving one value). With no instrument-cluster
+  source there is no dashboard value, so the worst verdict is DIFFERENCES
   (enforced by the analyzer, `VerdictLimit.NO_DASHBOARD`). D49C on engine and electric units is treated as one
   network value (`sharedSignal = "psa.D49C"`): no source says each unit counts for itself.
   The PSA engine is read both at 6A8 and as the OBD-II responder 7E8: `EcuDescriptor.obdResponseId` makes the

@@ -113,6 +113,7 @@ internal object MessageResources {
         "mileage_note_snapshot" to R.string.mileage_note_snapshot,
         "mileage_note_stla_cluster" to R.string.mileage_note_stla_cluster,
         "mileage_note_stla_fca29" to R.string.mileage_note_stla_fca29,
+        "mileage_note_stla_no_units" to R.string.mileage_note_stla_no_units,
         "mileage_note_stla_unverified" to R.string.mileage_note_stla_unverified,
         "mileage_note_toy_cluster" to R.string.mileage_note_toy_cluster,
         "mileage_note_units" to R.string.mileage_note_units,

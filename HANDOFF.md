@@ -4,8 +4,9 @@
 Italian translation, all other repo content in English): phase 1 (standard OBD-II) + read-only phase 2 for the VW
 group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus and Ford (docs/TOYOTA_FORD.md),
 Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check. 0.1.8 fixes the findings of the
-adversarial review of 0.1.3-0.1.7 (one critical, five high, ten medium, thirteen low) and of a second review of
-those fixes (no critical finding; driver state, the record of a clear, the mileage verdict).
+adversarial review of 0.1.3-0.1.7 (one critical, five high, ten medium, thirteen low), of a second review of
+those fixes (no critical finding; driver state, the record of a clear, the mileage verdict) and of a third one of
+the mileage rules alone. The fixes to the third review have not been reviewed again.
 **Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model,
 both written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
 
@@ -23,8 +24,9 @@ both written from the same public sources as the code. docs/TESTING.md lists wha
 - Mileage: "no differences found" needs two independent units besides the reference; copies of one network value
   (Ford DD01, Toyota 0103, PSA D49C) count once and event stamps are no witnesses. "Possible rolled-back odometer"
   is said only against a dashboard value that was read. A value read through a row not verified for the car
-  counts only when it equals a value read through a verified row (`MileageAnalyzer.confirmed`); the screen says
-  what was not counted (`VerdictLimit`). Values are never clamped; a counter's ceiling is its field width.
+  counts only when another value of the car confirms its decoding (`MileageAnalyzer.confirmed`: a verified row
+  with the same value, or an unverified row of another identifier and shape); the reference is a confirmed value
+  where there is one; the screen says what was not counted (`VerdictLimit`). Values are never clamped; a counter's ceiling is its field width.
 - The driver notices an adapter restart before it transmits, keeps the measured protocol across a re-init, never
   sends a non-repeatable request on a bus state it has not just set, and uses the second bus only when the bit
   rate could be read back or heard.
@@ -60,6 +62,10 @@ both written from the same public sources as the code. docs/TESTING.md lists wha
   the PSA-based models share those WMIs and behind a gateway only the gateway hears an id.
 - PSA D49C is treated as one network value on the units that return it; no source says whether each unit counts
   for itself. A real e-208 log with differing values would settle it.
+- A single frame heard during the listen on pins 6/14 counts as traffic and holds every PSA id back; a real log
+  shows whether a gateway ever lets a stray frame through.
+- Toyota 7D2 and 747 have no `obdResponseId`: whether they are the units that answer OBD-II on 7EA / 7EB is not
+  documented, so their values and a PID A6 answer from those ids would count as two units.
 - Cluster (dashboard) and ABS/airbag addresses for PSA and FCA: no public source yet.
 
 ## Next (in order)

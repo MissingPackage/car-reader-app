@@ -51,18 +51,24 @@ the fit of its row for the car (`DataFit`), shown in the app.
 
 The verdict counts independent witnesses: a control unit with a running total of its own. Several values from one
 unit count once. Readings of one network value (`sharedSignal`) that agree with the reference are no witness when
-the reference is the dashboard or that same value, and one witness together otherwise. A mileage recorded at a
-past event is no witness of today's mileage. "No differences found" needs two witnesses besides the reference;
-with fewer the check says "not enough data".
+the reference is the dashboard or that same value, and one witness together otherwise; above the dashboard they
+are one witness together too, unless they differ from each other. A unit's own count and its copy of a network
+value count once. A mileage recorded at a past event is no witness of today's mileage. "No differences found"
+needs two witnesses besides the reference; with fewer the check says "not enough data".
 
 Two more rules keep the verdict honest (`MileageAnalyzer`, `VerdictLimit`):
 
 - "Possible rolled-back odometer" is said only against a dashboard value that was read. Without one, units that
   disagree are marked and the verdict stops at "some values differ", with the reason on screen.
 - A value read through a row that is not verified for the car (`DataFit`) counts only when the car bears the row
-  out: it equals, within the tolerance, a value read through a verified row or a standard PID. Two unverified rows
-  that agree only with each other are not counted (the same wrong unit moves both the same way). What was not
-  counted is said on the row and next to the verdict.
+  out (`MileageAnalyzer.confirmed`): it equals, within the tolerance, a running total read through a verified row
+  or a standard PID, or another unverified running total with a different identifier and a different way from
+  bits to number (24 bits of km against 32 bits of metres: two wrong decodings of different shapes do not meet).
+  Two unverified rows of the same shape, or one identifier on two units, that agree only with each other are not
+  counted. What was not counted is said on the row and next to the verdict.
+- The reference is a confirmed value where there is one (a confirmed cluster row before an unconfirmed one; the
+  highest confirmed total when there is no dashboard), so a mis-decoded row does not become the measure of the
+  others.
 
 - Toyota: engine copy 7E0 LID 28 (km); hybrid control 7D2 DID 1FA6 (0.1 km, Yaris Cross / bZ4X); the "odometer in
   the cluster's unit" kept at DID 0103 by 700, 701, 747 and 7D2 (byte 0 = unit, 1 km / 2 miles, then 24 bits),
@@ -82,7 +88,9 @@ Two more rules keep the verdict honest (`MileageAnalyzer`, `VerdictLimit`):
   So a Ford usually has one independent unit besides the dashboard and gets "not enough data" when everything
   agrees; a rolled-back cluster shows up as "some values differ" (the PCM is above the dashboard). OBDb verifies
   the Ford rows for some model years only and a European Ford VIN does not carry the model year, so on those cars
-  the rows count only where a verified value (PID A6, where the car has it) bears them out. 720 DD01 is a
+  the rows count where the car bears them out: the cluster's 404C (0.1 km) and the DD01 values (whole km) confirm
+  each other, and a PCM total that stands alone above the dashboard is confirmed only by PID A6, where the car has
+  it. 720 DD01 is a
   trip distance in OBDb and is never used.
 
 ## Ford: the second bus on pins 3 and 11

@@ -139,7 +139,7 @@ class StellantisBrandModule(
             "Fiat, Alfa Romeo and Lancia platforms use addresses no public source names, and a Secure Gateway can " +
             "also block these requests. Standard OBD-II data above is still valid."
 
-        const val PRODUCTION_BUS_NOTE = "None of the control units this app can safely ask answered. This car's " +
+        const val PRODUCTION_BUS_NOTE = "No control unit beyond the standard OBD-II ones was read. This car's " +
             "diagnostic connector sits directly on a working CAN bus (the app listened first and heard the car's own " +
             "messages), so only identifiers reserved for diagnostics were sent: the other addresses this app knows " +
             "for Stellantis platforms were not tried, because on such a bus they could disturb other units. Models " +
@@ -152,7 +152,7 @@ class StellantisBrandModule(
             "the adapter cannot listen), so it asked only the engine and transmission units, whose addresses are " +
             "reserved for diagnostics."
 
-        const val NOT_LISTENED_NOTE = "None of the control units this app can safely ask answered. The adapter " +
+        const val NOT_LISTENED_NOTE = "No control unit beyond the standard OBD-II ones was read. The adapter " +
             "could not listen to the car's bus, so the app could not tell whether the connector is behind a gateway " +
             "and sent only identifiers reserved for diagnostics. Standard OBD-II data above is still valid."
 

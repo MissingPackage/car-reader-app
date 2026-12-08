@@ -87,6 +87,24 @@ class MileageEndToEndTest {
     }
 
     @Test
+    fun aRolledBackPassatIsFlaggedInEveryModelYear() = runTest {
+        // OBDb verifies the two cluster rows for 2016, 2018 and 2019 only. In the other years they are unverified,
+        // and on a rolled-back car no other value equals them: they bear each other out (24 bits of km against 32
+        // bits of metres), or the check could clear such a car and never flag it.
+        for (code in listOf('F', 'G', 'H', 'J', 'K', 'L', 'M')) {
+            val (readings, _) = read(Scenarios.passatB8(clusterRollbackKm = 60_000, modelYearCode = code))
+            val check = MileageAnalyzer().analyze(readings)
+            val fits = readings.filter { it.source.role == CounterRole.DASHBOARD && it.status == ReadingStatus.OK }.map { "${it.source.id}=${it.source.fit}" }
+            assertEquals(MileageVerdict.SUSPICIOUS, check.verdict, "model year $code, cluster rows $fits, unconfirmed ${check.unconfirmed.map { it.source.id }}")
+            assertTrue(check.suspiciousUnits >= 2, "model year $code")
+            val honest = MileageAnalyzer().analyze(read(Scenarios.passatB8(modelYearCode = code)).first)
+            assertEquals(MileageVerdict.CONSISTENT, honest.verdict, "model year $code")
+        }
+        val unverifiedYear = read(Scenarios.passatB8(modelYearCode = 'H')).first
+        assertTrue(unverifiedYear.filter { it.source.role == CounterRole.DASHBOARD }.none { it.source.fit.verified }, "2017: both cluster rows are unverified")
+    }
+
+    @Test
     fun q5UsesItsOwnTableAndReportsWhatIsMissing() = runTest {
         val (readings, _) = read(Scenarios.audiQ5())
         assertTrue(readings.none { it.source.id.startsWith("vag.PASSAT_") }, "Q5 must not get Passat rows")

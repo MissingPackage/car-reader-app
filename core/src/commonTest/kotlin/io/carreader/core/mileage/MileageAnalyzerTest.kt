@@ -3,6 +3,8 @@ package io.carreader.core.mileage
 import io.carreader.core.brand.DataFit
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
+import io.carreader.core.brand.ScaledDataItem
+import io.carreader.core.brand.SignalFormat
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.obd2.LiveValue
 import kotlin.test.Test
@@ -272,14 +274,163 @@ class MileageAnalyzerTest {
         assertEquals(MileageVerdict.DIFFERENCES, rolledBack.verdict)
         assertTrue(rolledBack.findings.single() is MileageFinding.TotalAboveDashboard)
 
-        // A "copy" that does not follow the cluster is a stored value after all, and counts as evidence.
+        // Two units return the network value above the dashboard, and the same one: it is still one value (the
+        // unit that sends it on the network, a replaced cluster next to it), so one source and a difference.
         val stale = copies.take(3) + listOf(
             ok(CounterRole.TOTAL, 150_000.0, "abs.DD01", ecuId = "abs2", shared = "net"),
             ok(CounterRole.TOTAL, 150_020.0, "pscm.DD01", ecuId = "pscm2", shared = "net"),
         )
         val check = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 110_000.0, "cluster")) + stale)
-        assertEquals(MileageVerdict.SUSPICIOUS, check.verdict)
+        assertEquals(MileageVerdict.DIFFERENCES, check.verdict)
+        assertEquals(1, check.suspiciousUnits)
         assertEquals(3, check.copies.size)
+        // With a unit that counts for itself above the dashboard as well, there are two sources.
+        val withOwn = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 110_000.0, "cluster")) + stale + ok(CounterRole.TOTAL, 150_010.0, "gearbox.own", ecuId = "gearbox"))
+        assertEquals(MileageVerdict.SUSPICIOUS, withOwn.verdict)
+        assertEquals(2, withOwn.suspiciousUnits)
+        // "Copies" that differ from each other are stored values after all: one source per value.
+        val apart = copies.take(3) + listOf(
+            ok(CounterRole.TOTAL, 150_000.0, "abs.DD01", ecuId = "abs2", shared = "net"),
+            ok(CounterRole.TOTAL, 190_000.0, "pscm.DD01", ecuId = "pscm2", shared = "net"),
+        )
+        assertEquals(MileageVerdict.SUSPICIOUS, analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 110_000.0, "cluster")) + apart).verdict)
+    }
+
+    @Test
+    fun aUnitsOwnCountAndItsCopyOfANetworkValueAreOneSource() {
+        // No dashboard. The gearbox is the reference; the engine returns the network value and, as OBD-II
+        // responder 7E8, its odometer PID. Nothing says the first is not the second: one unit, one witness.
+        val engine = EcuDescriptor("6A8", "Engine", EcuAddress(0x6A8, 0x688), obdResponseId = 0x7E8)
+        val network = CounterSource("engine.D49C", CounterKind.DISTANCE, CounterRole.TOTAL, "Total", CounterOrigin.BrandData(engine, Item("km")), "test", sharedSignal = "net")
+        val readings = listOf(
+            CounterReading(network, "Engine", 120_000.0, ReadingStatus.OK),
+            CounterReading(StandardCounters.odometer, "OBD-II (7E8)", 120_000.4, ReadingStatus.OK),
+            ok(CounterRole.TOTAL, 120_001.0, "gearbox"),
+        )
+        val check = analyzer.analyze(readings)
+        assertEquals("gearbox", check.reference?.source?.id)
+        assertEquals(1, check.independentUnits)
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
+        // The same whichever value happens to be the highest.
+        val other = analyzer.analyze(readings.dropLast(1) + ok(CounterRole.TOTAL, 119_999.0, "gearbox2"))
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, other.verdict)
+    }
+
+    private fun scaled(role: CounterRole, id: String, did: Int, format: SignalFormat, value: Double, ecuId: String = id, fit: DataFit = DataFit.YEAR_UNVERIFIED) = CounterReading(
+        CounterSource(id, CounterKind.DISTANCE, role, id, CounterOrigin.BrandData(ecuFor(ecuId), ScaledDataItem(id, id, did, format, fit = fit)), "test"),
+        "m", value, ReadingStatus.OK,
+    )
+
+    @Test
+    fun twoUnverifiedRowsOfDifferentShapeBearEachOtherOut() {
+        // A cluster whose two totals are both unverified for the model year: 24 bits of km and 32 bits of metres.
+        // Two wrong decodings of different shapes do not meet, so the pair is a dashboard value to rely on.
+        val km24 = SignalFormat(bitLength = 24, unit = "kilometers")
+        val m32 = SignalFormat(bitLength = 32, div = 1000.0, unit = "kilometers")
+        val cluster = listOf(
+            scaled(CounterRole.DASHBOARD, "cluster.hr", 0x22B8, m32, 27_412.38, ecuId = "cluster"),
+            scaled(CounterRole.DASHBOARD, "cluster.odo", 0x2203, km24, 27_412.0, ecuId = "cluster"),
+        )
+        val rolledBack = analyzer.analyze(cluster + ok(CounterRole.TOTAL, 87_409.0, "engine") + ok(CounterRole.TOTAL, 87_412.0, "gearbox"))
+        assertEquals(MileageVerdict.SUSPICIOUS, rolledBack.verdict)
+        assertTrue(rolledBack.unconfirmed.isEmpty() && rolledBack.limits.isEmpty())
+        // One such row alone is not a dashboard value to accuse with.
+        val single = analyzer.analyze(cluster.take(1) + ok(CounterRole.TOTAL, 87_409.0, "engine") + ok(CounterRole.TOTAL, 87_412.0, "gearbox"))
+        assertEquals(MileageVerdict.DIFFERENCES, single.verdict)
+        assertEquals(setOf(VerdictLimit.UNVERIFIED_ROWS), single.limits)
+        // Same shape, or the same identifier on two units: agreement between them proves nothing.
+        val sameShape = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 27_412.0),
+                scaled(CounterRole.TOTAL, "engine.a", 0x295A, km24, 87_409.0), scaled(CounterRole.TOTAL, "gearbox.a", 0x3841, km24, 87_412.0),
+            ),
+        )
+        assertEquals(MileageVerdict.DIFFERENCES, sameShape.verdict)
+        assertEquals(2, sameShape.unconfirmed.size)
+        val sameId = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 27_412.0),
+                scaled(CounterRole.TOTAL, "pcm.DD01", 0xDD01, km24, 87_409.0), scaled(CounterRole.TOTAL, "tcm.DD01", 0xDD01, m32, 87_412.0),
+            ),
+        )
+        assertEquals(MileageVerdict.DIFFERENCES, sameId.verdict)
+    }
+
+    @Test
+    fun theReferenceIsAConfirmedValueWhereThereIsOne() {
+        val doubt = DataFit.SINGLE_MODEL
+        // No dashboard: a mis-decoded total far above three good ones is not the measure of them.
+        val check = analyzer.analyze(
+            listOf(
+                ok(CounterRole.TOTAL, 90_000.0, "a"), ok(CounterRole.TOTAL, 90_010.0, "b"), ok(CounterRole.TOTAL, 89_990.0, "c"),
+                ok(CounterRole.TOTAL, 300_000.0, "odd", fit = doubt),
+            ),
+        )
+        assertEquals("b", check.reference?.source?.id)
+        val finding = check.findings.single() as MileageFinding.TotalsDisagree
+        assertEquals("odd", finding.reading.source.id)
+        assertTrue(finding.deltaKm > 0)
+        assertEquals(MileageVerdict.DIFFERENCES, check.verdict)
+        assertEquals(setOf(VerdictLimit.UNVERIFIED_ROWS), check.limits, "the only difference is on a value that is not counted")
+        // With a dashboard: the cluster's verified value is the reference, not an unverified one listed first.
+        val cluster = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 12_345.0, "cluster.hr", ecuId = "cluster", fit = doubt), ok(CounterRole.DASHBOARD, 90_000.0, "cluster.b", ecuId = "cluster"),
+                ok(CounterRole.TOTAL, 90_000.0, "engine"), ok(CounterRole.TOTAL, 90_010.0, "gearbox"),
+            ),
+        )
+        assertEquals("cluster.b", cluster.reference?.source?.id)
+        assertEquals(90_000.0, cluster.dashboardKm)
+        assertTrue(cluster.findings.single() is MileageFinding.DashboardsDisagree)
+        assertEquals(setOf(VerdictLimit.UNVERIFIED_ROWS), cluster.limits)
+    }
+
+    @Test
+    fun aValueIsNotConfirmedByTheReferenceItAccuses() {
+        // 1 % of 200 000 km is 2000 km: both rows are findings, and neither is "equal" to the dashboard.
+        val doubt = DataFit.YEAR_UNKNOWN
+        val check = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 200_000.0),
+                ok(CounterRole.TOTAL, 202_010.0, "engine", fit = doubt), ok(CounterRole.TOTAL, 202_015.0, "gearbox", fit = doubt),
+            ),
+        )
+        assertEquals(2, check.findings.size)
+        assertEquals(2, check.unconfirmed.size)
+        assertEquals(MileageVerdict.DIFFERENCES, check.verdict)
+    }
+
+    @Test
+    fun aVerifiedEventStampDoesNotBearARowOut() {
+        val doubt = DataFit.YEAR_UNKNOWN
+        val check = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 90_000.0, fit = doubt), ok(CounterRole.EVENT_STAMP, 89_950.0, "tpms"),
+                ok(CounterRole.TOTAL, 90_000.0, "engine", fit = doubt), ok(CounterRole.TOTAL, 90_010.0, "gearbox", fit = doubt),
+            ),
+        )
+        assertEquals(3, check.unconfirmed.size)
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
+    }
+
+    @Test
+    fun theAverageSpeedWarningNeedsNumbersToRelyOn() {
+        val low = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 27_412.0), ok(CounterRole.OPERATING_TIME, 2_310.0)))
+        assertTrue(assertNotNull(low.averageSpeed).reliable)
+        val doubtfulHours = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 27_412.0), ok(CounterRole.OPERATING_TIME, 2_310.0, fit = DataFit.YEAR_UNVERIFIED)))
+        assertTrue(!assertNotNull(doubtfulHours.averageSpeed).reliable)
+        val doubtfulDistance = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 27_412.0, fit = DataFit.YEAR_UNVERIFIED), ok(CounterRole.OPERATING_TIME, 2_310.0)))
+        assertTrue(!assertNotNull(doubtfulDistance.averageSpeed).reliable)
+    }
+
+    @Test
+    fun theOdometerPidWithEveryBitSetIsNotAReading() {
+        // Through the decoder, not a hand-made value: A6 FF FF FF FF.
+        val value = io.carreader.core.obd2.StandardPids.odometer.decode(byteArrayOf(-1, -1, -1, -1))
+        assertEquals(ReadingStatus.OUT_OF_RANGE, CounterReader.normalize(StandardCounters.odometer, "m", value).status)
+        val runTime = io.carreader.core.obd2.StandardPids.engineRunTimeTotal
+        val bytes = ByteArray(13).also { for (i in 1..4) it[i] = -1 }
+        assertEquals(ReadingStatus.OUT_OF_RANGE, CounterReader.normalize(StandardCounters.engineRunTime, "m", runTime.decode(bytes)).status)
     }
 
     @Test

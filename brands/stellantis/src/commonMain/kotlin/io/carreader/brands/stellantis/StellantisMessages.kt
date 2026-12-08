@@ -9,6 +9,7 @@ import io.carreader.core.text.MessageSet
 object StellantisMessages : MessageSet() {
     init {
         message("mileage_note_stla_cluster", StellantisCounters.CLUSTER_NOTE)
+        message("mileage_note_stla_no_units", StellantisCounters.NO_UNITS_NOTE)
         message("mileage_note_stla_fca29", StellantisCounters.FCA_NOTE)
         message("mileage_note_stla_unverified", StellantisCounters.UNVERIFIED_NOTE)
         message("note_stla_gateway_denied", StellantisBrandModule.GATEWAY_DENIED_NOTE)

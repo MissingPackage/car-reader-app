@@ -185,6 +185,18 @@ class StellantisCountersTest {
         assertEquals("Total mileage", engine.label)
         assertTrue("Peugeot-208" in engine.provenance && "6A8/D49C" in engine.provenance, engine.provenance)
         assertTrue(StellantisCounters.UNVERIFIED_NOTE in module.counterCatalog.notes(car("VF3LBHNSZNS123456")))
+        // D49C is one network value on the units that return it; the gearbox total is its own.
+        assertEquals(listOf("psa.D49C", null, "psa.D49C", "psa.D49C", "psa.D49C"), sources.map { it.sharedSignal })
+    }
+
+    @Test
+    fun aCarWhoseUnitsWereNotAskedGetsNoTotalsAndANoteThatSaysSo() {
+        // PSA-brand WMI, but the connector carries the car's own traffic: no PSA id is sent, so no total is read.
+        val v = Vin("VF3LBHNSZNS123456")
+        val heard = BusActivity(CanBus.HS_CAN, 500_000, 40, setOf(0x0C1), 300)
+        val vehicle = VehicleContext(v, WmiTable.resolve(v), canBus = true, obdBus = heard)
+        assertTrue(module.counterCatalog.sources(vehicle).isEmpty())
+        assertEquals(listOf(StellantisCounters.NO_UNITS_NOTE), module.counterCatalog.notes(vehicle))
     }
 
     @Test

@@ -56,10 +56,12 @@ class FordSessionTest {
         // Four DD01 values agree with the cluster, but they are one network value, not four witnesses: the only
         // unit with a count of its own is the PCM (F4A6, also behind OBD-II PID A6). Too little for a verdict.
         assertEquals(listOf("ford.726.DD01", "ford.7E0.DD01", "ford.7E1.DD01", "ford.760.DD01"), check.copies.map { it.source.id })
-        // The PCM's F4A6 row is verified for some model years only, and a European Ford VIN does not carry the
-        // model year: the value is shown and compared, but it is not counted as a witness.
+        // The Ford rows are verified for some model years only, and a European Ford VIN does not carry the model
+        // year. The cluster's 404C (0.1 km steps), the DD01 values (whole km) and the PCM's F4A6 are decoded in
+        // different ways and give one value, so the car bears them out and the PCM counts as the one witness.
         assertEquals(io.carreader.core.brand.DataFit.YEAR_UNKNOWN, readings.first { it.source.id == "ford.7E0.F4A6" }.source.fit)
-        assertEquals(0, check.independentUnits)
+        assertTrue(check.unconfirmed.isEmpty(), "unconfirmed: ${check.unconfirmed.map { it.source.id }}")
+        assertEquals(1, check.independentUnits)
         assertTrue(check.findings.isEmpty())
         assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
     }
@@ -79,6 +81,8 @@ class FordSessionTest {
         assertTrue(above.all { it.deltaKm == 40_000.0 })
         // One unit above the dashboard: a difference to look into, not the two-unit pattern of a rollback.
         assertEquals(MileageVerdict.DIFFERENCES, check.verdict)
+        assertTrue(check.suspiciousUnits <= 1)
+        assertTrue(check.reference in MileageAnalyzer().confirmed(check.readings), "the cluster value is one the check can rely on")
     }
 
     @Test

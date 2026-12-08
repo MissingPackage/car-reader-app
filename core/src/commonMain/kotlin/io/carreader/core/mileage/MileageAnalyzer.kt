@@ -1,8 +1,10 @@
 package io.carreader.core.mileage
 
 import io.carreader.core.link.CanBus
+import io.carreader.core.brand.ScaledDataItem
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /** Overall result of a mileage comparison. */
 enum class MileageVerdict {
@@ -53,7 +55,10 @@ sealed interface MileageFinding {
     /** Two dashboard counters of the cluster disagree with each other. */
     data class DashboardsDisagree(override val reading: CounterReading, val deltaKm: Double) : MileageFinding
 
-    /** No dashboard value: module totals disagree with the highest total by [deltaKm] (< 0). */
+    /**
+     * No dashboard value: a module total disagrees with the reference total by [deltaKm]. Below it (< 0), or above
+     * it for a total whose decoding is unconfirmed (the reference is the highest confirmed total).
+     */
     data class TotalsDisagree(override val reading: CounterReading, val deltaKm: Double) : MileageFinding
 
     /** No dashboard value: a past event recorded above the highest module total. */
@@ -72,14 +77,22 @@ enum class VerdictLimit {
     NO_DASHBOARD,
 
     /**
-     * Values read through table rows that are not verified for this car, and that no verified value of the car
-     * bears out, were shown but not counted; counting them would have given another verdict.
+     * Values read through table rows that are not verified for this car, and that no other value of the car
+     * bears out, were shown but not counted as evidence: counting them would have given another verdict, or the
+     * differences found are on such values.
      */
     UNVERIFIED_ROWS,
 }
 
 /** Distance divided by operating time; [hoursSource] says which hour counter was used. */
-data class AverageSpeed(val kmh: Double, val distanceKm: Double, val hours: Double, val hoursSource: CounterReading) {
+data class AverageSpeed(
+    val kmh: Double,
+    val distanceKm: Double,
+    val hours: Double,
+    val hoursSource: CounterReading,
+    /** Both numbers can carry a warning: the distance's decoding is confirmed and the hour row is verified for the car. */
+    val reliable: Boolean = true,
+) {
     /** Below this a car has barely moved for its hours: the odometer may have been reduced while the hours were not. */
     val unusuallyLow: Boolean get() = kmh < LOW_AVERAGE_KMH
 
@@ -100,7 +113,10 @@ data class MileageCheck(
     val averageSpeed: AverageSpeed?,
     /** Brand notes on what cannot be read (English text from the catalog). */
     val notes: List<String> = emptyList(),
-    /** The reading used as the reference (the dashboard source, else the highest module total). */
+    /**
+     * The reading used as the reference: the dashboard source, else the highest module total; in both cases one
+     * whose decoding is confirmed where there is one.
+     */
     val reference: CounterReading? = null,
     /**
      * How many other witnesses gave a running total of their own that was compared with the reference: not the
@@ -115,6 +131,8 @@ data class MileageCheck(
     val limits: Set<VerdictLimit> = emptySet(),
     /** Distance readings shown but not counted: their decoding is not confirmed ([MileageAnalyzer.confirmed]). */
     val unconfirmed: List<CounterReading> = emptyList(),
+    /** Independent sources with a confirmed value above the dashboard: what a SUSPICIOUS verdict rests on. */
+    val suspiciousUnits: Int = 0,
 ) {
     fun findingFor(reading: CounterReading): MileageFinding? = findings.firstOrNull { it.reading === reading }
 }
@@ -138,16 +156,16 @@ data class MileageTolerance(val minimumKm: Double = 100.0, val fraction: Double 
  *   verdict stops at DIFFERENCES ([VerdictLimit.NO_DASHBOARD]): "higher than the dashboard" cannot be said of a
  *   value that was never read;
  * - what counts as a witness is a control unit with a running total of its own, not a reading: several values
- *   from one unit are one witness, and the readings of one network value returned by several units
+ *   from one unit are one witness. The readings of one network value returned by several units
  *   ([CounterSource.sharedSignal]) that agree with the reference are no witness when the reference is that value
- *   (or the dashboard it comes from), and one witness together otherwise. An event stamp below today's mileage is
- *   no witness either. With no finding, the verdict is CONSISTENT only when at least [MIN_INDEPENDENT_UNITS]
- *   witnesses were compared; otherwise NOT_ENOUGH_DATA;
+ *   (or the dashboard it comes from), and one witness together otherwise; above the dashboard they are one
+ *   witness together as well. A unit's own count and its copy of a network value count once. An event stamp below
+ *   today's mileage is no witness. With no finding, the verdict is CONSISTENT only when at least
+ *   [MIN_INDEPENDENT_UNITS] witnesses were compared; otherwise NOT_ENOUGH_DATA;
  * - a value read through a table row that is not known to describe this car
- *   ([io.carreader.core.brand.DataFit.verified]) counts only when the car itself bears the row out: its value
- *   equals, within the tolerance, a value read through a verified row ([confirmed]). Any other is compared and
- *   shown, but neither makes a verdict SUSPICIOUS or CONSISTENT nor serves as the reference of one
- *   ([VerdictLimit.UNVERIFIED_ROWS]);
+ *   ([io.carreader.core.brand.DataFit.verified]) counts only when the car itself bears the row out ([confirmed]).
+ *   Any other is compared and shown, but neither makes a verdict SUSPICIOUS or CONSISTENT nor serves as the
+ *   reference while a confirmed value can ([VerdictLimit.UNVERIFIED_ROWS]);
  * - average speed = reference distance / the first operating-time counter that has a value.
  */
 class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance()) {
@@ -171,18 +189,67 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
     }
 
     /**
-     * The distance readings of [readings] whose decoding is known to be right for this car: those read through a
-     * verified table row or a standard PID, and those whose value equals one of them within the tolerance. A wrong
-     * layout or scaling does not land on the value another, verified identifier gives, so the agreement is the
-     * car's own check of the row. Two unverified rows that only agree with each other prove nothing (the same
-     * wrong unit moves both the same way) and are not confirmed.
+     * The distance readings of [readings] whose decoding is known to be right for this car:
+     * - those read through a verified table row or a standard PID;
+     * - those whose value equals, within the tolerance, a running total read through a verified row: a wrong
+     *   layout or scaling does not land on the value another, verified identifier gives, so the agreement is the
+     *   car's own check of the row;
+     * - two running totals read through unverified rows that equal each other, when the rows have different
+     *   identifiers and turn their bits into a number in different ways (a 24-bit count of km and a 32-bit count
+     *   of metres): two wrong decodings of different shapes do not meet either. Two rows of the same shape that
+     *   only agree with each other prove nothing (one identifier on two units, or one wrong scale applied twice,
+     *   moves both the same way) and are not confirmed.
+     *
+     * "Equal" is measured at the smaller of the two values, so a value that differs from the reference enough to
+     * be a finding is never confirmed by the reference it accuses.
      */
     fun confirmed(readings: List<CounterReading>): Set<CounterReading> {
         val distances = readings.filter { it.status == ReadingStatus.OK && it.source.kind == CounterKind.DISTANCE }
-        val verified = distances.filter { it.source.fit.verified }
+        fun same(a: CounterReading, b: CounterReading) = abs(a.value!! - b.value!!) <= tolerance.at(min(a.value, b.value))
+        fun runningTotal(r: CounterReading) = r.source.role != CounterRole.EVENT_STAMP
+        val anchors = distances.filter { it.source.fit.verified && runningTotal(it) }
         return distances.filterTo(LinkedHashSet()) { r ->
-            r.source.fit.verified || verified.any { abs(it.value!! - r.value!!) <= tolerance.at(max(it.value, r.value)) }
+            r.source.fit.verified || anchors.any { same(it, r) } ||
+                runningTotal(r) && distances.any { other ->
+                    other !== r && runningTotal(other) && !other.source.fit.verified && decodedApart(r, other) && same(r, other)
+                }
         }
+    }
+
+    /** Different identifier and a different way from bits to number; false when either is not known. */
+    private fun decodedApart(a: CounterReading, b: CounterReading): Boolean {
+        val x = decoding(a) ?: return false
+        val y = decoding(b) ?: return false
+        return x.first != y.first && x.second != y.second
+    }
+
+    private fun decoding(reading: CounterReading): Pair<String, String>? {
+        val item = (reading.source.origin as? CounterOrigin.BrandData)?.item ?: return null
+        val format = (item as? ScaledDataItem)?.format ?: return null
+        val shape = listOf(format.bitLength, format.signed, format.littleEndian, format.mul, format.div, format.add, format.unit)
+        return "${item.service}:${item.did}" to shape.joinToString("/")
+    }
+
+    /**
+     * How many independent sources stand behind [readings]. A control unit is one source, however many values it
+     * gave. The readings of one network value ([CounterSource.sharedSignal]) that equal each other are one source
+     * together, and only when one of the units that returned them is not a source already: nothing says whether
+     * a unit relays the value or keeps it, so a unit's own count and its copy of the network value count once.
+     * Readings of one signal that differ from each other are stored values after all: one source per value.
+     */
+    private fun sources(readings: List<CounterReading>): Int {
+        val (shared, own) = readings.partition { it.source.sharedSignal != null }
+        val used = own.map(::unitKey).toMutableSet()
+        for (group in shared.groupBy { it.source.sharedSignal }.values) {
+            val clusters = ArrayList<MutableList<CounterReading>>()
+            for (r in group.sortedBy { it.value }) {
+                val last = clusters.lastOrNull()?.last()?.value
+                if (last == null || r.value!! - last > tolerance.at(last)) clusters += ArrayList<CounterReading>()
+                clusters.last() += r
+            }
+            for (cluster in clusters) cluster.map(::unitKey).firstOrNull { it !in used }?.let { used += it }
+        }
+        return used.size
     }
 
     fun analyze(readings: List<CounterReading>, notes: List<String> = emptyList()): MileageCheck {
@@ -191,16 +258,22 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
         val dashboards = distances.filter { it.source.role == CounterRole.DASHBOARD }
         val totals = distances.filter { it.source.role == CounterRole.TOTAL }
         val stamps = distances.filter { it.source.role == CounterRole.EVENT_STAMP }
+        val confirmed = confirmed(ok)
 
-        val dashboardReading = dashboards.firstOrNull()
+        // The reference is a value whose decoding is confirmed, where there is one: a mis-decoded row must not
+        // become the measure of every other value.
+        val dashboardReading = dashboards.firstOrNull { it in confirmed } ?: dashboards.firstOrNull()
         val dashboard = dashboardReading?.value
-        val referenceReading = dashboardReading ?: totals.maxByOrNull { it.value!! }
+        val referenceReading = dashboardReading
+            ?: totals.filter { it in confirmed }.maxByOrNull { it.value!! }
+            ?: totals.maxByOrNull { it.value!! }
         val reference = referenceReading?.value
         val tol = tolerance.at(reference ?: 0.0)
         val findings = ArrayList<MileageFinding>()
 
         if (dashboard != null) {
-            for (d in dashboards.drop(1)) {
+            for (d in dashboards) {
+                if (d === dashboardReading) continue
                 val delta = d.value!! - dashboard
                 if (abs(delta) > tol) findings += MileageFinding.DashboardsDisagree(d, delta)
             }
@@ -215,8 +288,10 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
             }
         } else if (reference != null) {
             for (t in totals) {
+                // Above the reference only for a total whose decoding is unconfirmed (the reference is the highest
+                // confirmed one).
                 val delta = t.value!! - reference
-                if (delta < -tol) findings += MileageFinding.TotalsDisagree(t, delta)
+                if (abs(delta) > tol) findings += MileageFinding.TotalsDisagree(t, delta)
             }
             for (s in stamps) {
                 val delta = s.value!! - reference
@@ -226,49 +301,52 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
 
         // A reading of a shared network value that agrees with the reference repeats that value. It repeats the
         // reference itself when the reference is the dashboard (where the network value comes from) or another
-        // reading of the same value; next to a reference of another origin the readings are one witness together.
+        // reading of the same value; next to a reference of another origin the readings are one source together.
         fun agrees(r: CounterReading) = reference != null && abs(r.value!! - reference) <= tol
         val copies = if (referenceReading == null) emptyList() else distances.filter {
             val signal = it.source.sharedSignal
             it !== referenceReading && signal != null && agrees(it) &&
                 (referenceReading.source.role == CounterRole.DASHBOARD || referenceReading.source.sharedSignal == signal)
         }
-        fun witnessKey(r: CounterReading): String {
-            val signal = r.source.sharedSignal
-            return if (signal != null && agrees(r)) "signal:$signal" else unitKey(r)
-        }
         val referenceUnit = referenceReading?.let(::unitKey)
-        val runningTotals = (dashboards + totals).filter { it !== referenceReading && it !in copies }
+        val runningTotals = (dashboards + totals).filter { it !== referenceReading && it !in copies && unitKey(it) != referenceUnit }
+        val suspicious = findings.filter { it.suspicious }.map { it.reading }
 
-        fun judge(counts: (CounterReading) -> Boolean): Pair<MileageVerdict, Int> {
-            val witnesses = runningTotals.filter(counts).filter { unitKey(it) != referenceUnit }.map(::witnessKey).toSet()
-            val suspiciousUnits = findings.filter { it.suspicious && counts(it.reading) }.map { unitKey(it.reading) }.toSet()
+        class Judgement(val verdict: MileageVerdict, val witnesses: Int, val suspiciousUnits: Int)
+
+        fun judge(counts: (CounterReading) -> Boolean): Judgement {
+            val witnesses = sources(runningTotals.filter(counts))
+            val suspiciousUnits = sources(suspicious.filter(counts))
             val referenceCounts = referenceReading != null && counts(referenceReading)
             val verdict = when {
-                dashboardReading != null && referenceCounts && suspiciousUnits.size >= 2 -> MileageVerdict.SUSPICIOUS
+                dashboardReading != null && referenceCounts && suspiciousUnits >= 2 -> MileageVerdict.SUSPICIOUS
                 findings.isNotEmpty() -> MileageVerdict.DIFFERENCES
-                !referenceCounts || witnesses.size < MIN_INDEPENDENT_UNITS -> MileageVerdict.NOT_ENOUGH_DATA
+                !referenceCounts || witnesses < MIN_INDEPENDENT_UNITS -> MileageVerdict.NOT_ENOUGH_DATA
                 else -> MileageVerdict.CONSISTENT
             }
-            return verdict to witnesses.size
+            return Judgement(verdict, witnesses, suspiciousUnits)
         }
-        val confirmed = confirmed(ok)
-        val (verdict, independentUnits) = judge { it in confirmed }
+        val judged = judge { it in confirmed }
         val limits = buildSet {
-            val units = findings.filter { it.suspicious }.map { unitKey(it.reading) }.toSet()
-            if (dashboardReading == null && units.size >= 2) add(VerdictLimit.NO_DASHBOARD)
-            if (judge { true }.first != verdict) add(VerdictLimit.UNVERIFIED_ROWS)
+            if (dashboardReading == null && sources(suspicious) >= 2) add(VerdictLimit.NO_DASHBOARD)
+            // An unconfirmed value changed what is said: counting it would give another verdict, or the only
+            // difference found is on such a value or against such a reference.
+            val onUnconfirmed = findings.any { it.reading !in confirmed } || (findings.isNotEmpty() && referenceReading !in confirmed)
+            if (judge { true }.verdict != judged.verdict || onUnconfirmed) add(VerdictLimit.UNVERIFIED_ROWS)
         }
 
         val hours = ok.firstOrNull { it.source.kind == CounterKind.OPERATING_TIME && it.value!! > 0.0 }
         val average = if (reference != null && reference > 0.0 && hours != null) {
-            AverageSpeed(reference / hours.value!!, reference, hours.value, hours)
+            AverageSpeed(
+                reference / hours.value!!, reference, hours.value, hours,
+                reliable = referenceReading in confirmed && hours.source.fit.verified,
+            )
         } else null
 
         return MileageCheck(
-            readings, verdict, dashboard, reference, tol, findings, average, notes,
-            reference = referenceReading, independentUnits = independentUnits, copies = copies, limits = limits,
-            unconfirmed = distances.filter { it !in confirmed },
+            readings, judged.verdict, dashboard, reference, tol, findings, average, notes,
+            reference = referenceReading, independentUnits = judged.witnesses, copies = copies, limits = limits,
+            unconfirmed = distances.filter { it !in confirmed }, suspiciousUnits = judged.suspiciousUnits,
         )
     }
 

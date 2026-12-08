@@ -39,7 +39,6 @@ import io.carreader.app.ui.theme.LocalStatusColors
 import io.carreader.core.mileage.CounterKind
 import io.carreader.core.mileage.CounterReading
 import io.carreader.core.mileage.CounterRole
-import io.carreader.core.mileage.MileageAnalyzer
 import io.carreader.core.mileage.MileageCheck
 import io.carreader.core.mileage.MileageFinding
 import io.carreader.core.mileage.MileageVerdict
@@ -92,7 +91,8 @@ private fun MileageBody(m: MileageState) {
     val dashboards = byRole(CounterRole.DASHBOARD)
     if (dashboards.isNotEmpty()) {
         Section(title = stringResource(R.string.mileage_section_dashboard)) {
-            dashboards.forEachIndexed { i, r -> CounterRow(r, check, primary = i == 0) }
+            // The large value is the one everything is compared with, once the check has chosen it.
+            dashboards.forEachIndexed { i, r -> CounterRow(r, check, primary = if (check != null) r === check.reference else i == 0) }
         }
     } else if (check != null && check.referenceKm != null) {
         WarningBox(stringResource(R.string.mileage_no_dashboard))
@@ -149,8 +149,7 @@ private fun MileageBody(m: MileageState) {
 @Composable
 private fun VerdictCard(check: MileageCheck) {
     val status = LocalStatusColors.current
-    val analyzer = MileageAnalyzer()
-    val suspicious = check.findings.filter { it.suspicious }.map { analyzer.unitKey(it.reading) }.toSet().size
+    val suspicious = check.suspiciousUnits
     val (icon, color, title, body) = when (check.verdict) {
         MileageVerdict.CONSISTENT -> Quad(
             Icons.Filled.CheckCircle, status.ok,
@@ -207,7 +206,8 @@ private fun CounterRow(r: CounterReading, check: MileageCheck?, primary: Boolean
         is MileageFinding.StampAboveDashboard -> stringResource(R.string.mileage_delta_above, km(abs(finding.deltaKm))) to status.bad
         is MileageFinding.StampAboveTotals -> stringResource(R.string.mileage_delta_above_totals, km(abs(finding.deltaKm))) to status.bad
         is MileageFinding.TotalBelowDashboard -> stringResource(R.string.mileage_delta_below, km(abs(finding.deltaKm))) to status.warn
-        is MileageFinding.TotalsDisagree -> stringResource(R.string.mileage_delta_below_totals, km(abs(finding.deltaKm))) to status.warn
+        is MileageFinding.TotalsDisagree ->
+            stringResource(if (finding.deltaKm < 0) R.string.mileage_delta_below_totals else R.string.mileage_delta_above_totals, km(abs(finding.deltaKm))) to status.warn
         is MileageFinding.DashboardsDisagree -> stringResource(R.string.mileage_delta_dashboards, km(abs(finding.deltaKm))) to status.warn
         null -> when {
             check == null || primary || check.dashboardKm == null -> null to Color.Unspecified
@@ -229,7 +229,7 @@ private fun CounterRow(r: CounterReading, check: MileageCheck?, primary: Boolean
             Text(stringResource(R.string.mileage_copy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!r.source.fit.verified) {
-            // A distance read through an unverified row counts only when a verified value of the car confirms it.
+            // A distance read through an unverified row is evidence only when another value of the car confirms it.
             val counted = check != null && r.source.kind == CounterKind.DISTANCE && r !in check.unconfirmed
             val notCounted = check != null && r in check.unconfirmed
             Text(
@@ -261,10 +261,13 @@ private fun AverageSpeedRow(check: MileageCheck) {
             String.format(Locale.getDefault(), "%.1f km/h", avg.kmh),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
-            color = if (avg.unusuallyLow) LocalStatusColors.current.warn else Color.Unspecified,
+            color = if (avg.unusuallyLow && avg.reliable) LocalStatusColors.current.warn else Color.Unspecified,
         )
         Text(stringResource(R.string.mileage_average_value, km(avg.distanceKm), hours(avg.hours)), style = MaterialTheme.typography.bodySmall)
-        if (avg.unusuallyLow) Text(stringResource(R.string.mileage_average_low), style = MaterialTheme.typography.bodyMedium, color = LocalStatusColors.current.warn)
+        if (avg.unusuallyLow) {
+            if (avg.reliable) Text(stringResource(R.string.mileage_average_low), style = MaterialTheme.typography.bodyMedium, color = LocalStatusColors.current.warn)
+            else Text(stringResource(R.string.mileage_average_low_unreliable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

@@ -72,8 +72,9 @@ diagnostics log from a real car answers the open questions; the ones that matter
   cluster gave no value, is shown as "some values differ". "No differences found" needs two units with a running
   total of their own besides the reference: several values from one unit, and copies of one network value, count
   once, and mileages recorded at past events do not count. With fewer the check says "not enough data". A value
-  read through a table row that is not verified for the car counts only when it equals a value read through a
-  verified one; otherwise it is shown and marked as not counted. Every row shows its source (OBDb table and
+  read through a table row that is not verified for the car counts only when another value of the car confirms
+  how it is decoded (a verified row with the same value, or an unverified one of another identifier and shape);
+  otherwise it is shown and marked as not counted. Every row shows its source (OBDb table and
   header/DID, or J1979 PID), whether it is a copy, and whether the table is verified for the car. In practice:
   a Volkswagen-group car can get every verdict; Ford, Toyota 2019+ and PSA cars often get "not enough data" or
   "some values differ" because their public data has one value of its own per car or rows verified for some
