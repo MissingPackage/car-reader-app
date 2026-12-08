@@ -329,10 +329,12 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
         val judged = judge { it in confirmed }
         val limits = buildSet {
             if (dashboardReading == null && sources(suspicious) >= 2) add(VerdictLimit.NO_DASHBOARD)
-            // An unconfirmed value changed what is said: counting it would give another verdict, or the only
-            // difference found is on such a value or against such a reference.
-            val onUnconfirmed = findings.any { it.reading !in confirmed } || (findings.isNotEmpty() && referenceReading !in confirmed)
-            if (judge { true }.verdict != judged.verdict || onUnconfirmed) add(VerdictLimit.UNVERIFIED_ROWS)
+            // An unconfirmed value changed what is said: counting it would give another verdict, or the differences
+            // found are all on such values or against such a reference. A verdict that stands on confirmed values
+            // carries no such remark, whatever else was read.
+            val onlyUnconfirmed = judged.verdict == MileageVerdict.DIFFERENCES &&
+                (referenceReading !in confirmed || findings.all { it.reading !in confirmed })
+            if (judge { true }.verdict != judged.verdict || onlyUnconfirmed) add(VerdictLimit.UNVERIFIED_ROWS)
         }
 
         val hours = ok.firstOrNull { it.source.kind == CounterKind.OPERATING_TIME && it.value!! > 0.0 }

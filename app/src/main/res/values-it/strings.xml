@@ -516,7 +516,7 @@
     <string name="mileage_verdict_suspicious_title">Possibili chilometri scalati</string>
     <string name="mileage_verdict_nodata_title">Valori insufficienti per il confronto</string>
     <string name="mileage_verdict_nodata_body">Si sono potute confrontare meno di due altre centraline con un proprio conteggio dei chilometri, quindi non si può dire nulla sui chilometri di questa auto. I valori che ripetono soltanto quello di riferimento e i chilometri registrati in eventi passati non contano.</string>
-    <string name="mileage_no_dashboard">Il quadro strumenti non ha dato il chilometraggio: le altre centraline sono confrontate con il valore più alto su cui l\'app può contare.</string>
+    <string name="mileage_no_dashboard">Il quadro strumenti non ha dato il chilometraggio: le altre centraline sono confrontate tra loro, partendo dal valore più alto con decodifica confermata, se ce n\'è uno.</string>
     <string name="mileage_disclaimer">È un\'indicazione, non una prova. Le centraline copiano i chilometri in momenti diversi, e una centralina sostituita tiene i chilometri dell\'auto da cui proviene. Differenze fino a %1$s sono considerate normali. Prima di fidarsi di un avviso, farlo confermare da un\'officina.</string>
     <string name="mileage_section_dashboard">Quadro strumenti (cruscotto)</string>
     <string name="mileage_section_totals">Altre centraline</string>

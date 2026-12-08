@@ -401,6 +401,28 @@ class MileageAnalyzerTest {
     }
 
     @Test
+    fun aVerdictThatStandsOnConfirmedValuesCarriesNoRemark() {
+        val doubt = DataFit.YEAR_UNVERIFIED
+        // Two verified units above the dashboard; an unverified stamp above it as well changes nothing.
+        val check = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 27_412.0), ok(CounterRole.TOTAL, 87_412.0, "engine"), ok(CounterRole.TOTAL, 87_410.0, "gearbox"),
+                ok(CounterRole.EVENT_STAMP, 61_000.0, "chain", fit = doubt),
+            ),
+        )
+        assertEquals(MileageVerdict.SUSPICIOUS, check.verdict)
+        assertEquals(1, check.unconfirmed.size)
+        assertTrue(check.limits.isEmpty())
+        // One verified unit below the dashboard and an unverified value above it: the difference stands on a
+        // confirmed value, and counting the other would not change the verdict.
+        val mixed = analyzer.analyze(
+            listOf(ok(CounterRole.DASHBOARD, 90_000.0), ok(CounterRole.TOTAL, 40_000.0, "engine"), ok(CounterRole.TOTAL, 140_000.0, "gearbox", fit = doubt)),
+        )
+        assertEquals(MileageVerdict.DIFFERENCES, mixed.verdict)
+        assertTrue(mixed.limits.isEmpty())
+    }
+
+    @Test
     fun aVerifiedEventStampDoesNotBearARowOut() {
         val doubt = DataFit.YEAR_UNKNOWN
         val check = analyzer.analyze(

@@ -516,7 +516,7 @@
     <string name="mileage_verdict_suspicious_title">Possible rolled-back odometer</string>
     <string name="mileage_verdict_nodata_title">Not enough values to compare</string>
     <string name="mileage_verdict_nodata_body">Fewer than two other control units with a mileage count of their own could be compared, so nothing can be said about this car\'s mileage. Values that only repeat the reference, and mileages recorded at past events, do not count.</string>
-    <string name="mileage_no_dashboard">The instrument cluster gave no mileage: the other units are compared with the highest value the app can rely on.</string>
+    <string name="mileage_no_dashboard">The instrument cluster gave no mileage: the other units are compared with each other, starting from the highest value whose decoding is confirmed, if there is one.</string>
     <string name="mileage_disclaimer">An indication, not proof. Units copy the mileage at different moments, and a replaced unit keeps the mileage of the car it came from. Differences up to %1$s are treated as normal. Have a workshop confirm a warning before relying on it.</string>
     <string name="mileage_section_dashboard">Instrument cluster (dashboard)</string>
     <string name="mileage_section_totals">Other control units</string>
