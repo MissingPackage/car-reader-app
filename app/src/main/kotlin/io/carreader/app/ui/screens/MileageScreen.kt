@@ -132,7 +132,7 @@ private fun MileageBody(m: MileageState) {
 
     if (check != null && check.notes.isNotEmpty()) {
         Section(title = stringResource(R.string.mileage_section_notes)) {
-            check.notes.forEach { Text("• " + CoreText.counterNote(it), style = MaterialTheme.typography.bodyMedium) }
+            check.notes.forEach { Text("• " + CoreText.message(it), style = MaterialTheme.typography.bodyMedium) }
         }
     }
     if (check != null) {
@@ -149,12 +149,11 @@ private fun VerdictCard(check: MileageCheck) {
     val status = LocalStatusColors.current
     val analyzer = MileageAnalyzer()
     val suspicious = check.findings.filter { it.suspicious }.map { analyzer.unitKey(it.reading) }.toSet().size
-    val comparedKm = check.readings.count { it.status == ReadingStatus.OK && it.source.role != CounterRole.OPERATING_TIME }
     val (icon, color, title, body) = when (check.verdict) {
         MileageVerdict.CONSISTENT -> Quad(
             Icons.Filled.CheckCircle, status.ok,
             stringResource(R.string.mileage_verdict_consistent_title),
-            pluralStringResource(R.plurals.mileage_verdict_consistent_body, comparedKm, comparedKm, km(check.toleranceKm)),
+            pluralStringResource(R.plurals.mileage_verdict_consistent_body, check.independentUnits, check.independentUnits, km(check.toleranceKm)),
         )
         MileageVerdict.DIFFERENCES -> Quad(
             Icons.Filled.Info, status.warn,
@@ -221,6 +220,12 @@ private fun CounterRow(r: CounterReading, check: MileageCheck?, primary: Boolean
             color = if (finding?.suspicious == true) status.bad else Color.Unspecified,
         )
         if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = color)
+        if (check != null && r in check.copies) {
+            Text(stringResource(R.string.mileage_copy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!r.source.fit.verified) {
+            Text(stringResource(R.string.mileage_fit_unverified), style = MaterialTheme.typography.bodySmall, color = status.warn)
+        }
         Text(r.source.label + " · " + r.source.provenance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

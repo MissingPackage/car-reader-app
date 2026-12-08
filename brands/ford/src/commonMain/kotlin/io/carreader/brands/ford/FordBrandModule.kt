@@ -21,6 +21,7 @@ import io.carreader.core.brand.obdb.ObdbCounterEntry
 import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterRole
+import io.carreader.core.text.MessageSet
 
 /**
  * Ford, read-only, UDS on 11-bit high-speed CAN. Every unit address comes from the bundled OBDb Ford signal sets
@@ -41,6 +42,7 @@ import io.carreader.core.mileage.CounterRole
 class FordBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(TABLES, genericText) {
     override val id: String = ID
     override val displayName: String = "Ford"
+    override val messages: MessageSet = FordMessages
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 
@@ -184,13 +186,9 @@ class FordBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBr
             "nothing was sent there: this car has no bus on those pins, or it was asleep (ignition not fully on). " +
             "Standard OBD-II data above is still valid."
 
-        private const val SECOND_BUS_HIGH_SPEED = "The second bus of the diagnostic connector (pins 3 and 11) runs at "
-
         /** Pins 3/11 carry a high-speed bus (HS2-CAN on newer models), not MS-CAN. */
         fun secondHighSpeedNote(bitRate: Int, answered: Boolean): String =
-            SECOND_BUS_HIGH_SPEED + "${bitRate / 1000} kbit/s on this car: a second high-speed bus, not the older MS-CAN. " +
-                "It was measured by listening before anything was sent, and the control units were asked at that speed." +
-                (if (answered) "" else " None of the unit addresses known for the second bus answered there.")
+            (if (answered) FordMessages.SECOND_HIGH_SPEED_NOTE else FordMessages.SECOND_HIGH_SPEED_SILENT_NOTE).text(bitRate / 1000)
 
         const val SECOND_BUS_QUIET_COUNTER_NOTE = "No traffic was heard on the second bus of the diagnostic " +
             "connector (pins 3 and 11), so the instrument cluster was not asked there. If this model keeps its " +

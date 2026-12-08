@@ -41,7 +41,7 @@ class Review2StringsTest {
 
     @Test fun englishEcuNamesEqualCore() {
         val bad = VagEcus.all.mapNotNull { e ->
-            val app = enText(CoreText.ecuNameRes(e.code, e.name)!!)
+            val app = enText(CoreText.ecuNameRes(e.name)!!)
             if (app != e.name) "${e.code} core='${e.name}' app='$app'" else null
         }
         assertEquals(emptyList<String>(), bad)

@@ -9,7 +9,9 @@ import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.obdb.ObdbBrandModule
 import io.carreader.core.brand.obdb.ObdbCounterEntry
 import io.carreader.core.brand.obdb.ObdbTable
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.vin.Vin
+import io.carreader.core.text.MessageSet
 
 /**
  * Volkswagen group (VW, Audi, Skoda, Seat, Cupra) on UDS over 11-bit CAN: MQB and MLB-evo cars, e.g.
@@ -24,6 +26,7 @@ import io.carreader.core.vin.Vin
 class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(VagData.tables, genericText) {
     override val id: String = ID
     override val displayName: String = "Volkswagen Group (VW, Audi, Skoda, Seat, Cupra)"
+    override val messages: MessageSet = VagMessages
 
     override fun supports(vehicle: VehicleContext): Boolean {
         vehicle.manufacturer?.let { return it.groupId == ID }
@@ -40,14 +43,14 @@ class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBra
     override fun vinCarriesModelYear(vin: Vin): Boolean = true
 
     override val identificationDids: List<IdentificationDid> = listOf(
-        IdentificationDid("Part number", 0xF187),
-        IdentificationDid("Software version", 0xF189),
-        IdentificationDid("Hardware number", 0xF191),
-        IdentificationDid("Hardware version", 0xF1A3),
-        IdentificationDid("System name", 0xF197),
-        IdentificationDid("Serial number", 0xF18C),
-        IdentificationDid("VIN", 0xF190),
-        IdentificationDid("Coding", 0x0600, IdFormat.HEX),
+        IdentificationDid(CoreMessages.ID_PART_NUMBER.text(), 0xF187),
+        IdentificationDid(CoreMessages.ID_SOFTWARE_VERSION.text(), 0xF189),
+        IdentificationDid(CoreMessages.ID_HARDWARE_NUMBER.text(), 0xF191),
+        IdentificationDid(CoreMessages.ID_HARDWARE_VERSION.text(), 0xF1A3),
+        IdentificationDid(CoreMessages.ID_SYSTEM_NAME.text(), 0xF197),
+        IdentificationDid(CoreMessages.ID_SERIAL_NUMBER.text(), 0xF18C),
+        IdentificationDid(CoreMessages.ID_VIN.text(), 0xF190),
+        IdentificationDid(CoreMessages.ID_CODING.text(), 0x0600, IdFormat.HEX),
     )
 
     override val counterEntries: List<ObdbCounterEntry> get() = VagCounters.entries

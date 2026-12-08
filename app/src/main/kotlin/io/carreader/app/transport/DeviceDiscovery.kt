@@ -20,7 +20,7 @@ interface DeviceDiscovery {
     fun scanLe(): Flow<DeviceEntry>
 }
 
-class BleScanException(val errorCode: Int) : Exception("BLE scan failed (error $errorCode)")
+class BleScanException(val errorCode: Int) : Exception(TransportMessages.BLE_SCAN_FAILED.text(errorCode))
 
 /** Callers must hold the Bluetooth runtime permissions (see Permissions). */
 @SuppressLint("MissingPermission")

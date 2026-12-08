@@ -11,6 +11,7 @@ import io.carreader.core.brand.platform.PlatformChoice
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.mileage.CounterSource
+import io.carreader.core.text.MessageSet
 
 /**
  * smart (Mercedes-Benz group), read-only, UDS and KWP2000 on 11-bit CAN. Two diagnostic architectures, told
@@ -32,6 +33,7 @@ import io.carreader.core.mileage.CounterSource
 class SmartBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : PlatformBrandModule<SmartPlatform>(genericText) {
     override val id: String = ID
     override val displayName: String = "smart"
+    override val messages: MessageSet = SmartMessages
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 

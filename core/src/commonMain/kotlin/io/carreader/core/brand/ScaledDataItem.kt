@@ -2,6 +2,7 @@ package io.carreader.core.brand
 
 import io.carreader.core.obd2.LiveValue
 import io.carreader.core.obd2.ValueState
+import io.carreader.core.text.CoreMessages
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.log10
@@ -148,7 +149,7 @@ class ScaledDataItem(
             val label = map[raw]
             return LiveValue(key, name, raw.toDouble(), unit, label ?: "Unknown ($raw)", state = if (label == null) ValueState.UNKNOWN_CODE else ValueState.OK)
         }
-        val scaled = format.scale(raw) ?: return LiveValue(key, name, null, unit, "not available", state = ValueState.NOT_AVAILABLE)
+        val scaled = format.scale(raw) ?: return LiveValue(key, name, null, unit, CoreMessages.VALUE_NOT_AVAILABLE.text(), state = ValueState.NOT_AVAILABLE)
         if (SignalUnits.isBoolean(format.unit)) {
             val set = scaled != 0.0
             return LiveValue(key, name, scaled, unit, SignalUnits.booleanText(format.unit, set), state = SignalUnits.booleanState(format.unit, set))
@@ -221,8 +222,8 @@ object SignalUnits {
     fun symbol(unit: String): String = display(unit).symbol
     fun isBoolean(unit: String): Boolean = unit in booleans
     fun booleanText(unit: String, set: Boolean): String = when (unit) {
-        "noyes", "yesno" -> if (set) "Yes" else "No"
-        else -> if (set) "On" else "Off"
+        "noyes", "yesno" -> if (set) CoreMessages.VALUE_YES.text() else CoreMessages.VALUE_NO.text()
+        else -> if (set) CoreMessages.VALUE_ON.text() else CoreMessages.VALUE_OFF.text()
     }
 
     fun booleanState(unit: String, set: Boolean): ValueState = when (unit) {

@@ -38,6 +38,7 @@ import io.carreader.core.obd2.PidDefinition
 import io.carreader.core.obd2.ReadinessReport
 import io.carreader.core.obd2.StandardPids
 import io.carreader.core.obd2.VehicleIdentification
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.Transport
 import io.carreader.core.transport.TransportException
 import io.carreader.core.link.LinkException
@@ -107,7 +108,7 @@ class DefaultVehicleSession(
     }
 
     override suspend fun connect(): ConnectionState {
-        _state.value = ConnectionState.Connecting("Initializing adapter")
+        _state.value = ConnectionState.Connecting(CoreMessages.INITIALIZING.text())
         info("connect")
         return try {
             val adapter = rawLink.initialize()
@@ -117,7 +118,7 @@ class DefaultVehicleSession(
         } catch (e: Throwable) {
             error("connect failed: ${e.message}")
             runCatchingNonCancel { rawLink.close() }
-            ConnectionState.Failed(e.message ?: e::class.simpleName ?: "Connection failed").also { _state.value = it }
+            ConnectionState.Failed(e.message ?: e::class.simpleName ?: CoreMessages.CONNECTION_FAILED.text()).also { _state.value = it }
         }
     }
 
@@ -178,7 +179,7 @@ class DefaultVehicleSession(
             val values = pids.flatMap { pid -> readPidOrFail(pid) }
             emptyRounds = if (values.isEmpty() && pids.isNotEmpty()) emptyRounds + 1 else 0
             if (emptyRounds >= MAX_EMPTY_ROUNDS) {
-                throw LinkException("No answer from the car for $emptyRounds consecutive rounds (ignition off or adapter lost?)")
+                throw LinkException(CoreMessages.NO_ANSWER_ROUNDS.text(emptyRounds))
             }
             emit(values)
             val elapsed = clock() - started
@@ -202,7 +203,7 @@ class DefaultVehicleSession(
 
     private fun markLost(e: Throwable) {
         error("connection lost: ${e.message}")
-        _state.value = ConnectionState.Failed("Connection lost: ${e.message ?: "adapter not reachable"}")
+        _state.value = ConnectionState.Failed(CoreMessages.CONNECTION_LOST.text(e.message ?: CoreMessages.ADAPTER_UNREACHABLE.text()))
     }
 
     override suspend fun readDtcs(source: DtcSource): List<Dtc> = watchLoss { obd.readDtcs(source) }
@@ -220,8 +221,8 @@ class DefaultVehicleSession(
         val request = MutationRequest(
             MutationKind.CLEAR_EMISSION_DTC,
             target = EcuAddress.OBD_FUNCTIONAL,
-            targetLabel = "All emission ECUs",
-            description = "Clear stored, pending fault codes and freeze frames; turns off the MIL; resets readiness monitors",
+            targetLabel = CoreMessages.TARGET_ALL_EMISSION.text(),
+            description = CoreMessages.DESC_CLEAR_EMISSION.text(),
         )
         return guard.execute(request, guardContext, evidence = ::emissionRecords) { obd.clearEmissionDtcs() }
     }
@@ -231,10 +232,10 @@ class DefaultVehicleSession(
      * codes that cannot be read: nothing is erased that was not read first.
      */
     private suspend fun emissionRecords(): String {
-        val readiness = obd.readiness() ?: throw LinkException("the car did not answer the status request (service 01, PID 01)")
+        val readiness = obd.readiness() ?: throw LinkException(CoreMessages.CLEAR_NO_STATUS.text())
         val stored = obd.readDtcs(DtcSource.STORED)
         if (readiness.storedDtcCount > 0 && stored.isEmpty()) {
-            throw LinkException("the car reports ${readiness.storedDtcCount} stored fault code(s) but none could be read")
+            throw LinkException(CoreMessages.CLEAR_CODES_UNREADABLE.text(readiness.storedDtcCount))
         }
         val pending = runCatchingNonCancel { obd.readDtcs(DtcSource.PENDING) }
         val permanent = runCatchingNonCancel { obd.readDtcs(DtcSource.PERMANENT) }
@@ -257,7 +258,7 @@ class DefaultVehicleSession(
         try {
             for (ecu in brand.ecus(s.context)) {
                 val report = runCatchingNonCancel { brand.scan(ecu, uds) }
-                    ?: EcuReport(ecu, present = false, error = "Scan failed")
+                    ?: EcuReport(ecu, present = false, error = CoreMessages.SCAN_FAILED.text())
                 emit(report)
             }
         } finally {
@@ -293,24 +294,24 @@ class DefaultVehicleSession(
             MutationKind.CLEAR_ECU_DTC,
             target = ecu.address,
             targetLabel = "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})",
-            description = "Clear the fault memory of this control module",
+            description = CoreMessages.DESC_CLEAR_ECU.text(),
         )
         guard.execute(request, guardContext, evidence = { ecuRecords(ecu) }) { uds.clearDiagnosticInformation(ecu.address) }
     }
 
     /** Reads the fault memory service 14 erases; fails, and with it the clear, when the unit does not give it. */
     private suspend fun ecuRecords(ecu: EcuDescriptor): String {
-        val brand = currentSummary().brand ?: throw LinkException("no brand module for this car")
+        val brand = currentSummary().brand ?: throw LinkException(CoreMessages.CLEAR_NO_BRAND.text())
         val report = try {
             brand.scan(ecu, uds)
         } finally {
             uds.leaveAllExtendedSessions()
         }
-        if (!report.present) throw LinkException(report.error ?: "the control unit did not answer")
-        report.dtcError?.let { throw LinkException("the fault memory could not be read: $it") }
+        if (!report.present) throw LinkException(report.error ?: CoreMessages.CLEAR_UNIT_SILENT.text())
+        report.dtcError?.let { throw LinkException(CoreMessages.CLEAR_MEMORY_UNREADABLE.text(it)) }
         // The clear request of this app is the UDS one (14 FF FF FF). A KWP2000 unit takes another form of it,
         // which nothing here has been checked against, so its memory is read and left alone.
-        if (report.faultMemory == FaultMemory.KWP2000) throw LinkException(KWP_CLEAR_UNSUPPORTED)
+        if (report.faultMemory == FaultMemory.KWP2000) throw LinkException(CoreMessages.CLEAR_KWP_UNSUPPORTED.text())
         return ClearRecords.ecu(report).also { info("fault memory clear ${ecu.code}, records read: $it") }
     }
 
@@ -352,9 +353,6 @@ class DefaultVehicleSession(
 
         /** The year this code was written: the phone's clock cannot be earlier, whatever it says. */
         const val BUILD_YEAR = 2026
-
-        const val KWP_CLEAR_UNSUPPORTED =
-            "this unit keeps its fault memory the KWP2000 way; clearing it is not supported"
     }
 
     private fun info(text: String) = traffic.record(TrafficEntry(clock(), Direction.INFO, text))

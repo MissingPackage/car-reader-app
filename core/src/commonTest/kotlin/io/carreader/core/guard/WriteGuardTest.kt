@@ -191,7 +191,7 @@ class WriteGuardTest {
         val unreadable = assertFailsWith<GuardDenied> {
             guard.execute(clear, Ctx(), evidence = { error("no answer") }) { ran = true }
         }
-        assertTrue(unreadable.reasons.single().startsWith(WriteGuard.EVIDENCE_UNREADABLE))
+        assertTrue(unreadable.reasons.single().startsWith("The records this operation erases could not be read"), unreadable.reasons.toString())
         assertFalse(ran)
         assertTrue(link.sent.isEmpty())
         audit.clear(); details.clear()
@@ -210,7 +210,7 @@ class WriteGuardTest {
         var ran = false
         val guard = WriteGuard(ClearOnlyPolicy { true }, StandardChecks.all(), { _, _ -> true }, { error("disk full") }, { 0L })
         val denied = assertFailsWith<GuardDenied> { guard.execute(clear, Ctx(), read) { ran = true } }
-        assertTrue(denied.reasons.single().startsWith(WriteGuard.EVIDENCE_NOT_SAVED))
+        assertTrue(denied.reasons.single().startsWith("The records this operation erases could not be saved"), denied.reasons.toString())
         assertFalse(ran)
     }
 

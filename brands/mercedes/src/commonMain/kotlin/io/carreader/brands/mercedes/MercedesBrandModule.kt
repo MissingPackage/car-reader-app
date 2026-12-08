@@ -22,6 +22,7 @@ import io.carreader.core.brand.obdb.ObdbTable
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.vin.Vin
+import io.carreader.core.text.MessageSet
 
 /**
  * Mercedes-Benz passenger cars and vans, read-only, UDS on 11-bit CAN. Every unit address comes from the bundled
@@ -44,6 +45,7 @@ import io.carreader.core.vin.Vin
 class MercedesBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(TABLES, genericText) {
     override val id: String = ID
     override val displayName: String = "Mercedes-Benz"
+    override val messages: MessageSet = MercedesMessages
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 

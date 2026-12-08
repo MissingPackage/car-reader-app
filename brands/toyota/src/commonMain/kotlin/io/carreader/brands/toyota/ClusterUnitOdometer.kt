@@ -10,6 +10,7 @@ import io.carreader.core.mileage.CounterOrigin
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.mileage.CounterSource
 import io.carreader.core.obd2.LiveValue
+import io.carreader.core.text.CoreMessages
 
 /**
  * Toyota DID 0103 on the 2019+ units: byte 0 is the instrument cluster's unit (1 = kilometres, 2 = miles) and the
@@ -36,7 +37,7 @@ class ClusterUnitOdometer(
             else -> ""
         }
         val text = when {
-            value == null -> "not available"
+            value == null -> CoreMessages.VALUE_NOT_AVAILABLE.text()
             symbol.isEmpty() -> "${value.toLong()} (unknown unit code $unitCode)"
             else -> "${value.toLong()} $symbol"
         }

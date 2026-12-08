@@ -117,7 +117,10 @@ class DemoEndToEndTest {
         vm.navigate(Screen.Mileage)
         advanceUntilIdle()
         val check = vm.state.value.mileage.check!!
-        assertEquals(MileageVerdict.CONSISTENT, check.verdict)
+        // Engine and gearbox agree, but with no dashboard value one of them is the reference and the other is a
+        // single witness: too little to say "no differences found".
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
+        assertEquals(1, check.independentUnits)
         assertTrue(check.readings.count { it.value != null } >= 2)
 
         vm.connect(ConnectTarget.Demo(DemoCar.FIAT_500X_GATEWAY))
@@ -153,7 +156,9 @@ class DemoEndToEndTest {
         vm.navigate(Screen.Mileage)
         advanceUntilIdle()
         val ford = vm.state.value.mileage.check!!
-        assertEquals(MileageVerdict.SUSPICIOUS, ford.verdict)
+        // The other Ford units repeat the cluster's own value (DID DD01) and do not count as witnesses, so one
+        // unit above the dashboard is a difference to look at, not yet a suspicion.
+        assertEquals(MileageVerdict.DIFFERENCES, ford.verdict)
         assertEquals(97_640.0 - DemoTransports.ROLLBACK_KM, ford.dashboardKm!!, 1e-6)
         vm.back()
 
@@ -186,7 +191,8 @@ class DemoEndToEndTest {
         vm.back()
         vm.navigate(Screen.Mileage)
         advanceUntilIdle()
-        assertEquals(MileageVerdict.CONSISTENT, vm.state.value.mileage.check?.verdict)
+        // The powertrain values on this car repeat the cluster's (DID DD01): copies are not witnesses.
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, vm.state.value.mileage.check?.verdict)
         vm.back()
 
         vm.connect(ConnectTarget.Demo(DemoCar.LANCIA_YPSILON))

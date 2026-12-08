@@ -1,5 +1,6 @@
 package io.carreader.brands.stellantis
 
+import io.carreader.core.brand.DataSource
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.GatewayFinding
 import io.carreader.core.brand.GenericDtcText
@@ -8,6 +9,7 @@ import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.platform.PlatformBrandModule
 import io.carreader.core.brand.platform.PlatformChoice
 import io.carreader.core.mileage.CounterCatalog
+import io.carreader.core.text.MessageSet
 
 /**
  * Stellantis group: Fiat, Abarth, Alfa Romeo, Lancia, Jeep (FCA architecture) and Peugeot, Citroën, DS,
@@ -28,6 +30,8 @@ class StellantisBrandModule(
 ) : PlatformBrandModule<StellantisPlatform>(genericText) {
     override val id: String = ID
     override val displayName: String = "Stellantis (Fiat, Alfa Romeo, Lancia, Jeep, Abarth, Peugeot, Citroën, DS, Opel/Vauxhall)"
+    override val messages: MessageSet = StellantisMessages
+    override val dataSources: List<DataSource> get() = PsaPlatform.catalog.sources + FcaPlatform.catalog.sources
 
     override val counterCatalog: CounterCatalog by lazy { StellantisCounters(this) }
 

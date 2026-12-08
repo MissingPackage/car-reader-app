@@ -13,6 +13,7 @@ import io.carreader.core.link.LinkException
 import io.carreader.core.link.RequestOptions
 import io.carreader.core.log.Direction
 import io.carreader.core.log.TrafficLog
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.Transport
 import io.carreader.core.util.toHex
 import kotlinx.coroutines.NonCancellable
@@ -198,7 +199,7 @@ class ElmLink(
     }
 
     override suspend fun request(target: EcuAddress, payload: ByteArray, options: RequestOptions): List<EcuResponse> = mutex.withLock {
-        if (profile == null) throw LinkException("Adapter not initialized")
+        if (profile == null) throw LinkException(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
         require(payload.isNotEmpty()) { "Empty request" }
         ensureReady()
         val sid = payload[0].toInt() and 0xFF
@@ -291,7 +292,7 @@ class ElmLink(
             when (late) {
                 Late.BUSY, Late.HEARD -> {
                     silentMs = 0
-                    if (++windows >= MAX_PENDING_WINDOWS) throw LinkException("ECU ${who()} still busy (response pending) after ${windows * PENDING_LISTEN_MS} ms")
+                    if (++windows >= MAX_PENDING_WINDOWS) throw LinkException(CoreMessages.ECU_BUSY_TIME.text(who(), windows * PENDING_LISTEN_MS))
                     continue
                 }
                 Late.SILENT -> {
@@ -305,7 +306,7 @@ class ElmLink(
                 }
                 Late.READY -> Unit
             }
-            if (asked >= MAX_PENDING_REASKS) throw LinkException("ECU ${who()} still busy (response pending) after $asked repeated requests")
+            if (asked >= MAX_PENDING_REASKS) throw LinkException(CoreMessages.ECU_BUSY_ASKS.text(who(), asked))
             asked++
             silentMs = 0
             channel.note(
@@ -429,7 +430,7 @@ class ElmLink(
     }
 
     override suspend fun listen(bus: CanBus, durationMs: Long): BusActivity? = mutex.withLock {
-        val p = profile ?: throw LinkException("Adapter not initialized")
+        val p = profile ?: throw LinkException(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
         ensureReady()
         when (bus) {
             CanBus.SECOND_CAN -> {
@@ -521,7 +522,7 @@ class ElmLink(
             }
         }
         channel.markDirty()
-        throw LinkException("The adapter does not answer cleanly (no prompt after $RESYNC_ATTEMPTS attempts): reconnect it")
+        throw LinkException(CoreMessages.ADAPTER_NOT_CLEAN.text(RESYNC_ATTEMPTS))
     }
 
     /** Re-applies the init settings after an adapter restart and forgets every cached setting. */
@@ -565,7 +566,7 @@ class ElmLink(
         channel.note("ATE0 not acknowledged (${first.lines}): retrying once", Direction.ERROR)
         if (first.promptSeen) channel.drainText(SETTLE_MS)
         val second = cmd("ATE0", COMMAND_TIMEOUT_MS) // resynchronizes first if the prompt was missed
-        if (!second.promptSeen) throw LinkException("No answer from the adapter to ATE0")
+        if (!second.promptSeen) throw LinkException(CoreMessages.ADAPTER_NO_ANSWER.text("ATE0"))
         if (!isOk(second)) throw LinkException("Adapter rejected ATE0: ${second.lines}")
     }
 
@@ -580,7 +581,7 @@ class ElmLink(
 
     private suspend fun configureIfCan(target: EcuAddress, payload: ByteArray, options: RequestOptions) {
         val proto = parseProtocol()
-        val p = profile ?: throw LinkException("Adapter not initialized")
+        val p = profile ?: throw LinkException(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
         if (proto == null || proto.isCan) configureCan(target, payload, options, p)
     }
 
@@ -624,7 +625,7 @@ class ElmLink(
      * go out on the bus of the previous one.
      */
     private suspend fun selectBus(target: EcuAddress) {
-        val p = profile ?: throw LinkException("Adapter not initialized")
+        val p = profile ?: throw LinkException(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
         when (target.bus) {
             CanBus.HS_CAN -> {
                 val wanted = wantedProtocol(target)
@@ -634,7 +635,7 @@ class ElmLink(
             CanBus.SECOND_CAN -> {
                 if (activeBus == CanBus.SECOND_CAN) return
                 if (!p.supportsMsCan) {
-                    throw BusUnavailableException("This adapter cannot reach the bus on pins 3 and 11: an OBDLink MX, MX+ or EX is needed")
+                    throw BusUnavailableException(CoreMessages.SECOND_BUS_ADAPTER.text())
                 }
                 // Found silent a moment ago: nothing is sent to the adapter, which stays where it is.
                 val known = secondBus
@@ -681,7 +682,7 @@ class ElmLink(
      */
     private suspend fun confirm(question: String, expected: String) {
         val reply = cmd(question, COMMAND_TIMEOUT_MS)
-        if (!reply.promptSeen) throw LinkException("No answer from the adapter to $question")
+        if (!reply.promptSeen) throw LinkException(CoreMessages.ADAPTER_NO_ANSWER.text(question))
         val answer = reply.lines.lastOrNull()?.trim()?.uppercase().orEmpty()
         if (answer == "?" || answer.isEmpty()) {
             channel.note("Adapter cannot report its preset ($question): the switch is not verified", Direction.ERROR)
@@ -700,12 +701,12 @@ class ElmLink(
      */
     private suspend fun enterSecondBus(p: AdapterProfile) {
         val preset = cmd("STP$SECOND_BUS_PRESET", COMMAND_TIMEOUT_MS)
-        if (!preset.promptSeen) throw LinkException("No answer from the adapter to STP $SECOND_BUS_PRESET")
+        if (!preset.promptSeen) throw LinkException(CoreMessages.ADAPTER_NO_ANSWER.text("STP $SECOND_BUS_PRESET"))
         if (!isOk(preset)) {
             profile = p.copy(supportsMsCan = false)
             info = info?.copy(canBuses = setOf(CanBus.HS_CAN))
             backToHighSpeed(p)
-            throw BusUnavailableException("The adapter rejected the preset for pins 3 and 11 (STP $SECOND_BUS_PRESET): ${preset.lines}")
+            throw BusUnavailableException(CoreMessages.SECOND_BUS_PRESET_REJECTED.text(SECOND_BUS_PRESET, preset.lines))
         }
         var rate = secondBus?.bitRate
         if (rate == null) {
@@ -730,7 +731,7 @@ class ElmLink(
         val actual = cmd("STPBRR", COMMAND_TIMEOUT_MS).takeIf { it.promptSeen }?.lines?.lastOrNull()?.trim()?.toIntOrNull()
         if (actual != null && kotlin.math.abs(actual - rate) > rate / 100) {
             backToHighSpeed(p)
-            throw LinkException("The adapter runs pins 3 and 11 at $actual bit/s instead of the $rate bit/s measured: nothing was sent there")
+            throw LinkException(CoreMessages.SECOND_BUS_RATE_MISMATCH.text(actual, rate))
         }
         confirm("STPR", SECOND_BUS_PRESET.toString())
         activeBus = CanBus.SECOND_CAN
@@ -973,7 +974,7 @@ class ElmLink(
 
     private suspend fun required(command: String) {
         val reply = cmd(command, COMMAND_TIMEOUT_MS)
-        if (!reply.promptSeen) throw LinkException("No answer from the adapter to $command")
+        if (!reply.promptSeen) throw LinkException(CoreMessages.ADAPTER_NO_ANSWER.text(command))
         if (!isOk(reply)) throw LinkException("Adapter rejected $command: ${reply.lines}")
     }
 

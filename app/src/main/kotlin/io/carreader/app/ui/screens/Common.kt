@@ -181,7 +181,7 @@ fun ConnectionLostBanner(state: UiState, vm: MainViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WarningBox(
             if (c is ConnectionState.Failed) {
-                stringResource(R.string.vehicle_connection_lost_reason, CoreText.message(c.reason.removePrefix(LOST_PREFIX)))
+                stringResource(R.string.vehicle_connection_lost_reason, CoreText.message(CoreText.lostCause(c.reason)))
             } else {
                 stringResource(R.string.vehicle_connection_lost)
             },
@@ -190,6 +190,3 @@ fun ConnectionLostBanner(state: UiState, vm: MainViewModel) {
         OutlinedButton(onClick = vm::disconnect, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.vehicle_back_to_connect)) }
     }
 }
-
-/** The session's own prefix; the banner already says that the connection was lost. */
-private const val LOST_PREFIX = "Connection lost: "

@@ -1,6 +1,7 @@
 package io.carreader.core.brand.obdb
 
 import io.carreader.core.brand.DataItem
+import io.carreader.core.brand.DataSource
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.GatewayFinding
@@ -11,6 +12,7 @@ import io.carreader.core.brand.UdsBrandModule
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.mileage.CounterSource
+import io.carreader.core.text.CoreMessages
 
 /**
  * Reusable base for a brand with one diagnostic architecture whose unit addresses and measurements come from
@@ -24,6 +26,8 @@ abstract class ObdbBrandModule(
 ) : UdsBrandModule(genericText) {
 
     val catalog = ObdbCatalog(tables)
+
+    override val dataSources: List<DataSource> get() = catalog.sources
 
     /** Units to probe on this car, most important first; empty when the car's bus cannot reach them. */
     protected abstract fun units(vehicle: VehicleContext): List<EcuDescriptor>
@@ -101,13 +105,13 @@ abstract class ObdbBrandModule(
 /** ISO 14229-1 identification DIDs; units that lack one answer 0x31 and the value is skipped. */
 object IsoIdentification {
     val DIDS: List<IdentificationDid> = listOf(
-        IdentificationDid("Part number", 0xF187),
-        IdentificationDid("Supplier", 0xF18A),
-        IdentificationDid("Hardware number", 0xF191),
-        IdentificationDid("Supplier software number", 0xF194),
-        IdentificationDid("Supplier software version", 0xF195),
-        IdentificationDid("System name", 0xF197),
-        IdentificationDid("Serial number", 0xF18C),
-        IdentificationDid("VIN", 0xF190),
+        IdentificationDid(CoreMessages.ID_PART_NUMBER.text(), 0xF187),
+        IdentificationDid(CoreMessages.ID_SUPPLIER.text(), 0xF18A),
+        IdentificationDid(CoreMessages.ID_HARDWARE_NUMBER.text(), 0xF191),
+        IdentificationDid(CoreMessages.ID_SUPPLIER_SW_NUMBER.text(), 0xF194),
+        IdentificationDid(CoreMessages.ID_SUPPLIER_SW_VERSION.text(), 0xF195),
+        IdentificationDid(CoreMessages.ID_SYSTEM_NAME.text(), 0xF197),
+        IdentificationDid(CoreMessages.ID_SERIAL_NUMBER.text(), 0xF18C),
+        IdentificationDid(CoreMessages.ID_VIN.text(), 0xF190),
     )
 }

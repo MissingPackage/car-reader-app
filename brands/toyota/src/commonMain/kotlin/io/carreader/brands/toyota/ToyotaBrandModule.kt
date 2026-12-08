@@ -21,6 +21,7 @@ import io.carreader.core.link.CanExtendedAddress
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.mileage.CounterSource
+import io.carreader.core.text.MessageSet
 
 /**
  * Toyota and Lexus, read-only, on 11-bit CAN. Every unit address comes from the bundled OBDb Toyota signal sets
@@ -37,6 +38,7 @@ import io.carreader.core.mileage.CounterSource
 class ToyotaBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(TABLES, genericText) {
     override val id: String = ID
     override val displayName: String = "Toyota / Lexus"
+    override val messages: MessageSet = ToyotaMessages
 
     override fun supports(vehicle: VehicleContext): Boolean = vehicle.manufacturer?.groupId == ID
 

@@ -1,5 +1,7 @@
 package io.carreader.core.obd2
 
+import io.carreader.core.text.CoreMessages
+
 /**
  * Decoding of service 01 PID 01 (monitor status since DTCs cleared), SAE J1979.
  *
@@ -9,28 +11,28 @@ package io.carreader.core.obd2
  * Bytes C/D: non-continuous monitors supported (C) and incomplete (D); their meaning depends on the ignition type.
  */
 object Readiness {
-    private val continuous = listOf("Misfire", "Fuel system", "Comprehensive components")
+    private val continuous = listOf(CoreMessages.MONITOR_MISFIRE.text(), CoreMessages.MONITOR_FUEL_SYSTEM.text(), CoreMessages.MONITOR_COMPONENTS.text())
 
     /** Bit index in C/D -> monitor name, spark ignition. Bit 4 was "A/C refrigerant" in early revisions. */
     private val spark = mapOf(
-        0 to "Catalyst",
-        1 to "Heated catalyst",
-        2 to "Evaporative system",
-        3 to "Secondary air system",
-        4 to "Gasoline particulate filter",
-        5 to "Oxygen sensor",
-        6 to "Oxygen sensor heater",
-        7 to "EGR / VVT system",
+        0 to CoreMessages.MONITOR_CATALYST.text(),
+        1 to CoreMessages.MONITOR_HEATED_CATALYST.text(),
+        2 to CoreMessages.MONITOR_EVAP.text(),
+        3 to CoreMessages.MONITOR_SECONDARY_AIR.text(),
+        4 to CoreMessages.MONITOR_GPF.text(),
+        5 to CoreMessages.MONITOR_O2_SENSOR.text(),
+        6 to CoreMessages.MONITOR_O2_HEATER.text(),
+        7 to CoreMessages.MONITOR_EGR_VVT.text(),
     )
 
     /** Bit index in C/D -> monitor name, compression ignition (bits 2 and 4 are reserved). */
     private val compression = mapOf(
-        0 to "NMHC catalyst",
-        1 to "NOx / SCR aftertreatment",
-        3 to "Boost pressure",
-        5 to "Exhaust gas sensor",
-        6 to "Particulate filter",
-        7 to "EGR / VVT system",
+        0 to CoreMessages.MONITOR_NMHC_CATALYST.text(),
+        1 to CoreMessages.MONITOR_NOX_SCR.text(),
+        3 to CoreMessages.MONITOR_BOOST.text(),
+        5 to CoreMessages.MONITOR_EXHAUST_SENSOR.text(),
+        6 to CoreMessages.MONITOR_PM_FILTER.text(),
+        7 to CoreMessages.MONITOR_EGR_VVT.text(),
     )
 
     /** [data] is A, B, C, D (after the `41 01` echo). */

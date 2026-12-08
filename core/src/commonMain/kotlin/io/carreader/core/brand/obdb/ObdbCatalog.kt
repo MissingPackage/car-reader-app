@@ -2,6 +2,7 @@ package io.carreader.core.brand.obdb
 
 import io.carreader.core.brand.DataFit
 import io.carreader.core.brand.DataItem
+import io.carreader.core.brand.DataSource
 import io.carreader.core.brand.DataServices
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.VehicleContext
@@ -18,6 +19,9 @@ class ObdbCatalog(private val tables: List<ObdbTable>) {
     private val parsed: Map<ObdbTable, List<ObdbSignal>> by lazy { tables.associateWith { ObdbSignalTable.parse(it) } }
 
     val signals: List<List<ObdbSignal>> get() = tables.map(parsed::getValue)
+
+    /** Where each bundled table comes from. */
+    val sources: List<DataSource> get() = tables.map { DataSource(it.source, it.url) }
 
     /** Every signal of every table, for tests and counter catalogs. */
     fun allSignals(): List<ObdbSignal> = signals.flatten()

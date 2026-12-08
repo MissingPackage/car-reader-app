@@ -1,5 +1,6 @@
 package io.carreader.app.session
 
+import io.carreader.app.transport.TransportMessages
 import io.carreader.core.brand.BrandModule
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
@@ -33,8 +34,9 @@ import io.carreader.core.mileage.CounterReading
 import io.carreader.core.mileage.CounterSource
 import io.carreader.core.mileage.ReadingStatus
 import io.carreader.core.mileage.StandardCounters
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.uds.UdsClient
-import io.carreader.brands.vag.VagCounters
+import io.carreader.brands.vag.VagBrandModule
 import io.carreader.core.vin.Manufacturer
 import io.carreader.core.vin.Vin
 import kotlinx.coroutines.delay
@@ -140,16 +142,16 @@ class PreviewVehicleSession(
         storedDtcCount = storedDtcs.size,
         compressionIgnition = true,
         monitors = listOf(
-            MonitorStatus("Misfire", supported = true, complete = true),
-            MonitorStatus("Fuel system", supported = true, complete = true),
-            MonitorStatus("Comprehensive components", supported = true, complete = true),
-            MonitorStatus("NMHC catalyst", supported = true, complete = false),
-            MonitorStatus("NOx / SCR aftertreatment", supported = true, complete = false),
-            MonitorStatus("Boost pressure", supported = true, complete = true),
-            MonitorStatus("Exhaust gas sensor", supported = true, complete = true),
-            MonitorStatus("Particulate filter", supported = true, complete = true),
-            MonitorStatus("EGR / VVT system", supported = true, complete = true),
-            MonitorStatus("Heated catalyst", supported = false, complete = false),
+            MonitorStatus(CoreMessages.MONITOR_MISFIRE.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_FUEL_SYSTEM.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_COMPONENTS.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_NMHC_CATALYST.text(), supported = true, complete = false),
+            MonitorStatus(CoreMessages.MONITOR_NOX_SCR.text(), supported = true, complete = false),
+            MonitorStatus(CoreMessages.MONITOR_BOOST.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_EXHAUST_SENSOR.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_PM_FILTER.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_EGR_VVT.text(), supported = true, complete = true),
+            MonitorStatus(CoreMessages.MONITOR_HEATED_CATALYST.text(), supported = false, complete = false),
         ),
     )
 
@@ -167,7 +169,7 @@ class PreviewVehicleSession(
     }
 
     override suspend fun clearEmissionDtcs(): Boolean {
-        val request = MutationRequest(MutationKind.CLEAR_EMISSION_DTC, EcuAddress.OBD_FUNCTIONAL, "All emission ECUs", "Clear stored OBD-II fault codes and turn off the MIL")
+        val request = MutationRequest(MutationKind.CLEAR_EMISSION_DTC, EcuAddress.OBD_FUNCTIONAL, CoreMessages.TARGET_ALL_EMISSION.text(), CoreMessages.DESC_CLEAR_EMISSION.text())
         return guard.execute(request, guardContext, evidence = { "stored: " + storedDtcs.joinToString(", ") { it.code }.ifEmpty { "none" } }) {
             storedDtcs = emptyList()
             true
@@ -183,15 +185,15 @@ class PreviewVehicleSession(
 
     private fun reportFor(ecu: EcuDescriptor): EcuReport = when (ecu.code) {
         "44" -> EcuReport(ecu, present = false)
-        "5F" -> EcuReport(ecu, present = false, error = "No response (timeout)")
+        "5F" -> EcuReport(ecu, present = false, error = TransportMessages.DEMO_NO_RESPONSE.text())
         else -> EcuReport(
             ecu = ecu,
             present = true,
             identification = listOf(
-                "Part number" to "5Q0907530${ecu.code}",
-                "Software version" to "0${ecu.code}2",
-                "Hardware number" to "5Q0907530",
-                "System name" to ecu.name.uppercase(),
+                CoreMessages.ID_PART_NUMBER.text() to "5Q0907530${ecu.code}",
+                CoreMessages.ID_SOFTWARE_VERSION.text() to "0${ecu.code}2",
+                CoreMessages.ID_HARDWARE_NUMBER.text() to "5Q0907530",
+                CoreMessages.ID_SYSTEM_NAME.text() to ecu.name.uppercase(),
             ),
             dtcs = ecuDtcs[ecu.code].orEmpty(),
         )
@@ -206,7 +208,7 @@ class PreviewVehicleSession(
     }
 
     override suspend fun clearEcuDtcs(ecu: EcuDescriptor) {
-        val request = MutationRequest(MutationKind.CLEAR_ECU_DTC, ecu.address, "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})", "Clear the fault memory of ${ecu.name}")
+        val request = MutationRequest(MutationKind.CLEAR_ECU_DTC, ecu.address, "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})", CoreMessages.DESC_CLEAR_ECU.text())
         guard.execute(request, guardContext, evidence = { "fault memory: " + ecuDtcs[ecu.code].orEmpty().joinToString(", ") { it.code }.ifEmpty { "none" } }) {
             ecuDtcs.remove(ecu.code)
         }
@@ -214,14 +216,15 @@ class PreviewVehicleSession(
 
     // Mileage: the preview car shows a rolled-back cluster (the same layout as the real VW catalog).
     private val counterContext get() = VehicleContext(Vin.parseOrNull(SAMPLE_VIN), Manufacturer("Volkswagen AG", "Volkswagen", "vag", "Germany"), 2016, canBus = true)
-    private fun counterSources(): List<CounterSource> = VagCounters.sources(counterContext) + StandardCounters.sources(counterContext)
+    private val vagCounters = VagBrandModule().counterCatalog
+    private fun counterSources(): List<CounterSource> = vagCounters.sources(counterContext) + StandardCounters.sources(counterContext)
 
     override suspend fun counterCount(): Int = counterSources().size
 
     override fun readCounters(): Flow<CounterReading> = flow {
         for (source in counterSources()) {
             delay(stepDelayMs)
-            val module = source.ecu?.let(CounterReader::moduleLabel) ?: "${CounterReader.OBD_MODULE} (7E8)"
+            val module = source.ecu?.let(CounterReader::moduleLabel) ?: CoreMessages.OBD_MODULE_UNIT.text("7E8")
             val value = sampleCounters[source.id.substringAfter('.').substringAfter("PASSAT_")]
             emit(
                 when {
@@ -233,7 +236,7 @@ class PreviewVehicleSession(
         }
     }
 
-    override fun counterNotes(): List<String> = VagCounters.notes(counterContext)
+    override fun counterNotes(): List<String> = vagCounters.notes(counterContext)
 
     /** A fixed-value PID for previews; [sample] varies the value over time. */
     class PreviewPid(

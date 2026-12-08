@@ -8,6 +8,7 @@ import io.carreader.core.link.DiagnosticLink
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.link.EcuResponse
 import io.carreader.core.link.RequestOptions
+import io.carreader.core.text.CoreMessages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
@@ -158,14 +159,14 @@ class WriteGuard(
             var executed = false
             try {
                 if (!policy.allows(request.kind)) {
-                    throw GuardDenied(request, listOf("Operations that modify the vehicle are disabled in Settings"))
+                    throw GuardDenied(request, listOf(CoreMessages.DISABLED.text()))
                 }
                 if (request.kind.erasesRecords && evidence == null) {
                     throw GuardDenied(request, listOf(NO_EVIDENCE))
                 }
                 results = runChecks(request, context)
                 if (!confirmation.confirm(request, results)) {
-                    throw GuardDenied(request, listOf("Cancelled by user"))
+                    throw GuardDenied(request, listOf(CoreMessages.CANCELLED.text()))
                 }
                 results = runChecks(request, context)
                 if (evidence != null) saveEvidence(request, evidence)
@@ -195,7 +196,7 @@ class WriteGuard(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            throw GuardDenied(request, listOf("$EVIDENCE_UNREADABLE (${e.message ?: e::class.simpleName})"))
+            throw GuardDenied(request, listOf(CoreMessages.EVIDENCE_UNREADABLE.text(e.message ?: e::class.simpleName)))
         }
         // Unlike other audit entries this one is a precondition: nothing is erased unless its record was written.
         try {
@@ -203,7 +204,7 @@ class WriteGuard(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            throw GuardDenied(request, listOf("$EVIDENCE_NOT_SAVED (${e.message ?: e::class.simpleName})"))
+            throw GuardDenied(request, listOf(CoreMessages.EVIDENCE_NOT_SAVED.text(e.message ?: e::class.simpleName)))
         }
     }
 
@@ -226,7 +227,7 @@ class WriteGuard(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                CheckResult.Fail("${check.name}: could not be verified (${e.message})")
+                CheckResult.Fail(CoreMessages.NOT_VERIFIED.text(check.name, e.message))
             }
             check.name to result
         }
@@ -254,9 +255,7 @@ class WriteGuard(
     }
 
     companion object {
-        const val NO_EVIDENCE = "The records this operation erases were not read first"
-        const val EVIDENCE_UNREADABLE = "The records this operation erases could not be read, so they would be lost"
-        const val EVIDENCE_NOT_SAVED = "The records this operation erases could not be saved"
+        val NO_EVIDENCE: String = CoreMessages.NO_EVIDENCE.text()
     }
 
     private suspend fun safeAudit(event: AuditEvent) {

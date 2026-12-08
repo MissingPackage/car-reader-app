@@ -6,6 +6,9 @@ import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.LiveValue
+import io.carreader.core.text.CoreMessages
+import io.carreader.core.text.MessageCatalog
+import io.carreader.core.text.MessageSet
 import io.carreader.core.uds.UdsClient
 import io.carreader.core.vin.Manufacturer
 import io.carreader.core.vin.Vin
@@ -123,7 +126,15 @@ data class EcuReport(
     val dtcError: String? = null,
     /** Which fault memory service the unit answered; a KWP2000 memory is read, never cleared. */
     val faultMemory: FaultMemory = FaultMemory.UDS,
+    /** What went wrong while reading the unit, one message each; [error] is the same joined for logs. */
+    val errors: List<String> = listOfNotNull(error),
 )
+
+/** A third-party data set bundled in a brand module: its name, where it was taken from, and at which revision. */
+data class DataSource(val name: String, val url: String) {
+    /** The commit the copy was taken at, when the address names one (".../blob/<commit>/..."). */
+    val revision: String? get() = url.substringAfter("/blob/", "").substringBefore('/').ifEmpty { null }
+}
 
 /** The service a unit gives its fault memory with. */
 enum class FaultMemory {
@@ -141,6 +152,12 @@ enum class FaultMemory {
 interface BrandModule {
     val id: String
     val displayName: String
+
+    /** The texts this module shows to people (notes, unit names), with their codes, for an interface to translate. */
+    val messages: MessageSet get() = MessageSet.None
+
+    /** The third-party tables this module is built from, for the attribution an application must show. */
+    val dataSources: List<DataSource> get() = emptyList()
 
     fun supports(vehicle: VehicleContext): Boolean
 
@@ -176,4 +193,7 @@ class BrandRegistry(private val modules: List<BrandModule>) {
     fun all(): List<BrandModule> = modules
     fun forVehicle(vehicle: VehicleContext): BrandModule? = modules.firstOrNull { it.supports(vehicle) }
     fun byId(id: String): BrandModule? = modules.firstOrNull { it.id == id }
+
+    /** Every message the core and these brand modules can show, plus the [more] sets of the application itself. */
+    fun messages(vararg more: MessageSet): MessageCatalog = MessageCatalog(listOf(CoreMessages) + modules.map { it.messages } + more)
 }

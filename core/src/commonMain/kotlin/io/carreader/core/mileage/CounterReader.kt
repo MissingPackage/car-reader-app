@@ -6,6 +6,7 @@ import io.carreader.core.brand.VehicleContext
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.obd2.LiveValue
 import io.carreader.core.obd2.Obd2Port
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.TransportException
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.NoResponseException
@@ -51,7 +52,7 @@ class CounterReader(
                     }
                     val values = softly { obd.readPid(origin.pid) } ?: emptyList()
                     if (values.isEmpty()) emit(CounterReading(source, OBD_MODULE, null, ReadingStatus.NOT_SUPPORTED))
-                    values.forEach { emit(normalize(source, it.ecu?.let { ecu -> "$OBD_MODULE ($ecu)" } ?: OBD_MODULE, it)) }
+                    values.forEach { emit(normalize(source, it.ecu?.let { ecu -> CoreMessages.OBD_MODULE_UNIT.text(ecu) } ?: OBD_MODULE, it)) }
                 }
                 is CounterOrigin.BrandData -> {
                     val module = moduleLabel(origin.ecu)

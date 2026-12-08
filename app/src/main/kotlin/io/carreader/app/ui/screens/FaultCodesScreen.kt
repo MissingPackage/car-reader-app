@@ -43,6 +43,7 @@ import io.carreader.app.ui.UiState
 import io.carreader.app.ui.theme.LocalStatusColors
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.DtcSource
+import io.carreader.core.obd2.DtcState
 
 private val tabs = listOf(DtcSource.STORED, DtcSource.PENDING, DtcSource.PERMANENT)
 
@@ -164,16 +165,17 @@ fun DtcCard(dtc: Dtc) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (dtc.statusByte != null) {
+            val state = dtc.state
+            if (state != null) {
                 val status = LocalStatusColors.current
-                val flags = listOfNotNull(
-                    dtc.isConfirmed?.let { (if (it) stringResource(R.string.dtc_confirmed) else stringResource(R.string.dtc_not_confirmed)) to it },
-                    dtc.isTestFailed?.let { (if (it) stringResource(R.string.dtc_test_failed) else stringResource(R.string.dtc_test_passed)) to it },
-                    dtc.isMilOn?.let { (if (it) stringResource(R.string.dtc_mil_on) else stringResource(R.string.dtc_mil_off)) to it },
-                )
-                flags.forEach { (label, bad) ->
-                    Text("• $label", style = MaterialTheme.typography.bodyMedium, color = if (bad) status.bad else status.ok)
+                // One state per code: whether it is there now, stored, only seen recently, or gone again.
+                val color = when (state) {
+                    DtcState.ACTIVE -> status.bad
+                    DtcState.CONFIRMED, DtcState.PENDING -> status.warn
+                    DtcState.HISTORIC, DtcState.NOT_FAILED -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
+                Text(stringResource(CoreText.dtcStateRes(state)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = color)
+                if (dtc.isMilOn == true) Text("• " + stringResource(R.string.dtc_mil_on), style = MaterialTheme.typography.bodyMedium, color = status.bad)
                 Text(stringResource(R.string.dtc_status_byte, "0x%02X".format(dtc.statusByte)), style = MaterialTheme.typography.bodySmall)
             }
         }

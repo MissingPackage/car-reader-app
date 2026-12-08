@@ -79,7 +79,7 @@ private fun ConfirmationDialog(p: DialogConfirmationPort.PendingConfirmation, po
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.confirm_target, CoreText.target(p.request.targetLabel)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(CoreText.description(p.request.description), style = MaterialTheme.typography.bodyMedium)
+                Text(CoreText.message(p.request.description), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.confirm_checks), style = MaterialTheme.typography.titleSmall)
                 p.checks.forEach { (name, result) ->
                     val (icon, color, detail) = when (result) {
@@ -91,8 +91,8 @@ private fun ConfirmationDialog(p: DialogConfirmationPort.PendingConfirmation, po
                         Icon(icon, contentDescription = null, tint = color)
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text(CoreText.checkName(name), style = MaterialTheme.typography.bodyLarge)
-                            if (detail != null) Text(CoreText.reason(detail), style = MaterialTheme.typography.bodyMedium, color = color)
+                            Text(CoreText.message(name), style = MaterialTheme.typography.bodyLarge)
+                            if (detail != null) Text(CoreText.message(detail), style = MaterialTheme.typography.bodyMedium, color = color)
                         }
                     }
                 }
@@ -120,7 +120,7 @@ private fun MessageDialog(message: UiMessage, vm: MainViewModel) {
             body = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.blocked_intro), style = MaterialTheme.typography.bodyLarge)
-                    message.reasons.forEach { Text("• " + CoreText.reason(it), style = MaterialTheme.typography.bodyLarge) }
+                    message.reasons.forEach { Text("• " + CoreText.message(it), style = MaterialTheme.typography.bodyLarge) }
                 }
             }
             if (message.disabledInSettings) {

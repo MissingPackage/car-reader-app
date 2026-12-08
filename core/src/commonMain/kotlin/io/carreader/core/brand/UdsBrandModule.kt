@@ -7,6 +7,7 @@ import io.carreader.core.obd2.DtcCodec
 import io.carreader.core.obd2.DtcDescriptions
 import io.carreader.core.obd2.DtcSource
 import io.carreader.core.obd2.LiveValue
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.uds.FailureTypes
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.NoResponseException
@@ -56,6 +57,9 @@ abstract class UdsBrandModule(
 
     protected abstract val identificationDids: List<IdentificationDid>
 
+    /** The labels of the identification values a scan can show (each a declared message). */
+    val identificationLabels: List<String> get() = identificationDids.map { it.label }
+
     protected abstract fun dataCatalog(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem>
 
     protected open fun describeManufacturerDtc(ecu: EcuDescriptor, code: String, failureType: Int?): String? = null
@@ -90,7 +94,7 @@ abstract class UdsBrandModule(
 
     override suspend fun scan(ecu: EcuDescriptor, uds: UdsClient): EcuReport {
         if (ecu.protocol != EcuProtocol.UDS) {
-            return EcuReport(ecu, present = false, error = "${ecu.protocol} control units are not supported yet")
+            return EcuReport(ecu, present = false, error = CoreMessages.UNSUPPORTED_PROTOCOL.text(ecu.protocol))
         }
         val address = ecu.address
         val probe = (uds as? UdsTimeoutAdjustable)?.withTimeout(probeTimeoutMs) ?: uds
@@ -109,7 +113,7 @@ abstract class UdsBrandModule(
             // The bus of this unit is not there or not reachable: the unit was not asked, which is not a failure.
             return EcuReport(ecu, present = false, error = e.message)
         } catch (e: Exception) {
-            return EcuReport(ecu, present = false, error = "Probe failed: ${e.message}")
+            return EcuReport(ecu, present = false, error = CoreMessages.PROBE_FAILED.text(e.message))
         }
 
         val state = ScanState(uds, address)
@@ -119,7 +123,7 @@ abstract class UdsBrandModule(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            errors += "Identification failed: ${e.message}"
+            errors += CoreMessages.IDENTIFICATION_FAILED.text(e.message)
             emptyList()
         }
         var dtcError: String? = null
@@ -129,7 +133,7 @@ abstract class UdsBrandModule(
             throw e
         } catch (e: Exception) {
             dtcError = e.message ?: e::class.simpleName
-            errors += "DTC read failed: ${e.message}"
+            errors += CoreMessages.DTC_READ_FAILED.text(e.message)
             FaultRead(FaultMemory.UDS, emptyList())
         }
         if (state.extended) {
@@ -138,6 +142,7 @@ abstract class UdsBrandModule(
         return EcuReport(
             ecu, present = true, identification = identification, dtcs = faults.dtcs,
             error = errors.joinToString("; ").ifEmpty { null },
+            errors = errors,
             accessDenied = probeDenied || state.accessDenied,
             dtcError = dtcError,
             faultMemory = faults.memory,

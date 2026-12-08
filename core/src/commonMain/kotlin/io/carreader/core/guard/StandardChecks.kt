@@ -1,20 +1,22 @@
 package io.carreader.core.guard
 
+import io.carreader.core.text.CoreMessages
+
 /** Check 1: the vehicle must be stationary (Reg. 2018/858 Annex X 2.9: read-only while driving). */
 class VehicleStationaryCheck : SafetyCheck {
-    override val name = "Vehicle stationary"
+    override val name = CoreMessages.CHECK_STATIONARY.text()
     override suspend fun evaluate(request: MutationRequest, context: GuardContext): CheckResult {
-        val speed = context.vehicleSpeedKmh() ?: return CheckResult.Fail("Vehicle speed unavailable: cannot confirm the car is stopped")
-        return if (speed == 0) CheckResult.Pass else CheckResult.Fail("Vehicle is moving ($speed km/h)")
+        val speed = context.vehicleSpeedKmh() ?: return CheckResult.Fail(CoreMessages.SPEED_UNKNOWN.text())
+        return if (speed == 0) CheckResult.Pass else CheckResult.Fail(CoreMessages.MOVING.text(speed))
     }
 }
 
 /** Check 2: battery voltage above a floor, so the ECU does not brown out mid-operation. */
 class BatteryVoltageCheck(private val minimumVolts: Double = 12.0) : SafetyCheck {
-    override val name = "Battery voltage ≥ $minimumVolts V"
+    override val name = CoreMessages.CHECK_BATTERY.text(minimumVolts)
     override suspend fun evaluate(request: MutationRequest, context: GuardContext): CheckResult {
-        val v = context.batteryVoltage() ?: return CheckResult.Fail("Battery voltage unavailable")
-        return if (v >= minimumVolts) CheckResult.Pass else CheckResult.Fail("Battery voltage too low (${formatVolts(v)} V)")
+        val v = context.batteryVoltage() ?: return CheckResult.Fail(CoreMessages.BATTERY_UNKNOWN.text())
+        return if (v >= minimumVolts) CheckResult.Pass else CheckResult.Fail(CoreMessages.LOW_BATTERY.text(formatVolts(v)))
     }
 }
 
@@ -23,12 +25,12 @@ class BatteryVoltageCheck(private val minimumVolts: Double = 12.0) : SafetyCheck
  * (clones drop long sessions, the main cause of bricked ECUs).
  */
 class AdapterCapabilityCheck : SafetyCheck {
-    override val name = "Adapter suitable"
+    override val name = CoreMessages.CHECK_ADAPTER.text()
     override suspend fun evaluate(request: MutationRequest, context: GuardContext): CheckResult {
-        val adapter = context.adapter ?: return CheckResult.Fail("Adapter not initialized")
+        val adapter = context.adapter ?: return CheckResult.Fail(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
         val needsCertified = request.kind == MutationKind.WRITE_DATA || request.kind == MutationKind.ROUTINE
         return if (!needsCertified || adapter.certified) CheckResult.Pass
-        else CheckResult.Fail("This operation requires a certified adapter (OBDLink, vLinker); found ${adapter.identity}")
+        else CheckResult.Fail(CoreMessages.CERTIFIED_ADAPTER.text(adapter.identity))
     }
 }
 
@@ -37,15 +39,15 @@ class AdapterCapabilityCheck : SafetyCheck {
  * PID unsupported): it blocks writes and routines, and only warns for DTC clears.
  */
 class EngineOffCheck : SafetyCheck {
-    override val name = "Engine off"
+    override val name = CoreMessages.CHECK_ENGINE_OFF.text()
     override suspend fun evaluate(request: MutationRequest, context: GuardContext): CheckResult {
         val rpm = context.engineRpm()
         val clear = request.kind == MutationKind.CLEAR_EMISSION_DTC || request.kind == MutationKind.CLEAR_ECU_DTC
         return when {
-            rpm == null && clear -> CheckResult.Warn("Engine speed unavailable: make sure the engine is off")
-            rpm == null -> CheckResult.Fail("Engine speed unavailable: cannot confirm the engine is off")
+            rpm == null && clear -> CheckResult.Warn(CoreMessages.RPM_UNKNOWN_WARN.text())
+            rpm == null -> CheckResult.Fail(CoreMessages.RPM_UNKNOWN.text())
             rpm == 0 -> CheckResult.Pass
-            else -> CheckResult.Fail("Engine running ($rpm rpm): switch it off, keep ignition on")
+            else -> CheckResult.Fail(CoreMessages.ENGINE_RUNNING.text(rpm))
         }
     }
 }

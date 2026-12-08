@@ -10,6 +10,7 @@ import io.carreader.app.transport.BluetoothStatus
 import io.carreader.app.transport.ConnectTarget
 import io.carreader.app.transport.DeviceDiscovery
 import io.carreader.app.transport.DeviceRanking
+import io.carreader.app.transport.TransportMessages
 import io.carreader.app.transport.TransportProvider
 import io.carreader.app.ui.confirm.DialogConfirmationPort
 import io.carreader.core.brand.EcuDescriptor
@@ -23,6 +24,7 @@ import io.carreader.core.obd2.DtcSource
 import io.carreader.core.obd2.PidDefinition
 import io.carreader.core.session.ConnectionState
 import io.carreader.core.session.VehicleSession
+import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.Transport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -255,7 +257,7 @@ class MainViewModel(
             } else {
                 stateJob?.cancel()
                 releaseSession(s)
-                val failed = result as? ConnectionState.Failed ?: ConnectionState.Failed("Connection failed")
+                val failed = result as? ConnectionState.Failed ?: ConnectionState.Failed(CoreMessages.CONNECTION_FAILED.text())
                 _state.update { it.copy(connection = failed) }
             }
         }
@@ -650,7 +652,7 @@ class MainViewModel(
     }
 
     private fun describe(e: Throwable): String = when (e) {
-        is SecurityException -> "Bluetooth permission missing: allow it in the app settings"
+        is SecurityException -> TransportMessages.BT_PERMISSION.text()
         else -> e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
     }
 

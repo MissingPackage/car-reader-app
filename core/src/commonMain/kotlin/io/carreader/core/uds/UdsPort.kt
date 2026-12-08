@@ -1,6 +1,7 @@
 package io.carreader.core.uds
 
 import io.carreader.core.link.EcuAddress
+import io.carreader.core.text.CoreMessages
 
 /** UDS diagnostic sessions (ISO 14229-1 0x10). Programming (0x02) is intentionally absent: no flashing. */
 enum class UdsSession(val id: Int) { DEFAULT(0x01), EXTENDED(0x03) }
@@ -25,10 +26,10 @@ data class KwpDtcRecord(val dtc: Int, val status: Int)
 
 /** ISO 14229 negative response, with the NRC name for logs and UI. */
 class NegativeResponseException(val serviceId: Int, val nrc: Int) :
-    Exception("Negative response to 0x${serviceId.toString(16)}: 0x${nrc.toString(16)} ${Nrc.name(nrc)}")
+    Exception(CoreMessages.NEGATIVE_RESPONSE.text(serviceId.toString(16), nrc.toString(16), Nrc.name(nrc)))
 
 /** The ECU did not answer at all. */
-class NoResponseException(val target: EcuAddress) : Exception("No response from 0x${target.requestId.toString(16)}")
+class NoResponseException(val target: EcuAddress) : Exception(CoreMessages.NO_RESPONSE.text(target.requestId.toString(16)))
 
 object Nrc {
     private val names = mapOf(
