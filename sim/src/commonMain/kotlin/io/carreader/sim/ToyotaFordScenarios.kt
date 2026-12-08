@@ -131,7 +131,27 @@ object ToyotaFordScenarios {
      * the OBD bus only PCM and TCM answer; an adapter with MS-CAN ([SimAdapterProfile.msCan]) reaches the others.
      * [clusterRollbackKm] lowers the cluster and BCM totals below the PCM copy.
      */
-    fun fordFiestaMsCan(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR, clusterRollbackKm: Int = 0): SimScenario {
+    fun fordFiestaMsCan(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR, clusterRollbackKm: Int = 0): SimScenario =
+        fordWithSecondBus(
+            name = "Ford Fiesta (2012), body units on MS-CAN",
+            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; cluster and BCM on MS-CAN (pins 3/11, 125 kbit/s)",
+            adapter = adapter, clusterRollbackKm = clusterRollbackKm, secondBusBitRate = SimScenario.MS_CAN_BIT_RATE,
+        )
+
+    /**
+     * A Ford whose pins 3/11 carry a second high-speed bus at 500 kbit/s (HS2-CAN) instead of MS-CAN, as newer
+     * models do. Synthetic: no public source lists which units a real model keeps there, so the cluster and BCM of
+     * the Fiesta scenario are reused. Its purpose is the physical side: a frame sent there at 125 kbit/s is a bus
+     * error ([SimTransport.wrongRateTransmissions]), so a driver must measure the bit rate before it transmits.
+     */
+    fun fordSecondHighSpeedBus(adapter: SimAdapterProfile = SimAdapterProfile.OBDLINK_MX): SimScenario =
+        fordWithSecondBus(
+            name = "Ford with HS2-CAN on pins 3/11",
+            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; a second 500 kbit/s bus on pins 3/11",
+            adapter = adapter, clusterRollbackKm = 0, secondBusBitRate = SimScenario.HS2_CAN_BIT_RATE,
+        )
+
+    private fun fordWithSecondBus(name: String, description: String, adapter: SimAdapterProfile, clusterRollbackKm: Int, secondBusBitRate: Int): SimScenario {
         val vin = "WF0DXXGAKDCA12345"
         val vehicle = SimVehicleState(fuelLevelPercent = 20.0, ambientC = 7.0, odometerKm = 143_900)
         val signals = LiveSignals(vehicle, diesel = false)
@@ -145,18 +165,18 @@ object ToyotaFordScenarios {
             ComposedEcu(
                 "IPC", 0x720, 0x728,
                 listOf(UdsEcu(dids = mapOf(0xF190 to vin.encodeToByteArray()), extraDids = mapOf(0x404C to { ((vehicle.odometerKm - clusterRollbackKm) * 10).u24() }))),
-                answersObdFunctional = false, bus = SimBus.MS_CAN,
+                answersObdFunctional = false, bus = SimBus.SECOND_CAN,
             ),
             ComposedEcu(
                 "BCM", 0x726, 0x72E,
                 listOf(UdsEcu(extraDids = mapOf(0xDD01 to { (vehicle.odometerKm - clusterRollbackKm).u24() }), dtcs = listOf(SimUdsDtc("B1318", 0x00, 0x28)))),
-                answersObdFunctional = false, bus = SimBus.MS_CAN,
+                answersObdFunctional = false, bus = SimBus.SECOND_CAN,
             ),
         )
         return SimScenario(
-            name = "Ford Fiesta (2012), body units on MS-CAN",
-            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; cluster and BCM on MS-CAN (pins 3/11)",
+            name = name, description = description,
             protocol = BusProtocol.CAN_11_500, adapter = adapter, ecus = ecus, vehicle = vehicle, signals = signals,
+            secondBusBitRate = secondBusBitRate,
         )
     }
 

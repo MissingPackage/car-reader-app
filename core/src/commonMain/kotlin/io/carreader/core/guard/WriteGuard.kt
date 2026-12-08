@@ -1,7 +1,9 @@
 package io.carreader.core.guard
 
 import io.carreader.core.link.AdapterInfo
+import io.carreader.core.link.BusActivity
 import io.carreader.core.link.BusProtocol
+import io.carreader.core.link.CanBus
 import io.carreader.core.link.DiagnosticLink
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.link.EcuResponse
@@ -200,6 +202,9 @@ class GatedLink(private val inner: DiagnosticLink, private val guard: WriteGuard
     override val adapterInfo get() = inner.adapterInfo
     override suspend fun readBatteryVoltage() = inner.readBatteryVoltage()
     override suspend fun close() = inner.close()
+    /** Listening transmits nothing, so it needs no permit. */
+    override suspend fun listen(bus: CanBus, durationMs: Long): BusActivity? = inner.listen(bus, durationMs)
+    override val secondBusActivity: BusActivity? get() = inner.secondBusActivity
 
     override suspend fun request(target: EcuAddress, payload: ByteArray, options: RequestOptions): List<EcuResponse> {
         require(payload.isNotEmpty()) { "Empty diagnostic request" }

@@ -596,8 +596,8 @@
     <string name="note_ford_ms_can">Hanno risposto solo le centraline del gruppo motopropulsore. Molti modelli Ford fino al 2015 circa tengono quadro strumenti e centraline carrozzeria su un secondo bus CAN più lento (MS-CAN, pin 3 e 11), a cui questo adattatore non sa passare: un OBDLink MX, MX+ o EX sì. Può anche voler dire che il quadro non è del tutto acceso. I dati OBD-II standard qui sopra restano validi.</string>
     <string name="mileage_note_ford_ms_can">Sui modelli Ford con il quadro strumenti sul bus MS-CAN più lento (molti prima del 2015 circa), il totale del cruscotto non si può leggere con questo adattatore (un OBDLink MX, MX+ o EX raggiunge quel bus) e si confrontano solo le copie delle altre centraline.</string>
     <string name="ecu_toy_tpms">Controllo pressione pneumatici</string>
-    <string name="ecu_ford_ipc_ms">Quadro strumenti (IPC, MS-CAN)</string>
-    <string name="ecu_ford_bcm_ms">Centralina carrozzeria (BCM, MS-CAN)</string>
+    <string name="ecu_ford_ipc_ms">Quadro strumenti (IPC, secondo bus)</string>
+    <string name="ecu_ford_bcm_ms">Centralina carrozzeria (BCM, secondo bus)</string>
     <string name="note_ford_ms_can_silent">Hanno risposto solo le centraline del gruppo motopropulsore, sia sul bus veloce sia su MS-CAN. Il quadro potrebbe non essere del tutto acceso, oppure quadro strumenti e carrozzeria di questo modello usano indirizzi non ancora noti. I dati OBD-II standard qui sopra restano validi.</string>
     <string name="mileage_note_ford_ms_can_read">Sui modelli Ford più vecchi il quadro strumenti sul bus MS-CAN viene letto con gli identificativi noti dai modelli più recenti: se non li riconosce, il suo totale manca e si confrontano solo le copie delle altre centraline.</string>
 </resources>

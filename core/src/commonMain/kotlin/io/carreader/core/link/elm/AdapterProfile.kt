@@ -32,8 +32,13 @@ data class AdapterProfile(
     /** `ATCEA`/`ATCER` (ELM327) or `STCAF` (STN): ISO 15765-2 extended addressing. */
     val supportsExtendedAddressing: Boolean = true,
     /**
-     * `STP 53`: Ford MS-CAN on pins 3 and 11. Only STN adapters whose device id names a model wired for it
-     * ([MS_CAN_DEVICE]); switched off when the adapter rejects the preset.
+     * `STCAF` (OBDLink FRPM, "Set CAN addressing format") is used for extended addressing; switched off when the
+     * firmware rejects it, and the ELM327 commands are used instead.
+     */
+    val supportsStAddressingFormat: Boolean = supportsStCommands,
+    /**
+     * `STP 53`: the transceiver on pins 3 and 11 (Ford MS-CAN or HS2-CAN). Only STN adapters whose device id
+     * names a model wired for it ([MS_CAN_DEVICE]); switched off when the adapter rejects the preset.
      */
     val supportsMsCan: Boolean = false,
     val notes: List<String> = emptyList(),
@@ -102,7 +107,7 @@ data class AdapterProfile(
 
     val certified: Boolean get() = chip == AdapterChip.STN || chip == AdapterChip.SIMULATOR
 
-    val canBuses: Set<CanBus> get() = if (supportsMsCan) setOf(CanBus.HS_CAN, CanBus.MS_CAN) else setOf(CanBus.HS_CAN)
+    val canBuses: Set<CanBus> get() = if (supportsMsCan) setOf(CanBus.HS_CAN, CanBus.SECOND_CAN) else setOf(CanBus.HS_CAN)
 
     fun toAdapterInfo(identity: AdapterIdentity, supportsVoltage: Boolean, supportsHeaders: Boolean, extraNotes: List<String>): AdapterInfo {
         // STI/STDI text is shown only for a verified STN chip.

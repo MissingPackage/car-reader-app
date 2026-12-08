@@ -1,5 +1,6 @@
 package io.carreader.core.brand
 
+import io.carreader.core.link.BusUnavailableException
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.DtcCodec
@@ -99,6 +100,9 @@ abstract class UdsBrandModule(
             null
         } catch (e: CancellationException) {
             throw e
+        } catch (e: BusUnavailableException) {
+            // The bus of this unit is not there or not reachable: the unit was not asked, which is not a failure.
+            return EcuReport(ecu, present = false, error = e.message)
         } catch (e: Exception) {
             return EcuReport(ecu, present = false, error = "Probe failed: ${e.message}")
         }

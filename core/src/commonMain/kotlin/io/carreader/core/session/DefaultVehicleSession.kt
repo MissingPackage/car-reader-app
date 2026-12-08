@@ -124,9 +124,12 @@ class DefaultVehicleSession(
         val vin = Vin.parseOrNull(id.vin)
         val manufacturer = vin?.let(wmi::resolve)
         val bus = rawLink.busProtocol
+        // A short, silent listen: is the connector on a production bus or behind a gateway? Nothing is transmitted.
+        val obdBus = if (bus?.isCan == true) runCatchingNonCancel { rawLink.listen(CanBus.HS_CAN) } else null
         val context = VehicleContext(
             vin, manufacturer, modelYear = null, canBus = bus?.isCan == true, extendedCan = bus?.extendedId == true,
             adapterBuses = rawLink.adapterInfo?.canBuses ?: setOf(CanBus.HS_CAN),
+            obdBus = obdBus,
         )
         val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(context)
         val voltage = guardContext.batteryVoltage()
@@ -207,7 +210,7 @@ class DefaultVehicleSession(
 
     override fun scanNotes(reports: List<EcuReport>): List<String> {
         val s = summary ?: return emptyList()
-        return s.brand?.scanNotes(s.context, reports) ?: emptyList()
+        return s.brand?.scanNotes(measured(s.context), reports) ?: emptyList()
     }
 
     override fun brandDataItems(ecu: EcuDescriptor): List<DataItem> {
@@ -254,8 +257,11 @@ class DefaultVehicleSession(
 
     override fun counterNotes(): List<String> {
         val s = summary ?: return emptyList()
-        return counterReader(s.brand).notes(s.context)
+        return counterReader(s.brand).notes(measured(s.context))
     }
+
+    /** The context with what the driver has measured on pins 3/11 since the car was identified. */
+    private fun measured(context: VehicleContext): VehicleContext = context.copy(secondBus = rawLink.secondBusActivity)
 
     /** The brand module in use, for UI hints. */
     fun brand(): BrandModule? = summary?.brand

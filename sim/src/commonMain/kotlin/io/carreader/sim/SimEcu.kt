@@ -29,7 +29,7 @@ interface SimEcu {
 }
 
 /** Simulated CAN buses: an adapter talks to one at a time. */
-enum class SimBus { HS_CAN, MS_CAN }
+enum class SimBus { HS_CAN, SECOND_CAN }
 
 /**
  * One reusable piece of ECU behaviour (OBD services, UDS services...). [accepts] decides by request whether

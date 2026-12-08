@@ -182,7 +182,7 @@ class DemoEndToEndTest {
         advanceUntilIdle()
         vm.navigate(Screen.Modules)
         advanceUntilIdle()
-        assertEquals(listOf("7E0", "7E1", "720-MS", "726-MS"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
+        assertEquals(listOf("7E0", "7E1", "720-B2", "726-B2"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
         vm.back()
         vm.navigate(Screen.Mileage)
         advanceUntilIdle()

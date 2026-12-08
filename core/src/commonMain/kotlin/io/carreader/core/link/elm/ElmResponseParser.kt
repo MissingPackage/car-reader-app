@@ -115,6 +115,15 @@ object ElmResponseParser {
         return CanFrame(id, hexBytes(hex.substring(idLen)) ?: return null)
     }
 
+    /**
+     * A frame printed while monitoring, where 11-bit and 29-bit identifiers can mix on one bus: without spaces an
+     * 11-bit line has an odd number of hex digits (3 + 2 per byte), a 29-bit line an even one (8 + 2 per byte).
+     */
+    fun parseMonitored(line: String): CanFrame? {
+        val hex = line.filter { it != ' ' }
+        return parseCan(hex, extended = hex.length % 2 == 0)
+    }
+
     fun parseSerial(line: String, kwp: Boolean): SerialMessage? {
         val hex = line.filter { it != ' ' }
         if (!isHex(hex) || hex.length % 2 != 0) return null

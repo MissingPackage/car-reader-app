@@ -1,5 +1,6 @@
 package io.carreader.core.brand
 
+import io.carreader.core.link.BusActivity
 import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterCatalog
@@ -20,7 +21,18 @@ data class VehicleContext(
     val extendedCan: Boolean = false,
     /** CAN buses the adapter can reach: units on other buses are not probed. */
     val adapterBuses: Set<CanBus> = setOf(CanBus.HS_CAN),
-)
+    /**
+     * What a short, silent listen on the diagnostic bus (pins 6/14) showed at connection: frames arriving unasked
+     * mean the connector sits on a production bus, silence means it is behind a gateway. Null when the adapter
+     * cannot listen or the bus is not CAN. Brand modules use it to decide which request ids are safe to send.
+     */
+    val obdBus: BusActivity? = null,
+    /** The measurement of the bus on pins 3/11, once the driver has taken it (see [CanBus.SECOND_CAN]). */
+    val secondBus: BusActivity? = null,
+) {
+    /** The diagnostic connector is known to sit behind a gateway: no unasked traffic was heard on pins 6/14. */
+    val obdBusIsolated: Boolean get() = obdBus?.quiet == true
+}
 
 enum class EcuProtocol { UDS, KWP2000 }
 

@@ -64,8 +64,8 @@ Many Ford models up to about 2015 keep the cluster and body units on the 125 kbi
   an MS-CAN target and back with `STP 33`-`36` (the high-speed protocol found at init, `ATSP0` if none) before the
   next high-speed target. Every addressing setting is sent again after a switch. An adapter that rejects `STP 53`
   loses MS-CAN for the session, and the units on it report the error.
-- Ford probes `720-MS` (cluster) and `726-MS` (BCM) when the adapter reaches MS-CAN, with the same OBDb rows as 720
-  and 726 (OBDb has no bus field). Mileage: 720-MS 404C / 6180 and 726-MS DD01 are dashboard values. Whether the
+- Ford probes `720-B2` (cluster) and `726-B2` (BCM) when the adapter reaches MS-CAN, with the same OBDb rows as 720
+  and 726 (OBDb has no bus field). Mileage: 720-B2 404C / 6180 and 726-B2 DD01 are dashboard values. Whether the
   older MS-CAN clusters answer those DIDs is not documented publicly: a refused DID is missing
   (`MS_CAN_COUNTER_READ_NOTE`).
 - Notes: only powertrain answering and the adapter cannot reach MS-CAN → `MS_CAN_NOTE` (names the adapters that
