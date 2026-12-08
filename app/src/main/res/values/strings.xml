@@ -172,7 +172,7 @@
     <string name="about_sources_title">Data sources</string>
     <string name="about_sources">Standard OBD-II definitions follow SAE J1979 and SAE J2012. Brand-specific signal definitions come from the OBDb project (https://github.com/OBDb). Control module addresses are community-sourced.</string>
     <string name="about_licenses_title">Licenses</string>
-    <string name="about_licenses">OBDb vehicle signal data © OBDb contributors, source https://github.com/OBDb, licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/. Adapted: Mode 22 signals selected and converted. Libraries: Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX and Jetpack Compose (Apache License 2.0).</string>
+    <string name="about_licenses">OBDb vehicle signal data © OBDb contributors, source https://github.com/OBDb, licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/. Adapted: read signals (Mode 22 and Mode 21) selected and converted to one line each; rows the source marks as under investigation left out; the model years a row is not verified for kept. Each table and the commit it was taken at are listed below. Libraries: Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX and Jetpack Compose (Apache License 2.0).</string>
     <string name="confirm_target">Target: %1$s</string>
     <string name="confirm_checks">Safety checks</string>
     <string name="confirm_question">Do you want to go ahead?</string>

@@ -171,7 +171,7 @@
     <string name="about_sources_title">Fonti dei dati</string>
     <string name="about_sources">Le definizioni OBD-II standard seguono SAE J1979 e SAE J2012. Le definizioni specifiche dei marchi provengono dal progetto OBDb (https://github.com/OBDb). Gli indirizzi delle centraline provengono dalla comunità.</string>
     <string name="about_licenses_title">Licenze</string>
-    <string name="about_licenses">Dati dei segnali veicolo OBDb © OBDb contributors, fonte https://github.com/OBDb, con licenza Creative Commons Attribuzione-Condividi allo stesso modo 4.0 Internazionale (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/. Adattati: segnali Mode 22 selezionati e convertiti. Librerie: Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX e Jetpack Compose (Apache License 2.0).</string>
+    <string name="about_licenses">Dati dei segnali veicolo OBDb © OBDb contributors, fonte https://github.com/OBDb, con licenza Creative Commons Attribuzione-Condividi allo stesso modo 4.0 Internazionale (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/. Adattati: segnali di lettura (Mode 22 e Mode 21) selezionati e convertiti in una riga ciascuno; escluse le righe che la fonte indica come ancora in verifica; conservati gli anni modello per cui una riga non è verificata. Ogni tabella e il commit da cui è stata presa sono elencati qui sotto. Librerie: Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX e Jetpack Compose (Apache License 2.0).</string>
     <string name="confirm_target">Destinazione: %1$s</string>
     <string name="confirm_checks">Controlli di sicurezza</string>
     <string name="confirm_question">Vuoi procedere?</string>
