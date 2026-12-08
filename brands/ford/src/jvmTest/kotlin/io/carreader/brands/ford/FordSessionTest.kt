@@ -52,16 +52,30 @@ class FordSessionTest {
         }
         val check = MileageAnalyzer().analyze(readings, s.counterNotes())
         assertEquals(km, check.dashboardKm)
-        assertEquals(MileageVerdict.CONSISTENT, check.verdict, "findings: ${check.findings}")
+        assertEquals("ford.720.404C", check.reference?.source?.id)
+        // Four DD01 values agree with the cluster, but they are one network value, not four witnesses: the only
+        // unit with a count of its own is the PCM (F4A6, also behind OBD-II PID A6). Too little for a verdict.
+        assertEquals(listOf("ford.726.DD01", "ford.7E0.DD01", "ford.7E1.DD01", "ford.760.DD01"), check.copies.map { it.source.id })
+        assertEquals(1, check.independentUnits)
+        assertTrue(check.findings.isEmpty())
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
     }
 
     @Test
-    fun rolledBackClusterIsSuspicious() = runTest {
+    fun rolledBackClusterShowsOnlyWhereAUnitKeepsItsOwnCount() = runTest {
+        // The copies follow the rolled-back cluster, as network values do. Before, the scenario made them keep the
+        // true value, and the check passed because the scenario shared the code's assumption.
         val s = session(ToyotaFordScenarios.fordFocus(clusterRollbackKm = 40_000))
         assertTrue(s.connect() is ConnectionState.Connected)
         s.identify()
         val check = MileageAnalyzer().analyze(s.readCounters().toList())
-        assertEquals(MileageVerdict.SUSPICIOUS, check.verdict, "findings: ${check.findings}")
+        assertEquals(57_640.0, check.dashboardKm)
+        assertEquals(4, check.copies.size, "the DD01 copies agree with the rolled-back cluster")
+        val above = check.findings.filterIsInstance<io.carreader.core.mileage.MileageFinding.TotalAboveDashboard>()
+        assertEquals(setOf("ford.7E0.F4A6"), above.map { it.reading.source.id }.toSet() - "obd.A6", "findings: ${check.findings}")
+        assertTrue(above.all { it.deltaKm == 40_000.0 })
+        // One unit above the dashboard: a difference to look into, not the two-unit pattern of a rollback.
+        assertEquals(MileageVerdict.DIFFERENCES, check.verdict)
     }
 
     @Test
@@ -101,20 +115,22 @@ class FordSessionTest {
         for (id in listOf("ford.720-B2.404C", "ford.726-B2.DD01", "ford.7E0.DD01", "ford.7E1.DD01")) assertEquals(km, ok[id], "$id in $ok")
         val check = MileageAnalyzer().analyze(readings, s.counterNotes())
         assertEquals(km, check.dashboardKm)
-        assertEquals(MileageVerdict.CONSISTENT, check.verdict, "findings: ${check.findings}")
+        assertTrue(check.findings.isEmpty(), "findings: ${check.findings}")
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict, "copies of the cluster value are not witnesses")
         assertEquals(listOf(FordBrandModule.MS_CAN_COUNTER_READ_NOTE), s.counterNotes())
         // The counters on the high-speed bus were read after the MS-CAN scan: the adapter switched back.
         assertTrue("STP33" in transport.commands, "commands: ${transport.commands}")
     }
 
     @Test
-    fun rolledBackMsCanClusterIsSuspicious() = runTest {
+    fun rolledBackMsCanClusterDiffersFromThePcmCount() = runTest {
         val s = session(ToyotaFordScenarios.fordFiestaMsCan(SimAdapterProfile.OBDLINK_MX, clusterRollbackKm = 50_000))
         assertTrue(s.connect() is ConnectionState.Connected)
         s.identify()
         val readings = s.readCounters().toList()
         val check = MileageAnalyzer().analyze(readings)
-        assertEquals(MileageVerdict.SUSPICIOUS, check.verdict, "findings: ${check.findings}; readings: ${readings.map { "${it.source.id}=${it.status}/${it.value}" }}")
+        assertEquals(MileageVerdict.DIFFERENCES, check.verdict, "findings: ${check.findings}; readings: ${readings.map { "${it.source.id}=${it.status}/${it.value}" }}")
+        assertTrue(check.findings.all { it.reading.source.id in setOf("ford.7E0.F4A6", "obd.A6") }, "findings: ${check.findings}")
     }
 
     @Test
@@ -148,7 +164,7 @@ class FordSessionTest {
         assertEquals(listOf("7E0", "7E1"), reports.filter { it.present }.map { it.ecu.code })
         assertTrue(reports.first { it.ecu.code == "720-B2" }.error?.contains("STP 53") == true, "error: ${reports.first { it.ecu.code == "720-B2" }.error}")
         val readings = s.readCounters().toList().filter { it.status == ReadingStatus.OK }.map { it.source.id }
-        assertEquals(listOf("ford.7E0.DD01", "ford.7E1.DD01"), readings)
+        assertEquals(listOf("ford.7E0.DD01", "ford.7E0.F4A6", "ford.7E1.DD01"), readings)
     }
 
     private fun sessionOn(transport: SimTransport) = DefaultVehicleSession(

@@ -54,7 +54,9 @@ class ObdbCatalog(private val tables: List<ObdbTable>) {
             label = entry.label ?: signal.name,
             origin = CounterOrigin.BrandData(entry.ecu, item),
             provenance = "${rows.map { it.source }.distinct().joinToString(", ")}, ${entry.ecu.code}/${signal.identifierText.removePrefix("DID ")}",
-            ceiling = signal.format.max,
+            // The field with every bit set, not OBDb's display maximum: see ScaledDataItem.counterCeiling.
+            ceiling = base.counterCeiling,
+            sharedSignal = entry.sharedSignal,
         )
     }
 
@@ -82,6 +84,8 @@ data class ObdbCounterEntry(
     val did: Int,
     val service: Int = DataServices.READ_DATA_BY_IDENTIFIER,
     val label: String? = null,
+    /** See [CounterSource.sharedSignal]: set when the identifier reports a value the unit receives from the network. */
+    val sharedSignal: String? = null,
 ) {
     val kind: CounterKind get() = if (role == CounterRole.OPERATING_TIME) CounterKind.OPERATING_TIME else CounterKind.DISTANCE
 }

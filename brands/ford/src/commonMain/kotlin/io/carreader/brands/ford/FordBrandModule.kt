@@ -25,8 +25,9 @@ import io.carreader.core.mileage.CounterRole
 /**
  * Ford, read-only, UDS on 11-bit high-speed CAN. Every unit address comes from the bundled OBDb Ford signal sets
  * (request header and "rax", reply = request + 8); unit names follow Ford's usual module names (PCM, IPC, BCM,
- * ABS, PSCM...). Ford keeps a copy of the odometer in many units under the same DID DD01, which makes the mileage
- * check meaningful: the instrument panel total is compared with the engine, gearbox, brake and steering copies.
+ * ABS, PSCM...). Many Ford units return the odometer under the same DID DD01. This app takes those as copies of
+ * one network value, not as independent counts (see [counterEntries]): the mileage check compares the instrument
+ * panel total with the values a unit keeps itself (the PCM's F4A6 and F817), and says so when there are too few.
  *
  * Ford's second bus on pins 3 and 11 is probed too when the adapter can switch to it (OBDLink MX, MX+, EX: see
  * [VehicleContext.adapterBuses]). What those pins carry depends on the car: MS-CAN at 125 kbit/s on many models
@@ -61,19 +62,22 @@ class FordBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBr
         // Instrument panel totals: what the driver sees. 720 is the cluster; OBDb reads the same total at 726.
         ObdbCounterEntry(CounterRole.DASHBOARD, INSTRUMENT_CLUSTER, 0x404C, label = "Odometer, instrument cluster"),
         ObdbCounterEntry(CounterRole.DASHBOARD, INSTRUMENT_CLUSTER, 0x6180, label = "Odometer, instrument cluster"),
-        ObdbCounterEntry(CounterRole.DASHBOARD, BODY_CONTROL, 0xDD01, label = "Odometer, instrument panel (BCM)"),
+        ObdbCounterEntry(CounterRole.DASHBOARD, BODY_CONTROL, 0xDD01, label = "Odometer, instrument panel (BCM)", sharedSignal = NETWORK_ODOMETER),
         // The same units on the second bus (pins 3/11), when the adapter can reach it and the bus is there.
         ObdbCounterEntry(CounterRole.DASHBOARD, INSTRUMENT_CLUSTER_MS, 0x404C, label = "Odometer, instrument cluster (second bus)"),
         ObdbCounterEntry(CounterRole.DASHBOARD, INSTRUMENT_CLUSTER_MS, 0x6180, label = "Odometer, instrument cluster (second bus)"),
-        ObdbCounterEntry(CounterRole.DASHBOARD, BODY_CONTROL_MS, 0xDD01, label = "Odometer, instrument panel (BCM, second bus)"),
-        // Running copies in other units (Ford DID DD01 in each), and the PCM's own totals.
-        ObdbCounterEntry(CounterRole.TOTAL, POWERTRAIN, 0xDD01, label = "Odometer, powertrain (PCM)"),
+        ObdbCounterEntry(CounterRole.DASHBOARD, BODY_CONTROL_MS, 0xDD01, label = "Odometer, instrument panel (BCM, second bus)", sharedSignal = NETWORK_ODOMETER),
+        // DD01 in the other units, and the PCM's own totals. DD01 is treated as one network value (the total a unit
+        // receives from the cluster), not as a count each unit keeps: where the copies agree with the dashboard they
+        // are one witness, not five. Whether a given unit stores its own value is not documented publicly; a copy
+        // that differs from the dashboard is reported as a difference all the same.
+        ObdbCounterEntry(CounterRole.TOTAL, POWERTRAIN, 0xDD01, label = "Odometer, powertrain (PCM)", sharedSignal = NETWORK_ODOMETER),
         ObdbCounterEntry(CounterRole.TOTAL, POWERTRAIN, 0xF4A6, label = "Vehicle odometer, powertrain (PCM)"),
         ObdbCounterEntry(CounterRole.TOTAL, POWERTRAIN, 0xF817, label = "Total distance, lifetime (PCM)"),
-        ObdbCounterEntry(CounterRole.TOTAL, TRANSMISSION, 0xDD01, label = "Odometer, transmission (TCM)"),
-        ObdbCounterEntry(CounterRole.TOTAL, ABS, 0xDD01, label = "Odometer, brake module (ABS)"),
-        ObdbCounterEntry(CounterRole.TOTAL, POWER_STEERING, 0xDD01, label = "Odometer, power steering (PSCM)"),
-        ObdbCounterEntry(CounterRole.TOTAL, CRUISE_CONTROL, 0xDD01, label = "Odometer, forward sensing module"),
+        ObdbCounterEntry(CounterRole.TOTAL, TRANSMISSION, 0xDD01, label = "Odometer, transmission (TCM)", sharedSignal = NETWORK_ODOMETER),
+        ObdbCounterEntry(CounterRole.TOTAL, ABS, 0xDD01, label = "Odometer, brake module (ABS)", sharedSignal = NETWORK_ODOMETER),
+        ObdbCounterEntry(CounterRole.TOTAL, POWER_STEERING, 0xDD01, label = "Odometer, power steering (PSCM)", sharedSignal = NETWORK_ODOMETER),
+        ObdbCounterEntry(CounterRole.TOTAL, CRUISE_CONTROL, 0xDD01, label = "Odometer, forward sensing module", sharedSignal = NETWORK_ODOMETER),
     )
 
     override fun counterNotes(vehicle: VehicleContext): List<String> = when {
@@ -105,6 +109,9 @@ class FordBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBr
 
     companion object {
         const val ID = "ford"
+
+        /** [io.carreader.core.mileage.CounterSource.sharedSignal] of DID DD01: the odometer as broadcast on the network. */
+        const val NETWORK_ODOMETER = "ford.DD01"
 
         private fun unit(name: String, request: Int) =
             EcuDescriptor(request.toString(16).uppercase(), name, EcuAddress(request, request + 8))

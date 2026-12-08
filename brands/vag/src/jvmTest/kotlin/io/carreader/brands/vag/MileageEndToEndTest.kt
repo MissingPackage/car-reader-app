@@ -90,7 +90,12 @@ class MileageEndToEndTest {
         assertEquals(ReadingStatus.NOT_SUPPORTED, readings.first { it.source.id == "obd.A6" }.status)
         // The chain-elongation inlet DID is not in this car: the unit answers with a negative response.
         assertEquals(ReadingStatus.NOT_SUPPORTED, readings.byId("vag.Q5_CHAIN_ELONGATION_INLET").status)
-        assertEquals(MileageVerdict.CONSISTENT, MileageAnalyzer().analyze(readings).verdict)
+        // Nothing differs, but apart from the cluster only one unit of this Q5 gave a distance of its own: too few
+        // to say "no differences found".
+        val check = MileageAnalyzer().analyze(readings)
+        assertTrue(check.findings.isEmpty())
+        assertEquals(1, check.independentUnits)
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, check.verdict)
     }
 
     @Test

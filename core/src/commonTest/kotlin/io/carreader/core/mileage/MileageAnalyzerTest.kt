@@ -26,7 +26,7 @@ class MileageAnalyzerTest {
         EcuDescriptor(id, id, EcuAddress(0x700 + units.size, 0x760 + units.size))
     }
 
-    private fun source(role: CounterRole, id: String = role.name, unit: String = "km", ceiling: Double? = null, ecuId: String = id) = CounterSource(
+    private fun source(role: CounterRole, id: String = role.name, unit: String = "km", ceiling: Double? = null, ecuId: String = id, shared: String? = null) = CounterSource(
         id = id,
         kind = if (role == CounterRole.OPERATING_TIME) CounterKind.OPERATING_TIME else CounterKind.DISTANCE,
         role = role,
@@ -34,10 +34,11 @@ class MileageAnalyzerTest {
         origin = CounterOrigin.BrandData(ecuFor(ecuId), Item(unit)),
         provenance = "test",
         ceiling = ceiling,
+        sharedSignal = shared,
     )
 
-    private fun ok(role: CounterRole, value: Double, id: String = role.name, ecuId: String = id) =
-        CounterReading(source(role, id, ecuId = ecuId), "m", value, ReadingStatus.OK)
+    private fun ok(role: CounterRole, value: Double, id: String = role.name, ecuId: String = id, shared: String? = null) =
+        CounterReading(source(role, id, ecuId = ecuId, shared = shared), "m", value, ReadingStatus.OK)
     private fun missing(role: CounterRole, status: ReadingStatus) = CounterReading(source(role), "m", null, status)
 
     private val analyzer = MileageAnalyzer()
@@ -108,12 +109,90 @@ class MileageAnalyzerTest {
     @Test
     fun smallDifferencesStayWithinTolerance() {
         // 100 km minimum below 10 000 km; 1 % above.
-        val low = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 5_000.0), ok(CounterRole.TOTAL, 5_099.0)))
+        val low = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 5_000.0), ok(CounterRole.TOTAL, 5_099.0, "a"), ok(CounterRole.TOTAL, 5_000.0, "b")))
         assertEquals(MileageVerdict.CONSISTENT, low.verdict)
-        val lowOver = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 5_000.0), ok(CounterRole.TOTAL, 5_101.0)))
+        val lowOver = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 5_000.0), ok(CounterRole.TOTAL, 5_101.0, "a"), ok(CounterRole.TOTAL, 5_000.0, "b")))
         assertEquals(MileageVerdict.DIFFERENCES, lowOver.verdict)
-        val high = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 200_000.0), ok(CounterRole.TOTAL, 201_999.0)))
+        val high = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 200_000.0), ok(CounterRole.TOTAL, 201_999.0, "a"), ok(CounterRole.TOTAL, 200_000.0, "b")))
         assertEquals(MileageVerdict.CONSISTENT, high.verdict)
+    }
+
+    @Test
+    fun noDifferenceNeedsTwoOtherUnitsWithTheirOwnValue() {
+        // One other unit agreeing is not enough to say "no differences found".
+        val one = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 90_000.0), ok(CounterRole.TOTAL, 90_000.0, "engine")))
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, one.verdict)
+        assertEquals(1, one.independentUnits)
+        // Three values from the same unit are still one unit.
+        val sameUnit = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 90_000.0),
+                ok(CounterRole.TOTAL, 90_000.0, "pcm.a", ecuId = "pcm"),
+                ok(CounterRole.TOTAL, 90_001.0, "pcm.b", ecuId = "pcm"),
+                ok(CounterRole.EVENT_STAMP, 70_000.0, "pcm.c", ecuId = "pcm"),
+            ),
+        )
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, sameUnit.verdict)
+        assertEquals(1, sameUnit.independentUnits)
+        // A second value of the reference's own unit does not count either.
+        val cluster = analyzer.analyze(
+            listOf(
+                ok(CounterRole.DASHBOARD, 90_000.0, "cluster.a", ecuId = "cluster"),
+                ok(CounterRole.DASHBOARD, 90_000.0, "cluster.b", ecuId = "cluster"),
+                ok(CounterRole.TOTAL, 90_000.0, "engine"),
+            ),
+        )
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, cluster.verdict)
+        assertEquals(1, cluster.independentUnits)
+        val two = analyzer.analyze(
+            listOf(ok(CounterRole.DASHBOARD, 90_000.0), ok(CounterRole.TOTAL, 90_000.0, "engine"), ok(CounterRole.EVENT_STAMP, 60_000.0, "brakes")),
+        )
+        assertEquals(MileageVerdict.CONSISTENT, two.verdict)
+        assertEquals(2, two.independentUnits)
+        assertEquals("DASHBOARD", two.reference?.source?.id)
+    }
+
+    @Test
+    fun copiesOfOneNetworkValueAreOneWitness() {
+        // Five units return the same network odometer: after a rollback they all follow the cluster.
+        val copies = listOf("pcm", "tcm", "abs", "pscm", "radar").map { ok(CounterRole.TOTAL, 110_000.0, "$it.DD01", ecuId = it, shared = "net") }
+        val onlyCopies = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 110_000.0, "cluster")) + copies)
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, onlyCopies.verdict, "five copies are not five confirmations")
+        assertEquals(0, onlyCopies.independentUnits)
+        assertEquals(5, onlyCopies.copies.size)
+        // The same without a dashboard: the copies agree with each other, which proves nothing.
+        assertEquals(MileageVerdict.NOT_ENOUGH_DATA, analyzer.analyze(copies).verdict)
+
+        // A unit that keeps its own count above the dashboard is a difference; the copies do not outvote it.
+        val own = ok(CounterRole.TOTAL, 150_000.0, "pcm.F4A6", ecuId = "pcm")
+        val rolledBack = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 110_000.0, "cluster")) + copies + own)
+        assertEquals(MileageVerdict.DIFFERENCES, rolledBack.verdict)
+        assertTrue(rolledBack.findings.single() is MileageFinding.TotalAboveDashboard)
+
+        // A "copy" that does not follow the cluster is a stored value after all, and counts as evidence.
+        val stale = copies.take(3) + listOf(
+            ok(CounterRole.TOTAL, 150_000.0, "abs.DD01", ecuId = "abs2", shared = "net"),
+            ok(CounterRole.TOTAL, 150_020.0, "pscm.DD01", ecuId = "pscm2", shared = "net"),
+        )
+        val check = analyzer.analyze(listOf(ok(CounterRole.DASHBOARD, 110_000.0, "cluster")) + stale)
+        assertEquals(MileageVerdict.SUSPICIOUS, check.verdict)
+        assertEquals(3, check.copies.size)
+    }
+
+    @Test
+    fun unitsAreToldApartByBusAndExtendedAddress() {
+        fun reading(id: String, address: EcuAddress) = CounterReading(
+            CounterSource(id, CounterKind.DISTANCE, CounterRole.TOTAL, id, CounterOrigin.BrandData(EcuDescriptor(id, id, address), Item("km")), "t"),
+            "m", 1.0, ReadingStatus.OK,
+        )
+        val keys = listOf(
+            reading("a", EcuAddress(0x750, 0x758)),
+            reading("b", EcuAddress(0x750, 0x758, extendedAddress = io.carreader.core.link.CanExtendedAddress(0x2A, 0x2A))),
+            reading("c", EcuAddress(0x750, 0x758, extendedAddress = io.carreader.core.link.CanExtendedAddress(0x40, 0x40))),
+            reading("d", EcuAddress(0x750, 0x758, bus = io.carreader.core.link.CanBus.SECOND_CAN)),
+        ).map(analyzer::unitKey)
+        assertEquals(4, keys.toSet().size, "keys: $keys")
+        assertEquals(analyzer.unitKey(reading("e", EcuAddress(0x7E0, 0x7E8))), analyzer.unitKey(CounterReading(StandardCounters.odometer, "OBD-II (7E8)", 1.0, ReadingStatus.OK)))
     }
 
     @Test

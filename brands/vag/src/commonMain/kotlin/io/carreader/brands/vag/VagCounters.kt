@@ -78,14 +78,16 @@ object VagCounters : CounterCatalog {
                 }
             } ?: return@mapNotNull null
             if (signal.header != entry.ecu.address.requestId || !signal.appliesTo(vehicle.modelYear)) return@mapNotNull null
+            val item = signal.toDataItem()
             CounterSource(
                 id = "vag.${signal.id}",
                 kind = entry.kind,
                 role = entry.role,
                 label = signal.name,
-                origin = CounterOrigin.BrandData(entry.ecu, signal.toDataItem()),
+                origin = CounterOrigin.BrandData(entry.ecu, item),
                 provenance = "${signal.source}, ${signal.header.hex(3)}/${signal.did.hex(4)}",
-                ceiling = signal.format.max,
+                // The field with every bit set, not OBDb's display maximum: see ScaledDataItem.counterCeiling.
+                ceiling = item.counterCeiling,
             )
         }
     }

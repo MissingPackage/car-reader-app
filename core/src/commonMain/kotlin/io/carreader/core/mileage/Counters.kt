@@ -35,7 +35,12 @@ sealed interface CounterOrigin {
 /**
  * One counter a car may hold. [label] is the English name from the source table (OBDb or J1979);
  * [provenance] says where its identifier and scaling come from, so every value on screen is traceable.
- * A decoded value at or above [ceiling] is the top of the decoded range (clamped or "no value"), not a reading.
+ * A decoded value at or above [ceiling] is the field with every bit set ("no value"), not a reading.
+ *
+ * [sharedSignal] names a value that several units report from the same origin: an identifier that returns the
+ * total the unit receives over the network (from the instrument cluster), not a count the unit keeps itself.
+ * Readings of one shared signal that agree with the reference are one witness, however many units return them;
+ * the [MileageAnalyzer] does not count them as independent confirmations. One that disagrees is still evidence.
  */
 data class CounterSource(
     val id: String,
@@ -45,6 +50,7 @@ data class CounterSource(
     val origin: CounterOrigin,
     val provenance: String,
     val ceiling: Double? = null,
+    val sharedSignal: String? = null,
 ) {
     init {
         require((kind == CounterKind.OPERATING_TIME) == (role == CounterRole.OPERATING_TIME)) {

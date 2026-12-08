@@ -1,11 +1,16 @@
 package io.carreader.core.mileage
 
+import io.carreader.core.link.CanBus
 import kotlin.math.abs
 import kotlin.math.max
 
 /** Overall result of a mileage comparison. */
 enum class MileageVerdict {
-    /** Every comparable value agrees with the dashboard within the tolerance. */
+    /**
+     * No difference was found between the reference and at least [MileageAnalyzer.MIN_INDEPENDENT_UNITS] other
+     * control units that keep their own value. This is the absence of a finding, not a proof: a tampering that
+     * also rewrote those units leaves no difference to find.
+     */
     CONSISTENT,
 
     /**
@@ -20,7 +25,11 @@ enum class MileageVerdict {
      */
     SUSPICIOUS,
 
-    /** Fewer than two comparable distance values: nothing to compare. */
+    /**
+     * Too few independent values to say anything: no reference, or fewer than
+     * [MileageAnalyzer.MIN_INDEPENDENT_UNITS] other control units with a value of their own (copies of the
+     * reference do not count).
+     */
     NOT_ENOUGH_DATA,
 }
 
@@ -75,6 +84,15 @@ data class MileageCheck(
     val averageSpeed: AverageSpeed?,
     /** Brand notes on what cannot be read (English text from the catalog). */
     val notes: List<String> = emptyList(),
+    /** The reading used as the reference (the dashboard source, else the highest module total). */
+    val reference: CounterReading? = null,
+    /**
+     * How many other control units gave a distance value of their own that was compared with the reference: not
+     * the reference's unit, and not copies of the reference ([CounterSource.sharedSignal]).
+     */
+    val independentUnits: Int = 0,
+    /** Readings that only repeat the reference: the same network value returned by several units. */
+    val copies: List<CounterReading> = emptyList(),
 ) {
     fun findingFor(reading: CounterReading): MileageFinding? = findings.firstOrNull { it.reading === reading }
 }
@@ -95,6 +113,10 @@ data class MileageTolerance(val minimumKm: Double = 100.0, val fraction: Double 
  * - the verdict is SUSPICIOUS only when suspicious findings come from two or more control units; one unit
  *   alone (possibly a used replacement) or plain findings give DIFFERENCES;
  * - no dashboard: totals are compared with the highest total, stamps above every total are suspicious;
+ * - what counts as a witness is a control unit with a value of its own, not a reading: several values from one
+ *   unit are one witness, and so are the copies of one network value returned by several units
+ *   ([CounterSource.sharedSignal]) when they agree with the reference. With no finding, the verdict is CONSISTENT
+ *   only when at least [MIN_INDEPENDENT_UNITS] such units were compared; otherwise NOT_ENOUGH_DATA;
  * - average speed = reference distance / the first operating-time counter that has a value.
  */
 class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance()) {
@@ -104,7 +126,14 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
      * OBD-II PID A6 answer ("OBD-II (7E8)") count as one unit, not two independent witnesses.
      */
     fun unitKey(reading: CounterReading): String {
-        reading.source.ecu?.address?.responseId?.let { return it.toString(16).uppercase() }
+        val address = reading.source.ecu?.address
+        val id = address?.responseId
+        if (address != null && id != null) {
+            // Two units can share a response id on different buses, or sit behind one id with extended addressing.
+            val bus = if (address.bus == CanBus.HS_CAN) "" else "@${address.bus.name}"
+            val sub = address.extendedAddress?.let { "/${it.target.toString(16).uppercase()}" } ?: ""
+            return id.toString(16).uppercase() + sub + bus
+        }
         return OBD_ID.find(reading.module)?.groupValues?.get(1)?.uppercase() ?: reading.module
     }
 
@@ -115,8 +144,10 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
         val totals = distances.filter { it.source.role == CounterRole.TOTAL }
         val stamps = distances.filter { it.source.role == CounterRole.EVENT_STAMP }
 
-        val dashboard = dashboards.firstOrNull()?.value
-        val reference = dashboard ?: totals.maxOfOrNull { it.value!! }
+        val dashboardReading = dashboards.firstOrNull()
+        val dashboard = dashboardReading?.value
+        val referenceReading = dashboardReading ?: totals.maxByOrNull { it.value!! }
+        val reference = referenceReading?.value
         val tol = tolerance.at(reference ?: 0.0)
         val findings = ArrayList<MileageFinding>()
 
@@ -145,13 +176,19 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
             }
         }
 
-        // Comparable pairs: the reference plus at least one other distance value.
-        val comparable = distances.size >= 2 && reference != null
+        // A reading of a shared network value that agrees with the reference only repeats it.
+        val copies = if (referenceReading == null) emptyList() else distances.filter {
+            it !== referenceReading && it.source.sharedSignal != null && abs(it.value!! - reference!!) <= tol
+        }
+        val referenceUnit = referenceReading?.let(::unitKey)
+        val independentUnits = distances
+            .filter { it !== referenceReading && it !in copies }
+            .map(::unitKey).filter { it != referenceUnit }.toSet()
         val suspiciousUnits = findings.filter { it.suspicious }.map { unitKey(it.reading) }.toSet()
         val verdict = when {
             suspiciousUnits.size >= 2 -> MileageVerdict.SUSPICIOUS
             findings.isNotEmpty() -> MileageVerdict.DIFFERENCES
-            !comparable -> MileageVerdict.NOT_ENOUGH_DATA
+            reference == null || independentUnits.size < MIN_INDEPENDENT_UNITS -> MileageVerdict.NOT_ENOUGH_DATA
             else -> MileageVerdict.CONSISTENT
         }
 
@@ -160,10 +197,20 @@ class MileageAnalyzer(private val tolerance: MileageTolerance = MileageTolerance
             AverageSpeed(reference / hours.value!!, reference, hours.value, hours)
         } else null
 
-        return MileageCheck(readings, verdict, dashboard, reference, tol, findings, average, notes)
+        return MileageCheck(
+            readings, verdict, dashboard, reference, tol, findings, average, notes,
+            reference = referenceReading, independentUnits = independentUnits.size, copies = copies,
+        )
     }
 
-    private companion object {
-        val OBD_ID = Regex("""\(([0-9A-Fa-f]+)\)""")
+    companion object {
+        /**
+         * Other control units, each with a value of its own, that must have been compared with the reference
+         * before "no differences found" is said. One unit alone is too little: it may be the engine unit answering
+         * twice, or a unit that takes its value from the reference.
+         */
+        const val MIN_INDEPENDENT_UNITS = 2
+
+        private val OBD_ID = Regex("""\(([0-9A-Fa-f]+)\)""")
     }
 }

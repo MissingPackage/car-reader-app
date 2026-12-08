@@ -22,7 +22,11 @@ data class Dtc(
     val isMilOn: Boolean? get() = statusByte?.let { it and 0x80 != 0 }
 }
 
-/** One live value, decoded. [value] is null when the ECU answered but the value is not numeric (enums, bit fields). */
+/**
+ * One live value, decoded. [value] is null when the ECU answered but the value is not numeric (enums, bit fields).
+ * [text] is the English rendering; [state] says what kind of text it is, so a UI can word it in its own language
+ * without matching the English.
+ */
 data class LiveValue(
     val key: String,
     val name: String,
@@ -30,7 +34,28 @@ data class LiveValue(
     val unit: String,
     val text: String,
     val ecu: String? = null,
+    val state: ValueState = ValueState.OK,
 )
+
+/** What a [LiveValue] is, beyond a number with a unit. */
+enum class ValueState {
+    /** A number with its unit, or an enumeration label from the table. */
+    OK,
+
+    /** The unit answered with its "no value" marker. */
+    NOT_AVAILABLE,
+
+    /** Outside the range its table gives: shown as read, and to be doubted. */
+    OUT_OF_RANGE,
+
+    /** The table's unit is not known to this app: the number is shown without one. */
+    UNKNOWN_UNIT,
+
+    /** A code the table's enumeration does not list. */
+    UNKNOWN_CODE,
+
+    ON, OFF, YES, NO,
+}
 
 /** Readiness monitor (service 01 PID 01). */
 data class MonitorStatus(val name: String, val supported: Boolean, val complete: Boolean)
