@@ -215,6 +215,56 @@ class WriteGuardTest {
     }
 
     @Test
+    fun aClearThatFailsOnTheWayBackIsRecordedAndTheCarIsReadAgain() = runTest {
+        // The request left the phone and its answer did not come: the memory may be erased all the same.
+        val (guard, _) = setup()
+        val e = assertFailsWith<IllegalStateException> {
+            guard.execute(clear, Ctx(), read) {
+                faultMemory = "none"
+                error("result unknown")
+            }
+        }
+        assertEquals("result unknown", e.message)
+        assertEquals("saved before clearing", audit[0])
+        assertTrue(audit[1].startsWith("failed, result unknown"), audit.toString())
+        assertEquals("read back after clearing", audit[2])
+        assertEquals(listOf("P0301", null, "none"), details)
+    }
+
+    @Test
+    fun aCallerCancelledDuringTheClearStillGetsItsOutcomeRecorded() = runTest {
+        val (guard, _) = setup()
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val job = launch {
+            guard.execute(clear, Ctx(), read) {
+                started.complete(Unit)
+                finish.await() // the request is on the wire
+                faultMemory = "none"
+            }
+        }
+        started.await()
+        job.cancel() // the user leaves the screen, the session is closed
+        finish.complete(Unit)
+        job.join()
+        assertEquals(listOf("saved before clearing", "executed", "read back after clearing"), audit)
+        assertEquals(listOf("P0301", null, "none"), details)
+    }
+
+    @Test
+    fun aCallerCancelledBeforeTheClearSendsNothingAndIsRecorded() = runTest {
+        val gate = CompletableDeferred<Boolean>()
+        val (guard, _) = setup(confirm = { gate.await() })
+        var ran = false
+        val job = launch { guard.execute(clear, Ctx(), read) { ran = true } }
+        testScheduler.runCurrent()
+        job.cancel()
+        job.join()
+        assertFalse(ran)
+        assertEquals(listOf("cancelled"), audit)
+    }
+
+    @Test
     fun readBackFailureDoesNotChangeTheOutcome() = runTest {
         val (guard, _) = setup()
         var reads = 0

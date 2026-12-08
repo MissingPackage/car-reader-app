@@ -621,6 +621,9 @@
     <string name="reason_evidence_not_saved">I dati che questa operazione cancella non si sono potuti salvare nel registro (%1$s). Non è stato cancellato nulla.</string>
     <string name="clear_no_status">l\'auto non ha risposto alla richiesta di stato (servizio 01, PID 01)</string>
     <string name="clear_codes_unreadable">l\'auto segnala %1$s codici di errore memorizzati ma non se ne è potuto leggere nessuno</string>
+    <string name="clear_codes_partly_read">l\'auto segnala %1$s codici di errore memorizzati ma se ne sono letti solo %2$s</string>
+    <string name="clear_pending_unreadable">non si sono potuti leggere i codici di errore in attesa: %1$s</string>
+    <string name="clear_frame_unreadable">non si sono potuti leggere i dati al momento del guasto: %1$s</string>
     <string name="clear_no_brand">nessun modulo di marca per questa auto</string>
     <string name="clear_unit_silent">la centralina non ha risposto</string>
     <string name="clear_memory_unreadable">non si è potuta leggere la memoria guasti: %1$s</string>

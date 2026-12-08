@@ -15,8 +15,12 @@ enum class SessionReason(val text: String) {
     REQUESTED_BY_UNIT("the unit answered that the active session does not allow the read"),
 }
 
-/** A raw UDS DTC record from ReadDTCInformation 0x19 sub-function 0x02. */
-data class UdsDtcRecord(val dtc: Int, val status: Int) {
+/**
+ * A UDS DTC record from ReadDTCInformation 0x19 sub-function 0x02. [status] holds only the bits the unit says it
+ * implements (its availability mask); [rawStatus] is the byte as the unit sent it, which is what gets written
+ * down before a fault memory is cleared.
+ */
+data class UdsDtcRecord(val dtc: Int, val status: Int, val rawStatus: Int = status) {
     /** High 16 bits as SAE J2012 code ("P0301"), low byte = failure type. */
     val failureType: Int get() = dtc and 0xFF
 }

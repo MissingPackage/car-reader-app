@@ -619,6 +619,9 @@
     <string name="reason_evidence_not_saved">The records this operation erases could not be saved to the log (%1$s). Nothing was cleared.</string>
     <string name="clear_no_status">the car did not answer the status request (service 01, PID 01)</string>
     <string name="clear_codes_unreadable">the car reports %1$s stored fault code(s) but none could be read</string>
+    <string name="clear_codes_partly_read">the car reports %1$s stored fault code(s) but only %2$s could be read</string>
+    <string name="clear_pending_unreadable">the pending fault codes could not be read: %1$s</string>
+    <string name="clear_frame_unreadable">the freeze frame could not be read: %1$s</string>
     <string name="clear_no_brand">no brand module for this car</string>
     <string name="clear_unit_silent">the control unit did not answer</string>
     <string name="clear_memory_unreadable">the fault memory could not be read: %1$s</string>

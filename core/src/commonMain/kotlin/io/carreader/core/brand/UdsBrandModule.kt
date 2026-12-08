@@ -146,6 +146,7 @@ abstract class UdsBrandModule(
             accessDenied = probeDenied || state.accessDenied,
             dtcError = dtcError,
             faultMemory = faults.memory,
+            memoryRecords = faults.records,
         )
     }
 
@@ -204,7 +205,8 @@ abstract class UdsBrandModule(
         return out
     }
 
-    private class FaultRead(val memory: FaultMemory, val dtcs: List<Dtc>)
+    /** [dtcs] are the faults to show; [records] is everything the unit returned, with the status as sent. */
+    private class FaultRead(val memory: FaultMemory, val dtcs: List<Dtc>, val records: List<Dtc> = dtcs)
 
     private suspend fun readDtcs(ecu: EcuDescriptor, state: ScanState): FaultRead {
         val masks = dtcStatusMasks(ecu).ifEmpty { listOf(0xFF) }
@@ -221,7 +223,11 @@ abstract class UdsBrandModule(
             }
             // Report only records with a fault bit (testFailed, ...ThisCycle, pending, confirmed, ...SinceLastClear):
             // many ECUs list every supported DTC as "not yet tested" (0x50) after a clear.
-            return FaultRead(FaultMemory.UDS, records.filter { it.status and mask and FAULT_BITS != 0 }.map { toDtc(ecu, it) })
+            return FaultRead(
+                FaultMemory.UDS,
+                dtcs = records.filter { it.status and mask and FAULT_BITS != 0 }.map { toDtc(ecu, it) },
+                records = records.map { toDtc(ecu, it).copy(statusByte = it.rawStatus) },
+            )
         }
         throw lastError ?: IllegalStateException("No status mask accepted")
     }

@@ -97,6 +97,56 @@ class SessionEndToEndTest {
             if (request[0].toInt() == 0x03 || request[0].toInt() == 0x19) emptyList() else inner.handle(request)
     }
 
+    /** The unit counts one stored code more in PID 01 than service 03 lists: one unit's answer is missing. */
+    private class CountsOneMore(private val inner: SimEcu) : SimEcu by inner {
+        override fun handle(request: ByteArray): List<ByteArray> {
+            val answers = inner.handle(request)
+            if (request.size != 2 || request[0].toInt() != 0x01 || request[1].toInt() != 0x01) return answers
+            return answers.map { a -> if (a.size > 2 && a[0].toInt() == 0x41) a.copyOf().also { it[2] = (it[2] + 1).toByte() } else a }
+        }
+    }
+
+    private fun clearingSession(transport: io.carreader.core.transport.Transport) = DefaultVehicleSession(
+        transport = transport,
+        brands = BrandRegistry(listOf(VagBrandModule())),
+        policy = ClearOnlyPolicy { true },
+        confirmation = { _, _ -> true },
+        audit = { audit += it.outcome },
+        traffic = RingTrafficLog(clock = { 0L }),
+        clock = { 0L },
+    )
+
+    @Test
+    fun nothingIsClearedWhenFewerCodesAreReadThanTheCarCounts() = runTest {
+        val base = Scenarios.passatB8().also { it.vehicle.engineRunning = false }
+        val car = SimScenario(base.name, base.description, base.protocol, base.adapter, base.ecus.map(::CountsOneMore), base.vehicle, base.canPadding, base.signals)
+        val transport = SimTransport(car)
+        val s = clearingSession(transport)
+        s.connect(); s.identify()
+        val denied = assertFailsWith<GuardDenied> { s.clearEmissionDtcs() }
+        assertTrue("but only" in denied.reasons.single(), denied.reasons.toString())
+        assertTrue(transport.commands.none { it == "04" }, "a clear was sent")
+        assertTrue("executed" !in audit && "saved before clearing" !in audit, "audit: $audit")
+    }
+
+    @Test
+    fun nothingIsClearedWhenThePendingCodesOrTheFreezeFrameCannotBeRead() = runTest {
+        // Service 04 erases pending codes and the freeze frame too: a failed read of either stops it.
+        for (lost in listOf("07", "0202")) {
+            audit.clear()
+            val sim = SimTransport(Scenarios.passatB8().also { it.vehicle.engineRunning = false })
+            val faulty = io.carreader.sim.FaultyTransport(sim)
+            val s = clearingSession(faulty)
+            s.connect(); s.identify()
+            faulty.dropPromptOnce(lost)
+            val denied = assertFailsWith<GuardDenied> { s.clearEmissionDtcs() }
+            assertTrue("could not be read" in denied.reasons.single(), "$lost: ${denied.reasons}")
+            assertTrue(faulty.applied >= 1, "$lost: the fault was not injected")
+            assertTrue(sim.commands.none { it == "04" }, "$lost: a clear was sent")
+            assertTrue("executed" !in audit && "saved before clearing" !in audit, "$lost: audit $audit")
+        }
+    }
+
     @Test
     fun nothingIsClearedWhenTheFaultCodesCannotBeReadFirst() = runTest {
         val base = Scenarios.passatB8().also { it.vehicle.engineRunning = false }

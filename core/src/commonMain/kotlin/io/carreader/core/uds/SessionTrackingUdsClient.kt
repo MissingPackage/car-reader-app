@@ -12,8 +12,12 @@ import kotlinx.coroutines.withContext
  * data and mileage check, and the short-timeout copies used for probing).
  *
  * A unit leaves the extended session by itself when nothing is asked of it for the S3 time (ISO 14229-2: 5 s), so
- * an entry older than [S3_MARGIN_MS] no longer counts: the session is opened again when needed, and no `10 01` is
- * sent to a unit that has already gone back.
+ * an entry older than [S3_MARGIN_MS] is not relied on for reading: the session is opened again when needed.
+ *
+ * Handing back relies on nothing: every unit that was sent `10 03` gets `10 01`, however long ago that was and
+ * whether or not the `10 03` was answered. The unit's timer is restarted by requests this class does not see
+ * (the functional OBD-II requests of live data, requests whose answer was lost), so its own fall-back cannot be
+ * counted on; `10 01` to a unit already in the default session changes nothing.
  */
 class ExtendedSessions(
     /** Called before every `10 03`, with the reason: the gate lets the request through only after this. */
@@ -21,16 +25,16 @@ class ExtendedSessions(
     private val clock: () -> Long = { 0L },
 ) {
     private val lock = Mutex()
-    /** Unit -> time of the last request it answered while in the extended session. */
+    /** Unit that was sent `10 03` -> time of the last request it answered since. */
     private val open = LinkedHashMap<EcuAddress, Long>()
 
     private fun alive(target: EcuAddress): Boolean = open[target]?.let { clock() - it < S3_MARGIN_MS } == true
 
-    /** Units currently believed to be in the extended session. */
-    suspend fun openUnits(): List<EcuAddress> = lock.withLock { open.keys.filter { alive(it) } }
+    /** Units that were sent `10 03` and have not been handed back yet. */
+    suspend fun openUnits(): List<EcuAddress> = lock.withLock { open.keys.toList() }
 
     internal suspend fun touch(target: EcuAddress) = lock.withLock {
-        if (alive(target)) open[target] = clock() else open.remove(target)
+        if (alive(target)) open[target] = clock()
     }
 
     internal suspend fun enter(target: EcuAddress, reason: SessionReason, client: UdsClient) = lock.withLock {
@@ -38,16 +42,21 @@ class ExtendedSessions(
             open[target] = clock()
             return@withLock
         }
-        open.remove(target)
         permit(target, reason)
-        client.startSession(target, UdsSession.EXTENDED)
+        // Recorded before it is sent: a request that was cancelled, or whose answer was lost, may have reached
+        // the unit all the same, and the unit is then owed a `10 01`. Only the unit's own refusal takes it back.
+        open[target] = clock()
+        try {
+            client.startSession(target, UdsSession.EXTENDED)
+        } catch (e: NegativeResponseException) {
+            open.remove(target)
+            throw e
+        }
         open[target] = clock()
     }
 
     internal suspend fun leave(target: EcuAddress, client: UdsClient) = lock.withLock {
-        val wasOpen = alive(target)
-        open.remove(target)
-        if (wasOpen) client.startSession(target, UdsSession.DEFAULT)
+        if (open.remove(target) != null) client.startSession(target, UdsSession.DEFAULT)
     }
 
     /**

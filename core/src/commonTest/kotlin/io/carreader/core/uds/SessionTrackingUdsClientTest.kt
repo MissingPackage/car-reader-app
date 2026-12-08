@@ -12,6 +12,7 @@ import io.carreader.core.link.EcuAddress
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -117,7 +118,7 @@ class SessionTrackingUdsClientTest {
     }
 
     @Test
-    fun aSessionTheUnitHasLeftByItselfIsOpenedAgainAndNotClosedTwice() = runTest {
+    fun anOldSessionIsOpenedAgainForReadingAndStillHandedBack() = runTest {
         val link = car()
         val uds = client(link)
         uds.enterExtendedSession(engine.address, SessionReason.DECLARED_BY_TABLE)
@@ -126,11 +127,37 @@ class SessionTrackingUdsClientTest {
         now += 3_000
         uds.enterExtendedSession(engine.address, SessionReason.DECLARED_BY_TABLE)
         assertEquals(1, link.count(0x7E0, "1003"), "still open: 3 s since the last request")
-        now += 6_000 // the unit went back to its default session by itself (S3 = 5 s)
-        uds.leaveExtendedSession(engine.address)
-        assertEquals(0, link.count(0x7E0, "1001"), "no 10 01 to a unit that has already gone back")
+        now += 6_000 // by now the unit may have gone back to its default session by itself (S3 = 5 s)
         uds.enterExtendedSession(engine.address, SessionReason.DECLARED_BY_TABLE)
-        assertEquals(2, link.count(0x7E0, "1003"))
+        assertEquals(2, link.count(0x7E0, "1003"), "not relied on for reading: opened again")
+        // ... or it may not: requests this client does not see (functional OBD-II ones) restart its timer too.
+        now += 60_000
+        uds.leaveExtendedSession(engine.address)
+        assertEquals(1, link.count(0x7E0, "1001"), "a unit that was sent 10 03 is handed back, however long ago")
+        uds.leaveExtendedSession(engine.address)
+        uds.leaveAllExtendedSessions()
+        assertEquals(1, link.count(0x7E0, "1001"), "and only once")
+    }
+
+    @Test
+    fun aSessionRequestWhoseAnswerWasLostIsStillHandedBack() = runTest {
+        // 10 03 reaches the unit, the answer does not reach the phone.
+        val link = car().on(0x7E0, "10 03", "")
+        val uds = client(link)
+        assertFailsWith<NoResponseException> { uds.enterExtendedSession(engine.address, SessionReason.DECLARED_BY_TABLE) }
+        uds.leaveAllExtendedSessions()
+        assertEquals(1, link.count(0x7E0, "1001"), "the unit may be in the extended session: it gets 10 01")
+    }
+
+    @Test
+    fun aRefusedSessionIsNotHandedBackAndNotRepeated() = runTest {
+        // "Busy, repeat request": a read would be repeated, a session change is not (the gate passes it once).
+        val link = car().on(0x7E0, "10 03", "7F 10 21")
+        val uds = client(link)
+        assertFailsWith<NegativeResponseException> { uds.enterExtendedSession(engine.address, SessionReason.DECLARED_BY_TABLE) }
+        assertEquals(1, link.count(0x7E0, "1003"))
+        uds.leaveAllExtendedSessions()
+        assertEquals(0, link.count(0x7E0, "1001"), "the unit refused: it never left its default session")
     }
 
     @Test

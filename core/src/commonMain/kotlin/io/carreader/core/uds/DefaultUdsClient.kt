@@ -2,6 +2,7 @@ package io.carreader.core.uds
 
 import io.carreader.core.guard.GatedDiagnosticLink
 
+import io.carreader.core.guard.ReadOnlyServices
 import io.carreader.core.link.DiagnosticLink
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.link.EcuResponse
@@ -106,8 +107,9 @@ class DefaultUdsClient(
                     throw UdsProtocolException("Negative response for service ${data.u8(1).toString(16)}, expected ${sid.toString(16)}")
                 }
                 val nrc = data.u8(2)
-                // Never re-send a state-changing request: only reads are repeated.
-                val repeatable = sid != SID_CLEAR_DTC
+                // Never re-send a state-changing request: only reads are repeated. A session change is not one
+                // (the gate passes it once, for a stated reason).
+                val repeatable = ReadOnlyServices.isReadOnly(payload)
                 if (repeatable && (nrc == NRC_RESPONSE_PENDING || nrc == NRC_BUSY_REPEAT) && attempt < maxRetries) {
                     attempt++
                     if (nrc == NRC_BUSY_REPEAT) delay(busyRetryDelayMs)
@@ -170,7 +172,8 @@ class DefaultUdsClient(
             var i = 3
             while (i + 4 <= response.size) {
                 val dtc = (response.u8(i) shl 16) or (response.u8(i + 1) shl 8) or response.u8(i + 2)
-                records += UdsDtcRecord(dtc, response.u8(i + 3) and available)
+                val sent = response.u8(i + 3)
+                records += UdsDtcRecord(dtc, sent and available, rawStatus = sent)
                 i += 4
             }
             return records
@@ -187,7 +190,7 @@ class DefaultUdsClient(
         fun parseKwpDtcRecords(response: ByteArray): List<KwpDtcRecord> {
             if (response.size < 2) throw UdsProtocolException("KWP2000 DTC response too short: ${response.toHex()}")
             val count = response.u8(1)
-            if (response.size - 2 < count * 3) {
+            if (response.size - 2 != count * 3) {
                 throw UdsProtocolException("KWP2000 DTC response announces $count codes but holds ${(response.size - 2) / 3}: ${response.toHex()}")
             }
             return List(count) { n ->

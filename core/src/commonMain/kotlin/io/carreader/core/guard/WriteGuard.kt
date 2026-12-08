@@ -10,7 +10,9 @@ import io.carreader.core.link.EcuResponse
 import io.carreader.core.link.RequestOptions
 import io.carreader.core.text.CoreMessages
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -75,7 +77,11 @@ fun interface ConfirmationPort {
     suspend fun confirm(request: MutationRequest, checks: List<Pair<String, CheckResult>>): Boolean
 }
 
-/** Port: durable record of every mutation attempt and its outcome. Failures to record never change the outcome. */
+/**
+ * Port: durable record of every mutation attempt and its outcome. [record] throws when the event could not be
+ * stored. The guard decides what that means: an outcome that cannot be recorded changes nothing, but the records
+ * read before a clear are a precondition, and the clear does not run when they were not stored.
+ */
 fun interface AuditLog {
     suspend fun record(event: AuditEvent)
 }
@@ -156,7 +162,7 @@ class WriteGuard(
         check(currentCoroutineContext()[MutationPermit] == null) { "Nested WriteGuard.execute is not allowed" }
         return mutex.withLock {
             var results: List<Pair<String, CheckResult>> = emptyList()
-            var executed = false
+            var attempted = false
             try {
                 if (!policy.allows(request.kind)) {
                     throw GuardDenied(request, listOf(CoreMessages.DISABLED.text()))
@@ -170,19 +176,29 @@ class WriteGuard(
                 }
                 results = runChecks(request, context)
                 if (evidence != null) saveEvidence(request, evidence)
-                val value = withContext(MutationPermit(request, this)) { action() }
-                executed = true
-                safeAudit(AuditEvent(clock(), request, "executed", results))
-                if (evidence != null) readBack(request, evidence)
-                value
+                currentCoroutineContext().ensureActive()
+                // From here the request can leave the phone. What follows runs to its end even when the caller is
+                // cancelled (the screen closed, the user disconnected): a request is never abandoned half-way with
+                // its outcome unrecorded, and the car is read again whatever happened, because a request that
+                // failed on the way back may have been carried out all the same.
+                withContext(NonCancellable) {
+                    attempted = true
+                    val outcome = runCatching { withContext(MutationPermit(request, this@WriteGuard)) { action() } }
+                    val failure = outcome.exceptionOrNull()
+                    val text = if (failure == null) "executed" else "failed, result unknown: ${failure::class.simpleName}: ${failure.message}"
+                    safeAudit(AuditEvent(clock(), request, text, results))
+                    if (evidence != null) readBack(request, evidence)
+                    outcome.getOrThrow()
+                }
             } catch (e: Throwable) {
-                if (!executed) {
+                if (!attempted) {
                     val outcome = when (e) {
                         is GuardDenied -> "denied: ${e.reasons.joinToString("; ")}"
                         is CancellationException -> "cancelled"
                         else -> "failed: ${e::class.simpleName}: ${e.message}"
                     }
-                    safeAudit(AuditEvent(clock(), request, outcome, results))
+                    // A cancelled caller could not write anything: the entry is written all the same.
+                    withContext(NonCancellable) { safeAudit(AuditEvent(clock(), request, outcome, results)) }
                 }
                 throw e
             }

@@ -40,7 +40,11 @@ internal object ClearRecords {
     }
 
     /** What service 14 erases in one control unit: its fault memory. */
-    fun ecu(report: EcuReport): String = "fault memory: ${codes(report.dtcs)}"
+    fun ecu(report: EcuReport): String = buildString {
+        append("faults: ").append(codes(report.dtcs))
+        // Everything the unit returned, with the status byte as sent: the clear erases these records too.
+        append("; every record in the fault memory: ").append(codes(report.memoryRecords))
+    }
 
     private fun codes(dtcs: List<Dtc>): String =
         if (dtcs.isEmpty()) "none" else dtcs.joinToString(", ") { dtc ->

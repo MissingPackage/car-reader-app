@@ -237,18 +237,30 @@ class DefaultVehicleSession(
         if (readiness.storedDtcCount > 0 && stored.isEmpty()) {
             throw LinkException(CoreMessages.CLEAR_CODES_UNREADABLE.text(readiness.storedDtcCount))
         }
-        val pending = runCatchingNonCancel { obd.readDtcs(DtcSource.PENDING) }
-        val permanent = runCatchingNonCancel { obd.readDtcs(DtcSource.PERMANENT) }
-        var frameRead = true
+        // The count is the sum over the units that answered: fewer codes read than counted means the answer of one
+        // unit is missing, and its codes would be erased unread.
+        if (stored.size < readiness.storedDtcCount) {
+            throw LinkException(CoreMessages.CLEAR_CODES_PARTLY_READ.text(readiness.storedDtcCount, stored.size))
+        }
+        // Service 04 erases the pending codes and the freeze frame too. A car that has none answers with none; a
+        // read that fails is not that, and stops the clear.
+        val pending = try {
+            obd.readDtcs(DtcSource.PENDING)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw LinkException(CoreMessages.CLEAR_PENDING_UNREADABLE.text(e.message ?: e::class.simpleName))
+        }
         val frame = try {
             obd.freezeFrame(0)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Throwable) {
-            frameRead = false
-            null
+        } catch (e: Exception) {
+            throw LinkException(CoreMessages.CLEAR_FRAME_UNREADABLE.text(e.message ?: e::class.simpleName))
         }
-        return ClearRecords.emission(readiness, stored, pending, permanent, frame, frameRead)
+        // Permanent codes are not erased by service 04: listed when they can be read.
+        val permanent = runCatchingNonCancel { obd.readDtcs(DtcSource.PERMANENT) }
+        return ClearRecords.emission(readiness, stored, pending, permanent, frame, freezeFrameRead = true)
             .also { info("fault code clear, records read: $it") }
     }
 

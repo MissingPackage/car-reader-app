@@ -135,6 +135,12 @@ data class EcuReport(
     val faultMemory: FaultMemory = FaultMemory.UDS,
     /** What went wrong while reading the unit, one message each; [error] is the same joined for logs. */
     val errors: List<String> = listOfNotNull(error),
+    /**
+     * Every record the unit returned from its fault memory, with the status byte as it sent it: also the ones that
+     * are not shown as faults ([dtcs] leaves out "not tested yet" entries and status bits the unit says it does
+     * not implement). A clear erases all of them, so this is what is saved before one.
+     */
+    val memoryRecords: List<Dtc> = dtcs,
 )
 
 /** A third-party data set bundled in a brand module: its name, where it was taken from, and at which revision. */
