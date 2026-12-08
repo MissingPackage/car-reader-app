@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a bundled Kotlin signal table (format 3) from an OBDb signal set (signalsets/v3/default.json).
+"""Generate a bundled Kotlin signal table (format 4) from an OBDb signal set (signalsets/v3/default.json).
 
 Usage:
   curl -sL https://raw.githubusercontent.com/OBDb/<repo>/<sha>/signalsets/v3/default.json -o <repo>.json
@@ -10,8 +10,10 @@ Kept: Mode 0x22 (2-byte DID) and Mode 0x21 (1-byte local identifier, Toyota) com
 (3 hex digits) and 29-bit (4 hex digits "DAxx", meaning 18DAxxF1) headers, read in the default or the extended
 (0x03) session. Dropped: commands flagged "dbg" (still under investigation in OBDb), commands that need another
 diagnostic session (e.g. PSA 0xC0), which the app's read-only gate does not open, and commands the app cannot
-address: ISO 15765 extended addressing ("eax", a target byte before the payload), a custom tester address
-("tst") and the functional broadcast 7DF (several units may answer one request). OBDb "dbgfilter" (years a row is not verified for) and "fcm1" are not
+address: a custom tester address ("tst") without an extended address, extended addressing on 29-bit headers and
+the functional broadcast 7DF (several units may answer one request). ISO 15765 extended addressing ("eax", a
+target byte before the payload) on 11-bit headers is kept in the "eax" column; the byte the unit answers with
+("tst") is not written: the brand module that declares the unit states it. OBDb "dbgfilter" (years a row is not verified for) and "fcm1" are not
 applied: the app does not know the model year, and its driver chooses flow control itself. The response id ("rax") is written in full: 11-bit as is, 29-bit "xx" as 18DAF1xx.
 Parsed by io.carreader.core.brand.obdb.ObdbSignalTable. The output is licensed CC BY-SA 4.0 like its source.
 """
@@ -19,7 +21,7 @@ import datetime
 import json
 import sys
 
-FIELDS = "hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc"
+FIELDS = "hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map|svc|eax"
 SERVICES = {"22": 4, "21": 2}  # read service -> identifier length in hex digits
 CHUNK = 30000
 SESSIONS = {"", "03"}
@@ -44,18 +46,24 @@ def num(v):
 
 
 def addresses(cmd):
-    if cmd.get("eax") or cmd.get("tst"):
-        return None, None
+    """(header, response id, extended address) or (None, None, None) when the app cannot address the command."""
+    eax = (cmd.get("eax") or "").upper()
+    if cmd.get("tst") and not eax:
+        return None, None, None
     hdr = cmd["hdr"].upper()
     if hdr == "7DF":
-        return None, None
+        return None, None, None
     rax = (cmd.get("rax") or "").upper()
     if len(hdr) == 3:
-        return hdr, rax
+        if eax and len(eax) != 2:
+            raise SystemExit(f"Extended address {eax!r} is not one byte")
+        return hdr, rax, eax
+    if eax:
+        return None, None, None
     if len(hdr) == 4 and hdr.startswith("DA"):
         target = hdr[2:]
-        return f"18DA{target}F1", (f"18DAF1{rax}" if rax else f"18DAF1{target}")
-    return None, None
+        return f"18DA{target}F1", (f"18DAF1{rax}" if rax else f"18DAF1{target}"), ""
+    return None, None, None
 
 
 def main():
@@ -76,7 +84,7 @@ def main():
         if din not in SESSIONS:
             dropped_session += len(c["signals"])
             continue
-        hdr, rax = addresses(c)
+        hdr, rax, eax = addresses(c)
         if hdr is None:
             dropped_hdr += len(c["signals"])
             continue
@@ -101,7 +109,7 @@ def main():
                 num(fmt.get("bix", 0)), num(fmt["len"]), num(bool(fmt.get("sign", False))), num(bool(fmt.get("blsb", False))),
                 num(fmt.get("mul")), num(fmt.get("div")), num(fmt.get("add")),
                 num(fmt.get("min")), num(fmt.get("max")), num(fmt.get("nullmin")), num(fmt.get("nullmax")),
-                clean(fmt.get("unit", "scalar")), map_text, service,
+                clean(fmt.get("unit", "scalar")), map_text, service, eax,
             ]
             lines.append("|".join(row))
 

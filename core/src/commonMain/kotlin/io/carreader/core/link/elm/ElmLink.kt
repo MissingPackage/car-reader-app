@@ -2,6 +2,7 @@ package io.carreader.core.link.elm
 
 import io.carreader.core.link.AdapterInfo
 import io.carreader.core.link.BusProtocol
+import io.carreader.core.link.CanBus
 import io.carreader.core.link.DiagnosticLink
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.link.EcuResponse
@@ -53,6 +54,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   writes, routines...) is never repeated: the request fails with a [LinkException] saying its result is
  *   unknown.
  *
+ * Buses and addressing: a target on [CanBus.MS_CAN] switches an OBDLink MX/MX+/EX to `STP 53` first and the next
+ * high-speed target switches back ([selectBus]); a target with an [EcuAddress.extendedAddress] gets extended
+ * addressing set up by [ElmAddressing], and the address byte is checked and removed from every answer frame.
+ *
  * One request at a time (a [Mutex]): the ELM327 protocol is strictly half-duplex.
  *
  * [RequestOptions.singleResponse] is currently not used to shorten the wait: the ELM327 response-count
@@ -72,6 +77,8 @@ class ElmLink(
     private val addressing = ElmAddressing()
 
     private var protocol: BusProtocol? = null
+    /** The CAN bus the adapter's transceiver is switched to (STN presets); [protocol] stays the high-speed one. */
+    private var activeBus = CanBus.HS_CAN
     private var info: AdapterInfo? = null
     private var profile: AdapterProfile? = null
 
@@ -92,6 +99,7 @@ class ElmLink(
         profile = null
         info = null
         protocol = null
+        activeBus = CanBus.HS_CAN
         needsReinit = false
         echoOffVerified = false
         initializing = true
@@ -154,6 +162,7 @@ class ElmLink(
         ensureReady()
         val sid = payload[0].toInt() and 0xFF
         val idle = options.timeoutMs.coerceAtLeast(MIN_IDLE_TIMEOUT_MS)
+        selectBus(target)
         configureIfCan(target, payload, options)
 
         var parsed = exchange(payload, idle)
@@ -265,6 +274,7 @@ class ElmLink(
         needsReinit = false
         addressing.reset()
         protocol = null
+        activeBus = CanBus.HS_CAN
         reinitDepth++
         var ok = false
         try {
@@ -313,7 +323,52 @@ class ElmLink(
     private suspend fun configureIfCan(target: EcuAddress, payload: ByteArray, options: RequestOptions) {
         val proto = protocol
         val p = profile ?: throw LinkException("Adapter not initialized")
-        if (proto == null || proto.isCan) configureCan(target, payload, options, proto, p)
+        if (activeBus != CanBus.HS_CAN || proto == null || proto.isCan) configureCan(target, payload, options, p)
+    }
+
+    /** 29-bit identifiers on the bus [target] is on: MS-CAN is always 11-bit, HS-CAN follows the detected protocol. */
+    private fun extendedBusFor(target: EcuAddress): Boolean =
+        if (target.bus == CanBus.MS_CAN) false else protocol?.extendedId ?: target.extendedId
+
+    /** How to read the adapter's lines on the bus it is switched to. */
+    private fun parseProtocol(): BusProtocol? = if (activeBus == CanBus.MS_CAN) BusProtocol.CAN_11_500 else protocol
+
+    /**
+     * Switches the adapter's transceiver to the bus of [target]: `STP 53` (ISO 15765, 11-bit, 125 kbit/s on pins
+     * 3/11) for MS-CAN, and back to the high-speed protocol found at init (`STP 33`-`36`, or `ATSP0` to search
+     * again when none was found). A preset change may reset headers and filters, so every addressing setting is
+     * sent again afterwards. Only one CAN channel can be active at a time on OBDLink adapters.
+     */
+    private suspend fun selectBus(target: EcuAddress) {
+        if (target.bus == activeBus) return
+        val p = profile ?: throw LinkException("Adapter not initialized")
+        when (target.bus) {
+            CanBus.MS_CAN -> {
+                if (!p.supportsMsCan) {
+                    throw LinkException("This adapter cannot reach the MS-CAN bus (pins 3 and 11): an OBDLink MX, MX+ or EX is needed")
+                }
+                val reply = cmd("STP53", COMMAND_TIMEOUT_MS)
+                if (!reply.promptSeen || !isOk(reply)) {
+                    profile = p.copy(supportsMsCan = false)
+                    info = info?.copy(canBuses = setOf(CanBus.HS_CAN))
+                    throw LinkException("Adapter rejected the MS-CAN protocol (STP 53): ${reply.lines}")
+                }
+            }
+            CanBus.HS_CAN -> {
+                val back = when (protocol) {
+                    BusProtocol.CAN_11_500 -> "STP33"
+                    BusProtocol.CAN_29_500 -> "STP34"
+                    BusProtocol.CAN_11_250 -> "STP35"
+                    BusProtocol.CAN_29_250 -> "STP36"
+                    else -> "ATSP0"
+                }
+                // If this fails the adapter stays on MS-CAN (activeBus unchanged) and the next request tries again.
+                required(back)
+            }
+        }
+        activeBus = target.bus
+        addressing.invalidate()
+        channel.note("Switched to ${if (activeBus == CanBus.MS_CAN) "MS-CAN (pins 3/11, 125 kbit/s)" else "the high-speed CAN bus"}")
     }
 
     /** One request/answer round with prompt and restart checks; errors are left to [checkErrors]. */
@@ -323,9 +378,9 @@ class ElmLink(
             throw LinkException("Adapter did not finish answering ${payload.toHex()} within $idleMs ms; it will be resynchronized before the next request")
         }
         resetReason(reply.lines.joinToString("\n"), reply.echoed && echoOffVerified)?.let { adapterRestarted(it, payload) }
-        if (protocol == null) refreshProtocol()
-        val parsed = ElmResponseParser.parse(reply.lines, protocol)
-        if (protocol?.isCan == true && !parsed.hasData && parsed.other.isNotEmpty() && parsed.other.all { looksHeaderless(it, payload) }) {
+        if (protocol == null && activeBus == CanBus.HS_CAN) refreshProtocol()
+        val parsed = ElmResponseParser.parse(reply.lines, parseProtocol())
+        if (parseProtocol()?.isCan == true && !parsed.hasData && parsed.other.isNotEmpty() && parsed.other.all { looksHeaderless(it, payload) }) {
             adapterRestarted("answer without CAN headers", payload)
         }
         if (ElmStatus.STOPPED in parsed.statuses) channel.markDirty()
@@ -360,11 +415,11 @@ class ElmLink(
     }
 
     private fun canRetryBufferFull(target: EcuAddress, payload: ByteArray): Boolean {
-        val proto = protocol
+        val proto = parseProtocol()
         if (proto != null && !proto.isCan) return false
         if (!isRepeatable(payload)) return false
-        val extended = proto?.extendedId ?: target.extendedId
-        return addressing.usesExplicitFlowControl(target, extended) && addressing.raiseStmin()
+        val p = profile ?: return false
+        return addressing.usesExplicitFlowControl(target, extendedBusFor(target), p) && addressing.raiseStmin()
     }
 
     private fun collect(
@@ -387,8 +442,8 @@ class ElmLink(
         }
     }
 
-    private suspend fun configureCan(target: EcuAddress, payload: ByteArray, options: RequestOptions, proto: BusProtocol?, p: AdapterProfile) {
-        val extended = proto?.extendedId ?: target.extendedId
+    private suspend fun configureCan(target: EcuAddress, payload: ByteArray, options: RequestOptions, p: AdapterProfile) {
+        val extended = extendedBusFor(target)
         for (setting in addressing.plan(target, payload, options.timeoutMs, extended, p)) {
             val cur = profile ?: p
             val reply = cmd(setting.command, COMMAND_TIMEOUT_MS)
@@ -418,6 +473,18 @@ class ElmLink(
                     }
                     channel.note("Adapter rejected ${setting.command}", Direction.ERROR)
                 }
+                ElmSetting.Key.EXT_ADDRESS, ElmSetting.Key.EXT_RX -> {
+                    if (setting.key == ElmSetting.Key.EXT_ADDRESS && setting.value == ElmAddressing.OFF) {
+                        // Never used extended addressing, or cannot: nothing to turn off.
+                        channel.note("Adapter rejected ${setting.command}", Direction.INFO)
+                        addressing.applied(setting)
+                        continue
+                    }
+                    profile = cur.copy(supportsExtendedAddressing = false)
+                    throw LinkException(
+                        "Adapter rejected ${setting.command}: cannot reach ECU 0x${target.requestId.toString(16)} (no CAN extended addressing)",
+                    )
+                }
                 ElmSetting.Key.HEADER -> throw LinkException("Adapter rejected ${setting.command}")
             }
         }
@@ -427,11 +494,17 @@ class ElmLink(
     private fun toResponses(parsed: ParsedReply, target: EcuAddress): List<EcuResponse> {
         val out = ArrayList<EcuResponse>()
         if (parsed.canFrames.isNotEmpty()) {
-            val extended = protocol?.extendedId ?: target.extendedId
+            val extended = extendedBusFor(target)
             val resolved = runCatching { ElmAddressing.resolve(target, extended) }.getOrNull()
             val expected = resolved?.responseId?.takeIf { resolved.functional.not() }
-            val frames = if (expected == null) parsed.canFrames else parsed.canFrames.filter { it.id == expected }
+            var frames = if (expected == null) parsed.canFrames else parsed.canFrames.filter { it.id == expected }
             if (frames.size != parsed.canFrames.size) channel.note("Dropped ${parsed.canFrames.size - frames.size} frame(s) from unexpected senders")
+            target.extendedAddress?.let { ext ->
+                // With headers on, the adapter prints the address byte before the ISO-TP PCI: check and remove it.
+                val addressed = frames.filter { it.data.isNotEmpty() && (it.data[0].toInt() and 0xFF) == ext.response }
+                if (addressed.size != frames.size) channel.note("Dropped ${frames.size - addressed.size} frame(s) without extended address ${ext.response.toString(16)}")
+                frames = addressed.map { CanFrame(it.id, it.data.copyOfRange(1, it.data.size)) }
+            }
             val result = IsoTpReassembler.reassemble(frames)
             for (inc in result.incomplete) {
                 val text = "Incomplete multi-frame answer from 0x${inc.sourceId.toString(16)}: ${inc.receivedLength} of ${inc.expectedLength} bytes (${inc.reason})"
@@ -530,14 +603,14 @@ class ElmLink(
         private val BANNER = Regex("ELM327\\s*v?\\d", RegexOption.IGNORE_CASE)
 
         /**
-         * Requests that only read, so repeating them after `7F <sid> 78` is safe: 0x19, 0x22, 0x3E, 0x10 with
+         * Requests that only read, so repeating them after `7F <sid> 78` is safe: 0x19, 0x21, 0x22, 0x3E, 0x10 with
          * the default (01) or extended (03) session, OBD services 0x01-0x0A except 0x04 (clear). Never 0x14,
          * 0x04, 0x2E, 0x31 or any other service.
          */
         fun isRepeatable(payload: ByteArray): Boolean {
             if (payload.isEmpty()) return false
             return when (val sid = payload[0].toInt() and 0xFF) {
-                0x19, 0x22, 0x3E -> true
+                0x19, 0x21, 0x22, 0x3E -> true
                 0x10 -> payload.size >= 2 && (payload[1].toInt() and 0x7F) in setOf(0x01, 0x03)
                 in 0x01..0x0A -> sid != 0x04
                 else -> false

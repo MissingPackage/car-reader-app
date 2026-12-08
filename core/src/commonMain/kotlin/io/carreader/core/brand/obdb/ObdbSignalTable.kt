@@ -8,7 +8,8 @@ import io.carreader.core.brand.SignalFormat
  * One OBDb signal as flattened by `tools/obdb/generate_obdb_table.py`. Format 2 has 23 columns
  * (`hdr|rax|did|din|fyFrom|fyTo|fyYears|id|path|name|bix|len|sign|blsb|mul|div|add|min|max|nullmin|nullmax|unit|map`)
  * and means Mode 0x22; format 3 adds a 24th column `svc` with the read service in hex (22, or 21 for the
- * 1-byte local identifiers Toyota still uses on CAN).
+ * 1-byte local identifiers Toyota still uses on CAN); format 4 adds a 25th column `eax`, the ISO 15765-2
+ * extended address byte of the unit (OBDb "eax"), empty for normal addressing.
  *
  * [header] is the full CAN request id (3 hex digits for 11-bit, 8 for 29-bit, e.g. 18DA10F1) and
  * [responseId] the full response id when OBDb names it, so brands whose replies are not request + 8 work.
@@ -30,6 +31,8 @@ data class ObdbSignal(
     val source: String,
     /** Read service: [DataServices.READ_DATA_BY_IDENTIFIER] or [DataServices.READ_DATA_BY_LOCAL_IDENTIFIER]. */
     val service: Int = DataServices.READ_DATA_BY_IDENTIFIER,
+    /** Extended address byte of the unit behind [header] (e.g. Toyota 750/2A), null for normal addressing. */
+    val extendedAddress: Int? = null,
 ) {
     /** OBDb filter semantics: no filter = every year; otherwise from/to ranges or listed years match. */
     fun appliesTo(modelYear: Int?): Boolean {
@@ -48,7 +51,7 @@ data class ObdbSignal(
      * Names are left out on purpose, so one value is not listed twice when two models' tables word it differently.
      */
     val layoutKey: String
-        get() = with(format) { "$header:$service:$did:$bitOffset:$bitLength:$signed:$littleEndian:$mul:$div:$add:$unit:$enumMap" }
+        get() = with(format) { "$header:$extendedAddress:$service:$did:$bitOffset:$bitLength:$signed:$littleEndian:$mul:$div:$add:$unit:$enumMap" }
 
     /** "DID 1A2B", or "LID 28" for a 0x21 local identifier: how the value is addressed, for labels. */
     val identifierText: String
@@ -98,6 +101,9 @@ object ObdbSignalTable {
     /** Columns of format 3: format 2 plus the read service. */
     const val FIELDS_WITH_SERVICE = 24
 
+    /** Columns of format 4: format 3 plus the extended address. */
+    const val FIELDS_WITH_EXTENDED_ADDRESS = 25
+
     fun parse(table: ObdbTable): List<ObdbSignal> = parse(table.chunks, table.source)
 
     fun parse(chunks: Array<String>, source: String): List<ObdbSignal> =
@@ -105,7 +111,7 @@ object ObdbSignalTable {
 
     fun parseLine(line: String, source: String): ObdbSignal {
         val f = line.split('|')
-        require(f.size == FIELDS || f.size == FIELDS_WITH_SERVICE) { "Bad OBDb row (${f.size} fields): $line" }
+        require(f.size == FIELDS || f.size == FIELDS_WITH_SERVICE || f.size == FIELDS_WITH_EXTENDED_ADDRESS) { "Bad OBDb row (${f.size} fields): $line" }
         fun d(i: Int): Double? = f[i].takeIf { it.isNotEmpty() }?.toDouble()
         fun n(i: Int): Int? = f[i].takeIf { it.isNotEmpty() }?.toInt()
         val map = f[22].takeIf { it.isNotEmpty() }?.split(';')?.associate {
@@ -142,12 +148,13 @@ object ObdbSignalTable {
                 enumMap = map,
             ),
             source = source,
-            service = if (f.size == FIELDS_WITH_SERVICE) f[23].toInt(16) else DataServices.READ_DATA_BY_IDENTIFIER,
+            service = if (f.size >= FIELDS_WITH_SERVICE) f[23].toInt(16) else DataServices.READ_DATA_BY_IDENTIFIER,
+            extendedAddress = if (f.size == FIELDS_WITH_EXTENDED_ADDRESS) f[24].takeIf { it.isNotEmpty() }?.toInt(16) else null,
         )
     }
 
     /**
-     * Signals for one request id from several tables, earlier tables first, de-duplicated by
+     * Signals for one request id (and extended address, null for normal addressing) from several tables, earlier tables first, de-duplicated by
      * [ObdbSignal.layoutKey] and by OBDb id. Used when the exact model or year is unknown and the tables share
      * most DIDs.
      *
@@ -157,11 +164,11 @@ object ObdbSignalTable {
      * still share a name get their DID appended. The user can tell every entry apart instead of trusting a value
      * decoded with another car's layout.
      */
-    fun merged(sets: List<List<ObdbSignal>>, header: Int, modelYear: Int?): List<ScaledDataItem> {
+    fun merged(sets: List<List<ObdbSignal>>, header: Int, modelYear: Int?, extendedAddress: Int? = null): List<ScaledDataItem> {
         val seen = HashSet<String>()
         val kept = ArrayList<ObdbSignal>()
         for (set in sets) for (s in set) {
-            if (s.header != header || !s.appliesTo(modelYear)) continue
+            if (s.header != header || s.extendedAddress != extendedAddress || !s.appliesTo(modelYear)) continue
             if (seen.add(s.layoutKey) && seen.add("id:${s.id}")) kept += s
         }
         val byDid = kept.groupBy { it.service to it.did }

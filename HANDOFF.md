@@ -1,11 +1,12 @@
 # Handoff
 
-**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.6 (UI in English with an Italian translation; all other repo content in English) (2026-12-08): phase 1
+**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.7 (UI in English with an Italian translation; all other repo content in English) (2026-12-08): phase 1
 (standard OBD-II) + phase 2 for the VW group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus
 and Ford (docs/TOYOTA_FORD.md), Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check; field
 test pending on a VW Passat and an Audi Q5, no Stellantis, Toyota, Ford, Mercedes-Benz or smart car tested yet.
 **Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model.
-0.1.5 and the Mercedes-Benz / smart release have not had their adversarial review yet (the owner runs it at the end of the batch).
+0.1.5, 0.1.6 (Mercedes-Benz / smart) and 0.1.7 (Ford MS-CAN, Toyota tire pressure monitor via CAN extended
+addressing) have not had their adversarial review yet (the owner runs it at the end of the batch).
 
 ## State
 - main e144d82; release https://github.com/MissingPackage/car-reader-app/releases/tag/v0.1.0
@@ -14,11 +15,13 @@ test pending on a VW Passat and an Audi Q5, no Stellantis, Toyota, Ford, Mercede
 - Each batch had an adversarial review; all critical and important findings fixed.
 
 ## Toyota / Ford follow-ups
-- Toyota body gateway 750: needs ISO 15765 extended addressing (target byte 0x2A) in the ELM driver.
+- Done (2026-12-08): Ford MS-CAN via OBDLink MX/MX+/EX (`STP 53`, `EcuAddress.bus`), Toyota tire pressure
+  monitor 750/2A via CAN extended addressing (`EcuAddress.extendedAddress`, `STCAF` / `ATCEA`), 0x21 repeated after
+  "response pending". All verified on the simulator only.
 - Toyota units that refuse UDS 0x19: KWP2000 DTC service, no public source for its layout on CAN yet.
-- Ford MS-CAN (pins 3/11, 125k) for the cluster and body units of older models: needs a transport field on
-  EcuAddress and STN protocol switching.
-- Real logs decide: Ford 726 DD01 as a dashboard value; Toyota identification DIDs on pre-2019 units.
+- Real logs decide: Ford 726 DD01 as a dashboard value; whether old MS-CAN clusters answer 404C / 6180; that an
+  OBDLink prints the extended address byte with headers on (ELM327 datasheet says so); Toyota identification DIDs
+  on pre-2019 units.
 
 ## Mercedes-Benz / smart follow-ups
 - OBDb Mercedes data is thin: only rows not flagged `dbg` are bundled (12 models). The engine odometer copy (7E0

@@ -13,6 +13,9 @@ object ToyotaFordScenarios {
      * 2018 Toyota Yaris Hybrid (XP130), CAN 11-bit 500k. The classic units answer KWP2000 0x21 local identifiers:
      * engine 7E0 (block 01 with coolant and rpm, odometer copy at 28), ABS 7B0 (wheel speeds at 03), instrument
      * cluster 7C0 (speed at 21, battery voltage at 13). The hybrid unit 7E2 answers but has no table rows here.
+     * Behind the body gateway 750, the tire pressure monitor answers with extended address 2A both ways (LID 30:
+     * five pressures, raw / 58 - 0.5 bar, a multi-frame answer under extended addressing); a second sub-unit (0x40)
+     * on the same CAN ids checks that frames are routed by address byte.
      */
     fun toyotaYarisHybrid(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR): SimScenario {
         val vin = "VNKKD3D320A123456"
@@ -46,10 +49,21 @@ object ToyotaFordScenarios {
             ),
         )
         val hybrid = ComposedEcu("Hybrid control", 0x7E2, 0x7EA, UdsEcu(localIds = mapOf(0x61 to { ByteArray(8) })))
+        val bar = { b: Double -> ((b + 0.5) * 58).roundToInt() }
+        val tpms = ComposedEcu(
+            "Tire pressure monitor", 0x750, 0x758,
+            listOf(UdsEcu(localIds = mapOf(0x30 to { bytesOf(bar(2.3), bar(2.3), bar(2.2), bar(1.6), bar(0.0)) }))),
+            answersObdFunctional = false, extendedAddress = 0x2A,
+        )
+        val otherSubUnit = ComposedEcu(
+            "Body sub-unit 40", 0x750, 0x758,
+            listOf(UdsEcu(localIds = mapOf(0x30 to { ByteArray(5) { 0x11 } }))),
+            answersObdFunctional = false, extendedAddress = 0x40,
+        )
         return SimScenario(
             name = "Toyota Yaris Hybrid (2018)",
-            description = "CAN 11-bit 500k: engine, hybrid, ABS and cluster answer KWP2000 local identifiers",
-            protocol = BusProtocol.CAN_11_500, adapter = adapter, ecus = listOf(engine, hybrid, abs, cluster),
+            description = "CAN 11-bit 500k: engine, hybrid, ABS and cluster answer KWP2000 local identifiers; tire pressures behind 750/2A",
+            protocol = BusProtocol.CAN_11_500, adapter = adapter, ecus = listOf(engine, hybrid, abs, cluster, tpms, otherSubUnit),
             vehicle = vehicle, signals = signals,
         )
     }
@@ -112,8 +126,12 @@ object ToyotaFordScenarios {
         )
     }
 
-    /** 2012 Ford Fiesta: the cluster and body units sit on MS-CAN, so only PCM and TCM answer on the OBD bus. */
-    fun fordFiestaMsCan(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR): SimScenario {
+    /**
+     * 2012 Ford Fiesta: the cluster (720, odometer at 404C in 0.1 km) and the BCM (726, DD01) sit on MS-CAN, so on
+     * the OBD bus only PCM and TCM answer; an adapter with MS-CAN ([SimAdapterProfile.msCan]) reaches the others.
+     * [clusterRollbackKm] lowers the cluster and BCM totals below the PCM copy.
+     */
+    fun fordFiestaMsCan(adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR, clusterRollbackKm: Int = 0): SimScenario {
         val vin = "WF0DXXGAKDCA12345"
         val vehicle = SimVehicleState(fuelLevelPercent = 20.0, ambientC = 7.0, odometerKm = 143_900)
         val signals = LiveSignals(vehicle, diesel = false)
@@ -123,11 +141,21 @@ object ToyotaFordScenarios {
                 ObdEngineEcu(signals, FuelType.PETROL, vin = vin, storedDtcs = emptyList(), calibrationIds = listOf("CV21-14C204-AA"), cvns = listOf("11223344"), ecuName = "ECM" to "EngineControl"),
                 UdsEcu(extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() })),
             ),
-            ComposedEcu("TCM", 0x7E1, 0x7E9, UdsEcu()),
+            ComposedEcu("TCM", 0x7E1, 0x7E9, UdsEcu(extraDids = mapOf(0xDD01 to { vehicle.odometerKm.u24() }))),
+            ComposedEcu(
+                "IPC", 0x720, 0x728,
+                listOf(UdsEcu(dids = mapOf(0xF190 to vin.encodeToByteArray()), extraDids = mapOf(0x404C to { ((vehicle.odometerKm - clusterRollbackKm) * 10).u24() }))),
+                answersObdFunctional = false, bus = SimBus.MS_CAN,
+            ),
+            ComposedEcu(
+                "BCM", 0x726, 0x72E,
+                listOf(UdsEcu(extraDids = mapOf(0xDD01 to { (vehicle.odometerKm - clusterRollbackKm).u24() }), dtcs = listOf(SimUdsDtc("B1318", 0x00, 0x28)))),
+                answersObdFunctional = false, bus = SimBus.MS_CAN,
+            ),
         )
         return SimScenario(
             name = "Ford Fiesta (2012), body units on MS-CAN",
-            description = "CAN 11-bit 500k: only PCM and TCM answer; cluster and BCM are on the slower bus",
+            description = "CAN 11-bit 500k: PCM and TCM on the OBD bus; cluster and BCM on MS-CAN (pins 3/11)",
             protocol = BusProtocol.CAN_11_500, adapter = adapter, ecus = ecus, vehicle = vehicle, signals = signals,
         )
     }

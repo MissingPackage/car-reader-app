@@ -21,7 +21,7 @@ class ObdbCatalog(private val tables: List<ObdbTable>) {
 
     /** Measurements of the unit at [ecu], the tables merged (see [ObdbSignalTable.merged]). */
     fun dataItems(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem> =
-        ObdbSignalTable.merged(signals, ecu.address.requestId, vehicle.modelYear)
+        ObdbSignalTable.merged(signals, ecu.address.requestId, vehicle.modelYear, ecu.address.extendedAddress?.target)
 
     /**
      * Counters for the [entries] whose unit is in [probed] (request ids the brand probes on this car). An entry is
@@ -39,7 +39,8 @@ class ObdbCatalog(private val tables: List<ObdbTable>) {
         if (entry.ecu.address.requestId !in probed) return@mapNotNull null
         val units = if (entry.kind == CounterKind.DISTANCE) DISTANCE_UNITS else TIME_UNITS
         val rows = allSignals().filter {
-            it.header == entry.ecu.address.requestId && it.service == entry.service && it.did == entry.did &&
+            it.header == entry.ecu.address.requestId && it.extendedAddress == entry.ecu.address.extendedAddress?.target &&
+                it.service == entry.service && it.did == entry.did &&
                 it.format.unit in units && it.appliesTo(vehicle.modelYear)
         }
         val signal = rows.firstOrNull() ?: return@mapNotNull null

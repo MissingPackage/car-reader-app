@@ -558,6 +558,7 @@
     <string name="connect_demo_toyota_corolla">Demo: Toyota Corolla Hybrid (UK, miles)</string>
     <string name="connect_demo_ford_focus">Demo: Ford Focus</string>
     <string name="connect_demo_ford_focus_rollback">Demo: Ford Focus, odometer rolled back</string>
+    <string name="connect_demo_ford_fiesta_ms_can">Demo: Ford Fiesta 2012 (MS-CAN, OBDLink)</string>
     <string name="ecu_toy_hybrid">Hybrid control</string>
     <string name="ecu_toy_engine_new">Engine (2019+ models)</string>
     <string name="ecu_toy_transmission_new">Transmission (2019+ models)</string>
@@ -590,6 +591,11 @@
     <string name="note_ford_no_can">This car does not use CAN for diagnostics: Ford control units on older buses (J1850 PWM, K-line) are not supported yet. Standard OBD-II data is still available.</string>
     <string name="note_ford_extended_can">This car diagnoses on 29-bit CAN, where no public source gives the Ford control unit addresses, so they were not probed. Standard OBD-II data is still available.</string>
     <string name="note_ford_gateway_denied">Some control units refused to be read (security access denied or authentication required). Recent Ford models can have a security gateway that needs a registered, authenticated tool. What is shown was read normally; the refused values are missing, and clearing fault codes will probably be refused too.</string>
-    <string name="note_ford_ms_can">Only the powertrain units answered. Many Ford models up to about 2015 keep the instrument cluster and body units on a second, slower CAN bus (MS-CAN) that this app does not switch to yet. It can also mean the ignition is not fully on. Standard OBD-II data above is still valid.</string>
-    <string name="mileage_note_ford_ms_can">On Ford models whose instrument cluster sits on the slower MS-CAN bus (many before about 2015), the dashboard total cannot be read and only the other units\' copies are compared.</string>
+    <string name="note_ford_ms_can">Only the powertrain units answered. Many Ford models up to about 2015 keep the instrument cluster and body units on a second, slower CAN bus (MS-CAN, pins 3 and 11) that this adapter cannot switch to: an OBDLink MX, MX+ or EX can. It can also mean the ignition is not fully on. Standard OBD-II data above is still valid.</string>
+    <string name="mileage_note_ford_ms_can">On Ford models whose instrument cluster sits on the slower MS-CAN bus (many before about 2015), the dashboard total cannot be read with this adapter (an OBDLink MX, MX+ or EX can reach that bus) and only the other units\' copies are compared.</string>
+    <string name="ecu_toy_tpms">Tire pressure monitor</string>
+    <string name="ecu_ford_ipc_ms">Instrument cluster (IPC, MS-CAN)</string>
+    <string name="ecu_ford_bcm_ms">Body control (BCM, MS-CAN)</string>
+    <string name="note_ford_ms_can_silent">Only the powertrain units answered, on both the high-speed and the MS-CAN bus. The ignition may not be fully on, or this model\'s cluster and body units use addresses not known yet. Standard OBD-II data above is still valid.</string>
+    <string name="mileage_note_ford_ms_can_read">On older Ford models the instrument cluster on the MS-CAN bus is read with the identifiers known from newer models: if it does not answer them, its total is missing and only the other units\' copies are compared.</string>
 </resources>

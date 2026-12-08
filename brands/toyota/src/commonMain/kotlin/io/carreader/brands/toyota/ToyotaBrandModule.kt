@@ -17,6 +17,7 @@ import io.carreader.core.brand.GenericDtcText
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.obdb.ObdbBrandModule
 import io.carreader.core.brand.obdb.ObdbCounterEntry
+import io.carreader.core.link.CanExtendedAddress
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.mileage.CounterSource
@@ -27,9 +28,11 @@ import io.carreader.core.mileage.CounterSource
  * mostly the 2019+ TNGA units at 700, 701, 747, 7D2) and KWP2000 0x21 (1-byte local identifier, the classic engine,
  * ABS, cluster and climate blocks); both are read-only and on the WriteGuard allow-list.
  *
- * Not probed: the body gateway at 750 (OBDb reads it with ISO 15765 extended addressing, target byte 0x2A,
- * which the adapter driver does not send yet) and units no source names. Unit names describe what OBDb reads
- * there; Toyota's own labels are not public.
+ * The tire pressure monitor sits behind the body gateway at 750 and is reached with ISO 15765-2 extended
+ * addressing: every frame to it starts with 0x2A (OBDb "eax") and its frames back from 758 start with 0x2A too
+ * (OBDb "tst" on most rows; ScanGauge's published Toyota TPMS filter checks the same byte). Other sub-units of 750
+ * and units no source names are not probed. Unit names describe what OBDb reads there; Toyota's own labels are
+ * not public.
  */
 class ToyotaBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBrandModule(TABLES, genericText) {
     override val id: String = ID
@@ -89,9 +92,17 @@ class ToyotaBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : Obdb
         val PARKING_BRAKE = unit("Parking brake unit", 0x7D0)
         val AIRBAG = unit("Airbag", 0x780)
 
+        /** Tire pressure monitor: sub-unit 0x2A behind the body gateway 750, answering from 758 with 0x2A. */
+        val TIRE_PRESSURE = EcuDescriptor(
+            "750/2A",
+            "Tire pressure monitor",
+            EcuAddress(0x750, 0x758, extendedAddress = CanExtendedAddress(0x2A, 0x2A)),
+        )
+
         val ALL_UNITS: List<EcuDescriptor> = listOf(
             ENGINE, ENGINE_NEW, TRANSMISSION, TRANSMISSION_NEW, HYBRID_CONTROL, HYBRID_CONTROL_NEW, HV_BATTERY,
             HV_BATTERY_NEW, CHARGING, ABS, DRIVETRAIN, STEERING_ANGLE, INSTRUMENT_CLUSTER, CLIMATE, PARKING_BRAKE, AIRBAG,
+            TIRE_PRESSURE,
         )
 
         /** Units whose DID 0103 holds the odometer in the cluster's unit (OBDb Toyota tables). */

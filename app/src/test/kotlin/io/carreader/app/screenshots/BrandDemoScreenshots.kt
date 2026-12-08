@@ -54,6 +54,7 @@ class BrandDemoScreenshots {
     @Test fun mercedesCClassModules() = open(DemoCar.MERCEDES_C_CLASS, Screen.Modules, "mercedes-c-class-modules")
     @Test fun mercedesCClassMileage() = open(DemoCar.MERCEDES_C_CLASS, Screen.Mileage, "mercedes-c-class-mileage")
     @Test fun smartFortwoModules() = open(DemoCar.SMART_FORTWO, Screen.Modules, "smart-fortwo-modules")
+    @Test fun fordFiestaMsCanModules() = open(DemoCar.FORD_FIESTA_MS_CAN, Screen.Modules, "ford-fiesta-ms-can-modules")
 
     @Test fun lanciaYpsilonModules() = open(DemoCar.LANCIA_YPSILON, Screen.Modules, "lancia-ypsilon-modules")
 }

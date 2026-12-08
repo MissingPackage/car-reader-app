@@ -41,10 +41,11 @@ class CoreTextTest {
 
     @Test
     fun everyToyotaAndFordControlUnitAndNoteIsLocalized() {
-        val units = io.carreader.brands.toyota.ToyotaBrandModule.ALL_UNITS + io.carreader.brands.ford.FordBrandModule.ALL_UNITS
+        val units = io.carreader.brands.toyota.ToyotaBrandModule.ALL_UNITS + io.carreader.brands.ford.FordBrandModule.ALL_UNITS +
+            io.carreader.brands.ford.FordBrandModule.MS_CAN_UNITS
         val missing = units.filter { CoreText.ecuNameRes(it.code, it.name) == null }.map { "${it.code} ${it.name}" }
         assertEquals("Toyota/Ford control units without a localized name", emptyList<String>(), missing)
-        for (note in listOf(io.carreader.brands.toyota.ToyotaBrandModule.CLUSTER_NOTE, io.carreader.brands.ford.FordBrandModule.MS_CAN_COUNTER_NOTE)) {
+        for (note in listOf(io.carreader.brands.toyota.ToyotaBrandModule.CLUSTER_NOTE, io.carreader.brands.ford.FordBrandModule.MS_CAN_COUNTER_NOTE, io.carreader.brands.ford.FordBrandModule.MS_CAN_COUNTER_READ_NOTE)) {
             assertTrue(note, CoreText.counterNoteRes(note) != null)
         }
     }

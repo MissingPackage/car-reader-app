@@ -26,9 +26,16 @@ identifier) rather than UDS 0x22. The core supports it end to end:
   labels keep 0x21 identifiers and 0x22 DIDs apart ("LID 28" vs "DID 0028").
 - `sim` `UdsEcu.localIds` answers 0x21.
 
-Not supported yet: the body gateway at 750, which OBDb reads with ISO 15765 extended addressing (target byte 0x2A
-before each frame), and Toyota's KWP2000 DTC service on older units (if a unit refuses 0x19, its DTC read shows
-the refusal; standard OBD-II DTCs are unaffected).
+Tire pressure monitor behind the body gateway 750: reached with ISO 15765-2 extended addressing
+(`EcuAddress.extendedAddress = CanExtendedAddress(0x2A, 0x2A)`): every frame to 750 starts with 0x2A (OBDb "eax")
+and the answers from 758 start with 0x2A too (OBDb "tst" on most rows; ScanGauge's published Toyota TPMS filter,
+https://www.scangauge.com/toyota-tpms/, checks the same byte). OBDb table format 4 adds a 25th column `eax`;
+rows with an extended address only match a unit declared with that address. Only the tire pressure sub-unit is
+probed: OBDb names no other 750 sub-unit.
+
+Still not supported: Toyota's KWP2000 DTC service on older units. If a unit refuses UDS 0x19, its DTC read shows
+the refusal; standard OBD-II DTCs are unaffected. No public source gives the request and answer layout Toyota uses
+on CAN (searched again 2026-12-08: only K-line era notes for 0x13 / 0x18), so nothing is guessed.
 
 ## Mileage check
 
@@ -49,9 +56,20 @@ value" bounds may differ). Labels are fixed per entry because tables word them d
 ## Ford MS-CAN
 
 Many Ford models up to about 2015 keep the cluster and body units on the 125 kbit/s MS-CAN (OBD pins 3 and 11).
-The driver only uses the high-speed bus, so those units are silent; when only powertrain units answer and both
-720 and 726 are silent, the scan shows `MS_CAN_NOTE`. OBDLink MX+ can switch to MS-CAN (STN protocol commands):
-a follow-up, it needs a transport field on `EcuAddress`.
+
+- `EcuAddress.bus` (`CanBus.HS_CAN` default, `CanBus.MS_CAN`). `AdapterInfo.canBuses` / `VehicleContext.adapterBuses`
+  say which buses the adapter reaches: MS-CAN only for STN adapters whose `STDI` names an OBDLink MX, MX+ or EX
+  (`AdapterProfile.MS_CAN_DEVICE`); OBDLink LX, CX and others are not assumed to have the transceiver.
+- The ELM/STN driver switches with `STP 53` (ISO 15765, 11-bit, 125 kbit/s, DLC 8, OBDLink FRPM section 8.6) before
+  an MS-CAN target and back with `STP 33`-`36` (the high-speed protocol found at init, `ATSP0` if none) before the
+  next high-speed target. Every addressing setting is sent again after a switch. An adapter that rejects `STP 53`
+  loses MS-CAN for the session, and the units on it report the error.
+- Ford probes `720-MS` (cluster) and `726-MS` (BCM) when the adapter reaches MS-CAN, with the same OBDb rows as 720
+  and 726 (OBDb has no bus field). Mileage: 720-MS 404C / 6180 and 726-MS DD01 are dashboard values. Whether the
+  older MS-CAN clusters answer those DIDs is not documented publicly: a refused DID is missing
+  (`MS_CAN_COUNTER_READ_NOTE`).
+- Notes: only powertrain answering and the adapter cannot reach MS-CAN → `MS_CAN_NOTE` (names the adapters that
+  can); MS-CAN probed and still silent → `MS_CAN_SILENT_NOTE`.
 
 ## Security gateway
 
@@ -71,6 +89,9 @@ docs/STELLANTIS.md). Whether the Zaragoza-built 2024 Ypsilon keeps the ZLA WMI i
 
 `sim` `ToyotaFordScenarios`: `toyotaYarisHybrid()` (0x21 blocks, engine odometer copy), `toyotaCorollaUk()`
 (2019+ units, odometer in miles; `odometerOffsetMiles` moves one copy), `fordFocus()` (five odometer copies;
-`clusterRollbackKm` lowers cluster and BCM), `fordFiestaMsCan()` (only PCM and TCM answer). Part numbers and
+`clusterRollbackKm` lowers cluster and BCM), `fordFiestaMsCan()` (PCM and TCM on the OBD bus, cluster and BCM on
+MS-CAN, reached with an adapter profile that has `msCan`; `clusterRollbackKm` lowers them). The Yaris also has the
+tire pressure monitor at 750/2A and a second sub-unit 0x40 on the same ids. The simulated adapter implements
+`STP`, `STCAF`, `ATCEA` and `ATCER` and checks that flow control frames carry the address byte. Part numbers and
 serials are made up; layouts follow the bundled tables. App demo cars: Toyota Yaris, Toyota Corolla (UK), Ford
-Focus, Ford Focus rolled back, Lancia Ypsilon.
+Focus, Ford Focus rolled back, Ford Fiesta 2012 on MS-CAN (simulated OBDLink MX+), Lancia Ypsilon.

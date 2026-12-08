@@ -12,7 +12,8 @@
 | Lancia: Ypsilon 846 (2011-2024) on the FCA platform with the Fiat 500 / Panda tables, 2024 Ypsilon on the PSA platform | tested on the simulator (Ypsilon 2015) |
 | Phase 2, Toyota / Lexus on 11-bit CAN: module scan, identification, per-module DTCs, OBDb measurements over UDS 0x22 and KWP2000 0x21 local identifiers, mileage copies (engine, 2019+ units, miles converted) | tested on the simulator (Yaris Hybrid 2018, Corolla Hybrid 2021 UK) |
 | Phase 2, Ford on 11-bit high-speed CAN: module scan, identification, per-module DTCs, OBDb measurements, mileage check against the cluster (odometer copies in PCM, TCM, ABS, PSCM) | tested on the simulator (Focus 2019, rolled-back Focus, Fiesta 2012 with body units on MS-CAN) |
-| Ford units on MS-CAN (cluster and body units of many models up to about 2015), Toyota body gateway 750 (extended addressing) | not supported: the app says so after the scan (Ford) |
+| Ford cluster and body units on MS-CAN (many models up to about 2015), mileage check included | tested on the simulator (Fiesta 2012, also rolled back) with an OBDLink MX+ profile; needs an OBDLink MX, MX+ or EX, other adapters get an explanation after the scan |
+| Toyota tire pressure monitor behind the body gateway 750 (CAN extended addressing) | tested on the simulator with the ELM327 and STN command sets |
 | Stellantis Secure Gateway (about 2018+) | detected and explained after the scan (refused reads, or only OBD-II answering); the app cannot authenticate |
 | Mileage check: dashboard mileage vs the copies in engine, gearbox and ABS units, mileage stamps of past events, gearbox drive time / engine hours and average speed (VW group from OBDb rows; OBD-II PIDs A6 and 7F on any car) | tested on the simulator, including a rolled-back Passat demo |
 | Clear DTCs (OBD service 04, UDS 0x14) | off by default; enable in Settings; guarded |

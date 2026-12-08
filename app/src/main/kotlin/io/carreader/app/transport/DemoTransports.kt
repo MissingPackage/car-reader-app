@@ -3,6 +3,7 @@ package io.carreader.app.transport
 import io.carreader.core.transport.Transport
 import io.carreader.sim.MercedesSmartScenarios
 import io.carreader.sim.Scenarios
+import io.carreader.sim.SimAdapterProfile
 import io.carreader.sim.SimTransport
 import io.carreader.sim.StellantisScenarios
 import io.carreader.sim.ToyotaFordScenarios
@@ -26,5 +27,7 @@ object DemoTransports {
         DemoCar.FORD_FOCUS_ROLLED_BACK -> SimTransport(ToyotaFordScenarios.fordFocus(clusterRollbackKm = ROLLBACK_KM))
         DemoCar.MERCEDES_C_CLASS -> SimTransport(MercedesSmartScenarios.mercedesCClass())
         DemoCar.SMART_FORTWO -> SimTransport(MercedesSmartScenarios.smartFortwo453())
+        // An older Fiesta behind a simulated OBDLink MX+: the cluster and BCM are read on MS-CAN.
+        DemoCar.FORD_FIESTA_MS_CAN -> SimTransport(ToyotaFordScenarios.fordFiestaMsCan(SimAdapterProfile.SIMULATOR_MS_CAN))
     }
 }

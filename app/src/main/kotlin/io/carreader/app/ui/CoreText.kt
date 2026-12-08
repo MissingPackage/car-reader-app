@@ -193,10 +193,13 @@ object CoreText {
         "Air conditioning" to R.string.ecu_vag_08,
         "Parking brake unit" to R.string.ecu_toy_parking_brake,
         "Airbag" to R.string.ecu_vag_15,
+        "Tire pressure monitor" to R.string.ecu_toy_tpms,
         "Powertrain control (PCM)" to R.string.ecu_ford_pcm,
         "Transmission (TCM)" to R.string.ecu_ford_tcm,
         "Instrument cluster (IPC)" to R.string.ecu_ford_ipc,
         "Body control (BCM)" to R.string.ecu_ford_bcm,
+        "Instrument cluster (IPC, MS-CAN)" to R.string.ecu_ford_ipc_ms,
+        "Body control (BCM, MS-CAN)" to R.string.ecu_ford_bcm_ms,
         "ABS / brakes" to R.string.ecu_ford_abs,
         "Power steering (PSCM)" to R.string.ecu_ford_pscm,
         "Cruise control / forward sensing" to R.string.ecu_ford_ccm,
@@ -228,7 +231,7 @@ object CoreText {
         (MercedesBrandModule.ALL_UNITS + SmartPlatform.entries.flatMap { it.units }).map { it.code to it.name }.toSet()
     }
 
-    private val toyotaFordUnits by lazy { (ToyotaBrandModule.ALL_UNITS + FordBrandModule.ALL_UNITS).map { it.code to it.name }.toSet() }
+    private val toyotaFordUnits by lazy { (ToyotaBrandModule.ALL_UNITS + FordBrandModule.ALL_UNITS + FordBrandModule.MS_CAN_UNITS).map { it.code to it.name }.toSet() }
 
     private val stellantisUnits by lazy { (PsaPlatform.all + FcaPlatform.extended + FcaPlatform.standard).map { it.code to it.name }.toSet() }
 
@@ -275,6 +278,7 @@ object CoreText {
         FordBrandModule.MS_CAN_COUNTER_NOTE to R.string.mileage_note_ford_ms_can,
         MercedesBrandModule.COUNTER_NOTE to R.string.mileage_note_mb_cluster_only,
         SmartBrandModule.COUNTER_NOTE to R.string.mileage_note_smart_none,
+        FordBrandModule.MS_CAN_COUNTER_READ_NOTE to R.string.mileage_note_ford_ms_can_read,
     )
 
     /** A brand catalog's note on counters it cannot read; unknown notes stay in English. */
@@ -572,6 +576,7 @@ object CoreText {
         SmartBrandModule.NO_VIN_NOTE -> stringResource(R.string.note_smart_no_vin)
         SmartBrandModule.UNKNOWN_MODEL_NOTE -> stringResource(R.string.note_smart_unknown_model)
         SmartBrandModule.NO_LIVE_DATA_NOTE -> stringResource(R.string.note_smart_no_live_data)
+        FordBrandModule.MS_CAN_SILENT_NOTE -> stringResource(R.string.note_ford_ms_can_silent)
         else -> text
     }
 

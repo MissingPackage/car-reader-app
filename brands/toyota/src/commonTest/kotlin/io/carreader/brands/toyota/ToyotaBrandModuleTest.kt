@@ -2,8 +2,11 @@ package io.carreader.brands.toyota
 
 import io.carreader.core.brand.BrandRegistry
 import io.carreader.core.brand.DataServices
+import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.link.CanExtendedAddress
+import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterReader
 import io.carreader.core.mileage.CounterRole
 import io.carreader.core.vin.Vin
@@ -38,7 +41,13 @@ class ToyotaBrandModuleTest {
         val units = module.ecus(car("VNKKD3D320A123456"))
         assertEquals("7E0", units.first().code)
         assertTrue(units.all { !it.address.extendedId && it.address.responseId == it.address.requestId + 8 })
-        assertTrue(units.none { it.address.requestId == 0x750 }, "the extended-addressing gateway is not probed")
+        // Behind the body gateway only the tire pressure monitor is probed, with extended address 2A both ways.
+        assertEquals(listOf(ToyotaBrandModule.TIRE_PRESSURE), units.filter { it.address.requestId == 0x750 })
+        assertEquals(CanExtendedAddress(0x2A, 0x2A), ToyotaBrandModule.TIRE_PRESSURE.address.extendedAddress)
+        val pressures = module.dataItems(ToyotaBrandModule.TIRE_PRESSURE, car("VNKKD3D320A123456"))
+        assertTrue(pressures.any { it.key == "YARIS_TP_FL" && it.service == DataServices.READ_DATA_BY_LOCAL_IDENTIFIER }, "items: ${pressures.map { it.key }}")
+        // Rows of 750/2A never leak into a normally addressed unit with the same id.
+        assertTrue(module.catalog.dataItems(EcuDescriptor("750", "Body", EcuAddress(0x750, 0x758)), car("VNKKD3D320A123456")).isEmpty())
         assertTrue(module.ecus(car("VNKKD3D320A123456", extended = true)).isEmpty())
         assertEquals(listOf(ToyotaBrandModule.EXTENDED_CAN_NOTE), module.scanNotes(car("VNKKD3D320A123456", extended = true), emptyList()))
         assertEquals(listOf(ToyotaBrandModule.NO_CAN_NOTE), module.scanNotes(car("VNKKD3D320A123456", can = false), emptyList()))

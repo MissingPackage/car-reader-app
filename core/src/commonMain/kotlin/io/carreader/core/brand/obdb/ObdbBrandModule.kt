@@ -61,8 +61,11 @@ abstract class ObdbBrandModule(
     override val counterCatalog: CounterCatalog by lazy {
         object : CounterCatalog {
             override fun sources(vehicle: VehicleContext): List<CounterSource> {
-                val probed = units(vehicle).map { it.address.requestId }.toSet()
-                return catalog.counterSources(id, counterEntries, probed, vehicle) + extraCounterSources(vehicle, probed)
+                val units = units(vehicle)
+                val probed = units.map { it.address.requestId }.toSet()
+                // Same id on another bus or extended address is another unit: offer only the entries of probed units.
+                val entries = counterEntries.filter { entry -> units.any { it.address == entry.ecu.address } }
+                return catalog.counterSources(id, entries, probed, vehicle) + extraCounterSources(vehicle, probed)
             }
 
             override fun notes(vehicle: VehicleContext): List<String> = counterNotes(vehicle)

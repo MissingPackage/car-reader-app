@@ -1,5 +1,6 @@
 package io.carreader.core.brand
 
+import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.obd2.Dtc
@@ -17,6 +18,8 @@ data class VehicleContext(
     val canBus: Boolean,
     /** The diagnostic bus uses 29-bit CAN identifiers (ISO 15765-4 protocols 7 and 9). */
     val extendedCan: Boolean = false,
+    /** CAN buses the adapter can reach: units on other buses are not probed. */
+    val adapterBuses: Set<CanBus> = setOf(CanBus.HS_CAN),
 )
 
 enum class EcuProtocol { UDS, KWP2000 }

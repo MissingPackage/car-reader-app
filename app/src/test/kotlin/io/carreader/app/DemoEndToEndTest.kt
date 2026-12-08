@@ -137,7 +137,7 @@ class DemoEndToEndTest {
         assertEquals("toyota", vm.state.value.summary.valueOrNull?.brand?.id)
         vm.navigate(Screen.Modules)
         advanceUntilIdle()
-        assertEquals(listOf("7E0", "7E2", "7B0", "7C0"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
+        assertEquals(listOf("7E0", "7E2", "7B0", "7C0", "750/2A"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
         vm.back()
 
         vm.connect(ConnectTarget.Demo(DemoCar.TOYOTA_COROLLA_UK))
@@ -176,6 +176,17 @@ class DemoEndToEndTest {
         advanceUntilIdle()
         assertEquals(listOf("7E0", "743", "745"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
         assertEquals(listOf(io.carreader.brands.smart.SmartBrandModule.NO_LIVE_DATA_NOTE), vm.state.value.scan.brandNotes)
+        vm.back()
+
+        vm.connect(ConnectTarget.Demo(DemoCar.FORD_FIESTA_MS_CAN))
+        advanceUntilIdle()
+        vm.navigate(Screen.Modules)
+        advanceUntilIdle()
+        assertEquals(listOf("7E0", "7E1", "720-MS", "726-MS"), vm.state.value.scan.reports.filter { it.present }.map { it.ecu.code })
+        vm.back()
+        vm.navigate(Screen.Mileage)
+        advanceUntilIdle()
+        assertEquals(MileageVerdict.CONSISTENT, vm.state.value.mileage.check?.verdict)
         vm.back()
 
         vm.connect(ConnectTarget.Demo(DemoCar.LANCIA_YPSILON))

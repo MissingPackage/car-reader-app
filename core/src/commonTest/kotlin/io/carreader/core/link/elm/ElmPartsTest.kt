@@ -2,11 +2,16 @@ package io.carreader.core.link.elm
 
 import io.carreader.core.link.AdapterChip
 import io.carreader.core.link.BusProtocol
+import io.carreader.core.link.CanBus
+import io.carreader.core.link.CanExtendedAddress
 import io.carreader.core.link.EcuAddress
+import io.carreader.core.link.LinkException
 import io.carreader.core.util.hexToBytes
 import io.carreader.core.util.toHex
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -135,6 +140,42 @@ class ElmAddressingTest {
         assertTrue(a.plan(EcuAddress.OBD_ENGINE, byteArrayOf(0x01, 0x0D), 2000, false, stn).isEmpty())
     }
 
+    private val elm = AdapterProfile(AdapterChip.ELM327_GENUINE, "2.3", false)
+    private val toyotaTpms = EcuAddress(0x750, 0x758, extendedAddress = CanExtendedAddress(0x2A, 0x2A))
+
+    @Test
+    fun extendedAddressingOnElm327() {
+        val a = ElmAddressing().also { it.reset() }
+        val plan = a.plan(toyotaTpms, byteArrayOf(0x21, 0x30), 2000, false, elm)
+        assertEquals(
+            listOf("ATCEA2A", "ATCER2A", "ATSH750", "ATFCSH750", "ATFCSD2A300000", "ATFCSM1", "ATCRA758", "ATSTFF"),
+            plan.map { it.command },
+        )
+        plan.forEach(a::applied)
+        assertTrue(a.usesExplicitFlowControl(toyotaTpms, false, elm))
+        // The next normal target turns the address byte off again.
+        val back = a.plan(EcuAddress(0x7C0, 0x7C8), byteArrayOf(0x21, 0x13), 2000, false, elm).map { it.command }
+        assertEquals("ATCEA", back.first())
+        assertTrue("ATFCSD300000" in back, "plan: $back")
+    }
+
+    @Test
+    fun extendedAddressingOnStn() {
+        val a = ElmAddressing().also { it.reset() }
+        val plan = a.plan(toyotaTpms, byteArrayOf(0x21, 0x30), 2000, false, stn).map { it.command }
+        assertEquals(listOf("STCAF2,2A", "ATSH750", "ATCRA758", "ATSTFF"), plan)
+        assertFalse(a.usesExplicitFlowControl(toyotaTpms, false, stn))
+        val iso = EcuAddress(0x7B0, 0x7C0, extendedAddress = CanExtendedAddress(0x04))
+        assertEquals("STCAF1,04", a.plan(iso, byteArrayOf(0x21, 0xA2.toByte()), 2000, false, stn).first().command)
+    }
+
+    @Test
+    fun extendedAddressingNeedsSupport() {
+        val a = ElmAddressing().also { it.reset() }
+        assertFailsWith<LinkException> { a.plan(toyotaTpms, byteArrayOf(0x21, 0x30), 2000, false, elm.copy(supportsExtendedAddressing = false)) }
+        assertFailsWith<LinkException> { a.plan(toyotaTpms, byteArrayOf(0x21, 0x30), 2000, true, elm) }
+    }
+
     @Test
     fun functional29BitMapping() {
         val r = ElmAddressing.resolve(EcuAddress.OBD_FUNCTIONAL, extendedBus = true)
@@ -164,5 +205,16 @@ class AdapterProfileTest {
         val unknown = AdapterProfile.classify(AdapterIdentity("WiFi OBD", null, null, null))
         assertEquals(AdapterChip.UNKNOWN, unknown.chip)
         assertNull(unknown.elmVersion)
+    }
+
+    @Test
+    fun msCanOnlyOnOBDLinkModelsWiredForIt() {
+        fun buses(stdi: String?, sti: String? = "STN2255 v5.10.3") =
+            AdapterProfile.classify(AdapterIdentity("ELM327 v1.4b", null, sti, stdi)).canBuses
+        assertEquals(setOf(CanBus.HS_CAN, CanBus.MS_CAN), buses("OBDLink MX+ r2"))
+        assertEquals(setOf(CanBus.HS_CAN, CanBus.MS_CAN), buses("OBDLink EX r1.0"))
+        assertEquals(setOf(CanBus.HS_CAN), buses("OBDLink LX BT r1.1"))
+        assertEquals(setOf(CanBus.HS_CAN), buses("OBDLink CX"))
+        assertEquals(setOf(CanBus.HS_CAN), buses("OBDLink MX+ r2", sti = null))
     }
 }

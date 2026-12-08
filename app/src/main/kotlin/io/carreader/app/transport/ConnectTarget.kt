@@ -6,6 +6,7 @@ import io.carreader.core.transport.Transport
 enum class DemoCar {
     PASSAT, Q5, PASSAT_ROLLED_BACK, PEUGEOT_308, FIAT_500X, FIAT_500X_GATEWAY, LANCIA_YPSILON,
     TOYOTA_YARIS, TOYOTA_COROLLA_UK, FORD_FOCUS, FORD_FOCUS_ROLLED_BACK, MERCEDES_C_CLASS, SMART_FORTWO,
+    FORD_FIESTA_MS_CAN,
 }
 
 /** What the user picked on the connect screen. */

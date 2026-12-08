@@ -3,6 +3,7 @@ package io.carreader.core.mileage
 import io.carreader.core.brand.BrandModule
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.link.EcuAddress
 import io.carreader.core.obd2.LiveValue
 import io.carreader.core.obd2.Obd2Port
 import io.carreader.core.transport.TransportException
@@ -40,7 +41,7 @@ class CounterReader(
     fun read(vehicle: VehicleContext): Flow<CounterReading> = flow {
         val sources = sources(vehicle)
         var pids: Set<Int>? = null
-        val presence = HashMap<Int, Boolean>()
+        val presence = HashMap<EcuAddress, Boolean>()
         for (source in sources) {
             when (val origin = source.origin) {
                 is CounterOrigin.ObdPid -> {
@@ -64,7 +65,7 @@ class CounterReader(
                         emit(CounterReading(source, module, null, ReadingStatus.NOT_SUPPORTED))
                         continue
                     }
-                    val present = presence.getOrPut(origin.ecu.address.requestId) { answers(origin.ecu) }
+                    val present = presence.getOrPut(origin.ecu.address) { answers(origin.ecu) }
                     if (!present) {
                         emit(CounterReading(source, module, null, ReadingStatus.MODULE_ABSENT))
                         continue
@@ -75,7 +76,7 @@ class CounterReader(
             }
         }
         // Reads may have opened the extended session (0x10 03); hand every unit back in the default one.
-        val touched = sources.mapNotNull { it.ecu }.filter { presence[it.address.requestId] == true }.distinctBy { it.address.requestId }
+        val touched = sources.mapNotNull { it.ecu }.filter { presence[it.address] == true }.distinctBy { it.address }
         for (ecu in touched) softly { uds.startSession(ecu.address, UdsSession.DEFAULT) }
     }
 

@@ -22,6 +22,13 @@ import kotlinx.coroutines.sync.withLock
  * only serves responders 0x7E8-0x7EF; outside that range `ATFCSM1` with `ATFCSH <ECU request id>` is
  * required. `ATCRA` filters what is printed.
  *
+ * Buses and addressing: ECUs on [SimBus.MS_CAN] answer only after `STP 53` (adapters with
+ * [SimAdapterProfile.msCan]); `STP 33`-`36` or `ATSP` go back to the high-speed bus. ISO 15765-2 extended addressing
+ * follows the ELM327 datasheet (`ATCEA tt`, `ATCER rr`, flow control data starting with the address byte) and the
+ * OBDLink FRPM (`STCAF 1,tt` answers to F1, `STCAF 2,tt` with the same byte both ways, automatic flow control on
+ * the response id - 8). An ECU with an extended address ignores frames without it, and its frames start with
+ * [SimEcu.responseExtendedAddress]; the adapter prints only the frames whose first byte is the one it expects.
+ *
  * Serial buses (ISO 9141-2, ISO 14230-4, J1850): every OBD ECU answers; one line per message with a 3-byte
  * header and a checksum (sum of bytes, also used for J1850 where real buses use a CRC).
  *
@@ -60,6 +67,14 @@ class SimTransport(val scenario: SimScenario) : Transport {
     private var fcMode = 0
     private var timeout = 0x32
     private var lastCommand = ""
+    private var bus = SimBus.HS_CAN
+    /** ELM327 `ATCEA tt` target byte, null when off. */
+    private var ceaTarget: Int? = null
+    /** ELM327 `ATCER`: the first byte expected in received frames under extended addressing. */
+    private var cerReceive = TESTER
+    /** STN `STCAF` format (0 normal, 1 extended, 2 mixed) and its target byte. */
+    private var cafFormat = 0
+    private var cafTarget = 0
 
     override suspend fun connect() {
         lock.withLock { open = true }
@@ -131,6 +146,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         autoProtocol = true; selected = null; active = null; busInitDone = false
         header11 = 0x7DF; header24 = 0xDB33F1; priority = 0x18
         receiveFilter = null; fcHeader = null; fcData = null; fcMode = 0; timeout = 0x32
+        bus = SimBus.HS_CAN; ceaTarget = null; cerReceive = TESTER; cafFormat = 0; cafTarget = 0
     }
 
     private fun at(c: String): List<String> {
@@ -150,8 +166,12 @@ class SimTransport(val scenario: SimScenario) : Transport {
             c == "Z" || c == "WS" -> { reset(); listOf("", scenario.adapter.ati) }
             c == "D" -> {
                 headers = false; spaces = true; receiveFilter = null; fcMode = 0; timeout = 0x32
+                ceaTarget = null; cerReceive = TESTER
                 ok
             }
+            c == "CEA" -> { ceaTarget = null; ok }
+            c.startsWith("CEA") -> hexArg(c, 3, listOf(2))?.let { ceaTarget = it; ok } ?: listOf("?")
+            c.startsWith("CER") -> hexArg(c, 3, listOf(2))?.let { cerReceive = it; ok } ?: listOf("?")
             c == "I" -> listOf(scenario.adapter.ati)
             c == "@1" -> listOf(scenario.adapter.at1 ?: "?")
             c == "RV" -> listOf(formatVolts())
@@ -189,11 +209,53 @@ class SimTransport(val scenario: SimScenario) : Transport {
     private fun st(cmd: String): List<String> {
         val a = scenario.adapter
         if (a.sti == null) return listOf("?")
-        return when (cmd) {
-            "STI" -> listOf(a.sti)
-            "STDI" -> listOf(a.stdi ?: "?")
+        return when {
+            cmd == "STI" -> listOf(a.sti)
+            cmd == "STDI" -> listOf(a.stdi ?: "?")
+            cmd.startsWith("STCAF") -> stCaf(cmd.substring(5))
+            cmd.startsWith("STP") && cmd.length == 5 -> stProtocol(cmd.substring(3))
             else -> listOf("?")
         }
+    }
+
+    /** `STCAF 0`, `STCAF 1,tt`, `STCAF 2,tt`. */
+    private fun stCaf(arg: String): List<String> {
+        val parts = arg.split(',')
+        val format = parts[0].toIntOrNull() ?: return listOf("?")
+        when {
+            format == 0 && parts.size == 1 -> { cafFormat = 0; return listOf("OK") }
+            format in 1..2 && parts.size == 2 && parts[1].length == 2 && isHex(parts[1]) -> {
+                cafFormat = format
+                cafTarget = parts[1].toInt(16)
+                return listOf("OK")
+            }
+            else -> return listOf("?")
+        }
+    }
+
+    /** `STP 33`-`36` (high-speed CAN presets) and `STP 53` (MS-CAN, 11-bit, 125 kbit/s). */
+    private fun stProtocol(arg: String): List<String> {
+        val hs = mapOf(
+            "33" to BusProtocol.CAN_11_500, "34" to BusProtocol.CAN_29_500,
+            "35" to BusProtocol.CAN_11_250, "36" to BusProtocol.CAN_29_250,
+        )
+        return when {
+            arg == "53" && scenario.adapter.msCan -> { bus = SimBus.MS_CAN; listOf("OK") }
+            arg in hs -> {
+                bus = SimBus.HS_CAN
+                autoProtocol = false; selected = hs.getValue(arg); active = null; busInitDone = false
+                listOf("OK")
+            }
+            else -> listOf("?")
+        }
+    }
+
+    /** Target byte and expected response byte of the active extended addressing, null with normal addressing. */
+    private fun extendedAddressing(): Pair<Int, Int>? = when {
+        cafFormat == 1 -> cafTarget to TESTER
+        cafFormat == 2 -> cafTarget to cafTarget
+        ceaTarget != null -> ceaTarget!! to cerReceive
+        else -> null
     }
 
     private fun setProtocol(arg: String, auto: Boolean): List<String> {
@@ -208,6 +270,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         }
         active = null
         busInitDone = false
+        bus = SimBus.HS_CAN
         return listOf("OK")
     }
 
@@ -250,10 +313,15 @@ class SimTransport(val scenario: SimScenario) : Transport {
             hex = hex.dropLast(1)
         }
         val payload = parseHexBytes(hex)
-        if (payload.isEmpty() || payload.size > 7) return listOf("?")
+        val maxPayload = if (extendedAddressing() != null) 6 else 7
+        if (payload.isEmpty() || payload.size > maxPayload) return listOf("?")
 
         val prefix = ArrayList<String>()
         val vehicle = scenario.vehicle
+        if (bus == SimBus.MS_CAN) {
+            if (!vehicle.ignitionOn) return listOf("NO DATA")
+            return canExchange(payload, false, maxResponses).ifEmpty { listOf("NO DATA") }
+        }
         if (active == null) {
             if (autoProtocol && selected == null) {
                 prefix += "SEARCHING..."
@@ -281,17 +349,25 @@ class SimTransport(val scenario: SimScenario) : Transport {
     private fun canExchange(payload: ByteArray, extended: Boolean, maxResponses: Int): List<String> {
         val target = if (extended) ((priority and 0x1F) shl 24) or header24 else header11
         val functional = if (extended) target == 0x18DB33F1 else target == 0x7DF
-        val ecus = if (functional) scenario.ecus.filter { it.answersObdFunctional } else scenario.ecus.filter { it.requestId == target }
+        val ext = if (extended) null else extendedAddressing()
+        val onBus = scenario.ecus.filter { it.bus == bus && it.extendedAddress == ext?.first }
+        val ecus = when {
+            functional && ext != null -> emptyList()
+            functional -> onBus.filter { it.answersObdFunctional }
+            else -> onBus.filter { it.requestId == target }
+        }
 
         val perEcu = ArrayList<Pair<SimEcu, List<List<Frame>>>>()
         for (ecu in ecus) {
             if (receiveFilter != null && receiveFilter != ecu.responseId) continue
+            // Under extended addressing the adapter drops frames that do not start with the byte it expects.
+            if (ext != null && ecu.responseExtendedAddress != ext.second) continue
             var answers = ecu.handle(payload)
             if (functional) answers = answers.filter { it.isEmpty() || it[0] != 0x7F.toByte() }
             if (answers.isEmpty()) continue
             val messages = ArrayList<List<Frame>>()
             for (a in answers) {
-                val frames = segment(a).map { Frame(ecu.responseId, it) }
+                val frames = segment(a, ecu.responseExtendedAddress).map { Frame(ecu.responseId, it) }
                 if (frames.size > 1 && !flowControlReaches(ecu, extended)) {
                     messages += frames.take(1) // the ECU waits for a flow control frame that never comes
                     break
@@ -315,27 +391,47 @@ class SimTransport(val scenario: SimScenario) : Transport {
         return lines
     }
 
-    private fun flowControlReaches(ecu: SimEcu, extended: Boolean): Boolean = when {
-        fcMode == 1 -> fcHeader == ecu.requestId
-        extended -> true // automatic flow control handles 18DAF1xx responders
-        else -> ecu.responseId in 0x7E8..0x7EF && ecu.requestId == ecu.responseId - 8
+    /**
+     * Whether the adapter's flow control frame reaches [ecu] in the form it expects: on its request id, starting
+     * with its extended address when it uses one, then `30` (clear to send).
+     */
+    private fun flowControlReaches(ecu: SimEcu, extended: Boolean): Boolean {
+        val ext = ecu.extendedAddress
+        val explicit = fcData
+        return when {
+            fcMode == 1 && explicit != null -> {
+                val body = if (ext != null) explicit.drop(1) else explicit.toList()
+                fcHeader == ecu.requestId && (ext == null || explicit.firstOrNull()?.toInt()?.and(0xFF) == ext) &&
+                    body.firstOrNull()?.toInt()?.and(0xFF) == 0x30
+            }
+            fcMode == 1 -> false
+            extended -> true // automatic flow control handles 18DAF1xx responders
+            // STN automatic flow control with STCAF: sent on the response id - 8 with the address byte.
+            ext != null -> cafFormat != 0 && ecu.requestId == ecu.responseId - 8
+            else -> ecu.responseId in 0x7E8..0x7EF && ecu.requestId == ecu.responseId - 8
+        }
     }
 
-    /** ISO 15765-2 segmentation into 8-byte frames, padded with [SimScenario.canPadding]. */
-    private fun segment(payload: ByteArray): List<ByteArray> {
+    /**
+     * ISO 15765-2 segmentation into 8-byte frames, padded with [SimScenario.canPadding]; with an [addressByte]
+     * (extended addressing) every frame starts with it and carries one data byte less.
+     */
+    private fun segment(payload: ByteArray, addressByte: Int? = null): List<ByteArray> {
         val pad = scenario.canPadding.toByte()
+        val head = addressByte?.let { byteArrayOf(it.toByte()) } ?: ByteArray(0)
+        val room = 8 - head.size
         fun frame(vararg parts: ByteArray): ByteArray {
-            val f = parts.fold(ByteArray(0)) { a, b -> a + b }
+            val f = parts.fold(head) { a, b -> a + b }
             return f + ByteArray(8 - f.size) { pad }
         }
-        if (payload.size <= 7) return listOf(frame(byteArrayOf(payload.size.toByte()), payload))
+        if (payload.size <= room - 1) return listOf(frame(byteArrayOf(payload.size.toByte()), payload))
         val out = ArrayList<ByteArray>()
         val len = payload.size
-        out += frame(byteArrayOf((0x10 or ((len shr 8) and 0x0F)).toByte(), (len and 0xFF).toByte()), payload.copyOfRange(0, 6))
-        var pos = 6
+        out += frame(byteArrayOf((0x10 or ((len shr 8) and 0x0F)).toByte(), (len and 0xFF).toByte()), payload.copyOfRange(0, room - 2))
+        var pos = room - 2
         var seq = 1
         while (pos < len) {
-            val end = minOf(pos + 7, len)
+            val end = minOf(pos + room - 1, len)
             out += frame(byteArrayOf((0x20 or seq).toByte()), payload.copyOfRange(pos, end))
             pos = end
             seq = (seq + 1) and 0x0F
@@ -401,6 +497,10 @@ class SimTransport(val scenario: SimScenario) : Transport {
         val arg = c.substring(prefixLen)
         if (arg.length !in lengths || !isHex(arg)) return null
         return arg.toLong(16).toInt()
+    }
+
+    private companion object {
+        const val TESTER = 0xF1
     }
 
     private fun isHex(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' || it in 'A'..'F' }

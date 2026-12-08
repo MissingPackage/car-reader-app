@@ -18,6 +18,7 @@ import io.carreader.core.guard.StandardChecks
 import io.carreader.core.guard.WriteGuard
 import io.carreader.core.link.AdapterInfo
 import io.carreader.core.link.BusProtocol
+import io.carreader.core.link.CanBus
 import io.carreader.core.link.DiagnosticLink
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.link.elm.ElmLink
@@ -123,7 +124,10 @@ class DefaultVehicleSession(
         val vin = Vin.parseOrNull(id.vin)
         val manufacturer = vin?.let(wmi::resolve)
         val bus = rawLink.busProtocol
-        val context = VehicleContext(vin, manufacturer, modelYear = null, canBus = bus?.isCan == true, extendedCan = bus?.extendedId == true)
+        val context = VehicleContext(
+            vin, manufacturer, modelYear = null, canBus = bus?.isCan == true, extendedCan = bus?.extendedId == true,
+            adapterBuses = rawLink.adapterInfo?.canBuses ?: setOf(CanBus.HS_CAN),
+        )
         val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(context)
         val voltage = guardContext.batteryVoltage()
         return VehicleSummary(id, context, brand, voltage).also { summary = it }

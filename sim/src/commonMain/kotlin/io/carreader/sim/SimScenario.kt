@@ -13,6 +13,8 @@ data class SimAdapterProfile(
     val sti: String? = null,
     val stdi: String? = null,
     val unsupported: Set<String> = emptySet(),
+    /** Accepts `STP 53` (MS-CAN on pins 3/11), like OBDLink MX/MX+/EX. Needs [sti]. */
+    val msCan: Boolean = false,
 ) {
     companion object {
         /** The app's own simulator identity: classified as SIMULATOR (certified) by the driver. */
@@ -24,6 +26,19 @@ data class SimAdapterProfile(
             at1 = "OBDLink MX+",
             sti = "STN2255 v5.10.3",
             stdi = "OBDLink MX+ r2",
+            msCan = true,
+        )
+
+        /**
+         * The app's simulator with STN commands and MS-CAN, for demo cars that need the second Ford bus: still
+         * classified SIMULATOR (identity text), with the STN paths of an OBDLink MX+.
+         */
+        val SIMULATOR_MS_CAN = SimAdapterProfile(
+            ati = "ELM327 v2.3",
+            at1 = "Car Reader Simulator",
+            sti = "STN2255 v5.10.3",
+            stdi = "OBDLink MX+ (simulated)",
+            msCan = true,
         )
 
         /** A typical cheap "v1.5" clone: no ST commands, no AT@1, no adaptive timing, no CAN receive filter. */

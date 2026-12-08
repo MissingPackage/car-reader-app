@@ -15,9 +15,21 @@ interface SimEcu {
     val answersObdFunctional: Boolean
     /** Source address in K-line / J1850 headers (0x10 = engine). */
     val serialAddress: Int get() = 0x10
+    /** The CAN bus the ECU is wired to: high-speed (pins 6/14) or Ford MS-CAN (pins 3/11). */
+    val bus: SimBus get() = SimBus.HS_CAN
+    /**
+     * ISO 15765-2 extended addressing: the ECU only accepts frames whose first byte is this address (null = normal
+     * addressing, the first byte is the PCI).
+     */
+    val extendedAddress: Int? get() = null
+    /** First byte of the ECU's own frames under extended addressing (the tester address F1, or its own address). */
+    val responseExtendedAddress: Int? get() = extendedAddress
 
     fun handle(request: ByteArray): List<ByteArray>
 }
+
+/** Simulated CAN buses: an adapter talks to one at a time. */
+enum class SimBus { HS_CAN, MS_CAN }
 
 /**
  * One reusable piece of ECU behaviour (OBD services, UDS services...). [accepts] decides by request whether
@@ -39,6 +51,9 @@ class ComposedEcu(
     val behaviors: List<EcuBehavior>,
     override val answersObdFunctional: Boolean = behaviors.any { it is ObdEngineEcu },
     override val serialAddress: Int = 0x10,
+    override val bus: SimBus = SimBus.HS_CAN,
+    override val extendedAddress: Int? = null,
+    override val responseExtendedAddress: Int? = extendedAddress,
 ) : SimEcu {
     constructor(name: String, requestId: Int, responseId: Int, vararg behaviors: EcuBehavior) :
         this(name, requestId, responseId, behaviors.toList())

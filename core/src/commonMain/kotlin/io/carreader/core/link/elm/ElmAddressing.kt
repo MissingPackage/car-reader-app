@@ -1,11 +1,12 @@
 package io.carreader.core.link.elm
 
+import io.carreader.core.link.CanExtendedAddress
 import io.carreader.core.link.EcuAddress
 import io.carreader.core.link.LinkException
 
 /** One adapter setting the driver wants: [key] groups settings that overwrite each other. */
 data class ElmSetting(val key: Key, val value: String, val command: String) {
-    enum class Key { HEADER, PRIORITY, RECEIVE_FILTER, FC_HEADER, FC_DATA, FC_MODE, TIMEOUT }
+    enum class Key { EXT_ADDRESS, EXT_RX, HEADER, PRIORITY, RECEIVE_FILTER, FC_HEADER, FC_DATA, FC_MODE, TIMEOUT }
 }
 
 /**
@@ -20,6 +21,14 @@ data class ElmSetting(val key: Key, val value: String, val command: String) {
  *   `ATCRA <response id>`. Without it the ECU sends only the first frame of a long answer. STmin is 0
  *   (`ATFCSD300000`) until the adapter reports `BUFFER FULL`, then [RAISED_STMIN] (`ATFCSD30000A`);
  * - 29-bit: `ATCP <priority>` + `ATSH <low 24 bits>`, automatic flow control (the adapter handles 18DAF1xx).
+ * - ISO 15765-2 extended addressing ([EcuAddress.extendedAddress], 11-bit only), where every frame starts with
+ *   an address byte:
+ *   - STN: `STCAF 2,tt` (mixed: the ECU answers with the same byte, e.g. Toyota 750/2A) or `STCAF 1,tt`
+ *     (extended: the ECU answers to the tester address F1), with the STN's automatic flow control, which
+ *     answers a first frame from id N on N - 8 with the address byte (OBDLink FRPM, sections 12 and 13);
+ *   - ELM327: `ATCEA tt` and `ATCER rr`, and explicit flow control whose data starts with the address byte
+ *     (`ATFCSD tt 30 00 00`), as in the datasheet's "Using CAN Extended Addresses" example;
+ *   - every other target turns the mode off again (`STCAF 0` / `ATCEA`).
  * - timing: `ATST32` (about 200 ms, the adapter default) for OBD services 0x01-0x0A, longer for UDS/KWP
  *   requests (`ATSTFF` = about 1 s) since ECUs take longer to answer them.
  */
@@ -42,9 +51,10 @@ class ElmAddressing {
     }
 
     /** True when [plan] for this target uses explicit flow control (ATFCSH/ATFCSD/ATFCSM1). */
-    fun usesExplicitFlowControl(target: EcuAddress, extendedBus: Boolean): Boolean {
+    fun usesExplicitFlowControl(target: EcuAddress, extendedBus: Boolean, profile: AdapterProfile): Boolean {
         val r = runCatching { resolve(target, extendedBus) }.getOrNull() ?: return false
-        return !r.extended && !r.functional && r.requestId !in OBD_PHYSICAL
+        if (r.extended || r.functional) return false
+        return if (target.extendedAddress != null) !profile.supportsStCommands else r.requestId !in OBD_PHYSICAL
     }
 
     /** Forget every cached value, then record the adapter defaults after `ATZ`. */
@@ -53,6 +63,16 @@ class ElmAddressing {
         current[ElmSetting.Key.RECEIVE_FILTER] = AUTO
         current[ElmSetting.Key.FC_MODE] = "0"
         current[ElmSetting.Key.TIMEOUT] = "32"
+        current[ElmSetting.Key.EXT_ADDRESS] = OFF
+        current[ElmSetting.Key.EXT_RX] = hex2(CanExtendedAddress.TESTER)
+    }
+
+    /**
+     * Forget every cached value without assuming defaults: after a protocol preset change (`STP`), which may or
+     * may not keep headers, filters and flow control, every setting is sent again before the next request.
+     */
+    fun invalidate() {
+        current.clear()
     }
 
     /** Record that [setting] is now active (call after the adapter answered OK). */
@@ -73,13 +93,17 @@ class ElmAddressing {
             val id = resolved.requestId
             val priority = ((id ushr 24) and 0x1F).toString(16).uppercase().padStart(2, '0')
             val low = (id and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+            wanted += extendedOff(profile)
             if (profile.supportsCanPriority) wanted += ElmSetting(ElmSetting.Key.PRIORITY, priority, "ATCP$priority")
             wanted += ElmSetting(ElmSetting.Key.HEADER, low, "ATSH$low")
             wanted += fcMode("0")
             wanted += receiveFilter(if (resolved.functional) null else resolved.responseId?.let { it.toString(16).uppercase().padStart(8, '0') }, profile)
+        } else if (target.extendedAddress != null && !resolved.functional) {
+            wanted += extendedAddressing(resolved, target.extendedAddress, profile)
         } else {
             val id = resolved.requestId
             val header = id.toString(16).uppercase().padStart(3, '0')
+            wanted += extendedOff(profile)
             wanted += ElmSetting(ElmSetting.Key.HEADER, header, "ATSH$header")
             when {
                 resolved.functional -> {
@@ -91,13 +115,8 @@ class ElmAddressing {
                     wanted += receiveFilter(resolved.responseId?.toString(16)?.uppercase()?.padStart(3, '0'), profile)
                 }
                 else -> {
-                    if (!profile.supportsFlowControl) {
-                        throw LinkException("Adapter cannot set CAN flow control (ATFCSH): ECU 0x$header is unreachable with it")
-                    }
-                    wanted += ElmSetting(ElmSetting.Key.FC_HEADER, header, "ATFCSH$header")
-                    val fcData = "3000" + flowControlStmin.toString(16).uppercase().padStart(2, '0')
-                    wanted += ElmSetting(ElmSetting.Key.FC_DATA, fcData, "ATFCSD$fcData")
-                    wanted += fcMode("1")
+                    requireFlowControl(profile, header)
+                    wanted += explicitFlowControl(header, "")
                     wanted += receiveFilter(resolved.responseId?.toString(16)?.uppercase()?.padStart(3, '0'), profile)
                 }
             }
@@ -111,6 +130,56 @@ class ElmAddressing {
 
     private fun fcMode(mode: String) = ElmSetting(ElmSetting.Key.FC_MODE, mode, "ATFCSM$mode")
 
+    private fun requireFlowControl(profile: AdapterProfile, header: String) {
+        if (!profile.supportsFlowControl) {
+            throw LinkException("Adapter cannot set CAN flow control (ATFCSH): ECU 0x$header is unreachable with it")
+        }
+    }
+
+    /** `ATFCSH`, `ATFCSD [address byte] 30 00 <STmin>`, `ATFCSM1`: flow control frames sent to [header]. */
+    private fun explicitFlowControl(header: String, addressByte: String): List<ElmSetting> {
+        val fcData = addressByte + "3000" + hex2(flowControlStmin)
+        return listOf(
+            ElmSetting(ElmSetting.Key.FC_HEADER, header, "ATFCSH$header"),
+            ElmSetting(ElmSetting.Key.FC_DATA, fcData, "ATFCSD$fcData"),
+            fcMode("1"),
+        )
+    }
+
+    private fun extendedOff(profile: AdapterProfile): ElmSetting {
+        return ElmSetting(ElmSetting.Key.EXT_ADDRESS, OFF, if (profile.supportsStCommands) "STCAF0" else "ATCEA")
+    }
+
+    private fun extendedAddressing(resolved: Resolved, ext: CanExtendedAddress, profile: AdapterProfile): List<ElmSetting> {
+        val header = resolved.requestId.toString(16).uppercase().padStart(3, '0')
+        val tt = hex2(ext.target)
+        val rx = resolved.responseId?.toString(16)?.uppercase()?.padStart(3, '0')
+        val out = ArrayList<ElmSetting>()
+        if (profile.supportsStCommands) {
+            val format = when (ext.response) {
+                ext.target -> 2
+                CanExtendedAddress.TESTER -> 1
+                else -> throw LinkException(
+                    "ECU 0x$header answers with extended address ${hex2(ext.response)}, which the adapter's addressing formats cannot receive",
+                )
+            }
+            out += ElmSetting(ElmSetting.Key.EXT_ADDRESS, "$format,$tt", "STCAF$format,$tt")
+            out += ElmSetting(ElmSetting.Key.HEADER, header, "ATSH$header")
+            out += fcMode("0")
+        } else {
+            if (!profile.supportsExtendedAddressing) {
+                throw LinkException("Adapter cannot use CAN extended addressing (ATCEA): ECU 0x$header/$tt is unreachable with it")
+            }
+            requireFlowControl(profile, header)
+            out += ElmSetting(ElmSetting.Key.EXT_ADDRESS, tt, "ATCEA$tt")
+            out += ElmSetting(ElmSetting.Key.EXT_RX, hex2(ext.response), "ATCER${hex2(ext.response)}")
+            out += ElmSetting(ElmSetting.Key.HEADER, header, "ATSH$header")
+            out += explicitFlowControl(header, tt)
+        }
+        out += receiveFilter(rx, profile)
+        return out
+    }
+
     private fun receiveFilter(id: String?, profile: AdapterProfile): ElmSetting =
         if (id == null || !profile.supportsReceiveFilter) ElmSetting(ElmSetting.Key.RECEIVE_FILTER, AUTO, "ATAR")
         else ElmSetting(ElmSetting.Key.RECEIVE_FILTER, id, "ATCRA$id")
@@ -120,6 +189,8 @@ class ElmAddressing {
 
     companion object {
         const val AUTO = "auto"
+        /** Extended addressing off. */
+        const val OFF = "off"
         /** STmin after a BUFFER FULL: 10 ms between consecutive frames. */
         const val RAISED_STMIN = 0x0A
         val OBD_PHYSICAL = 0x7E0..0x7E7
@@ -150,6 +221,8 @@ class ElmAddressing {
             val src = requestId and 0xFF
             return (requestId and 0xFFFF0000.toInt()) or (src shl 8) or tgt
         }
+
+        private fun hex2(v: Int) = v.toString(16).uppercase().padStart(2, '0')
 
         /** ATST value in 4 ms units, as two hex digits. */
         fun timeoutFor(payload: ByteArray, timeoutMs: Long): String {
