@@ -99,7 +99,7 @@ object WmiTable : WmiResolver {
         add("W1N", m("Mercedes-Benz (SUV)", "Mercedes-Benz", "mercedes", DE))
         add("W1V", m("Mercedes-Benz (vans)", "Mercedes-Benz", "mercedes", DE))
         add("4JG", m("Mercedes-Benz (SUV, United States)", "Mercedes-Benz", "mercedes", US))
-        add("WME", m("smart (Mercedes-Benz group)", "smart", "mercedes", DE))
+        add("WME", m("smart (Mercedes-Benz group)", "smart", "smart", DE))
 
         // Ford
         add("WF0", m("Ford Germany", "Ford", "ford", DE))

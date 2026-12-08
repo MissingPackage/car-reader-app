@@ -1,11 +1,11 @@
 # Handoff
 
-**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.5 (UI in English with an Italian translation; all other repo content in English) (2026-12-07): phase 1
+**Objective:** a multi-brand OBD app from one adapter. **Current:** v0.1.6 (UI in English with an Italian translation; all other repo content in English) (2026-12-08): phase 1
 (standard OBD-II) + phase 2 for the VW group, the Stellantis group incl. Lancia (docs/STELLANTIS.md), Toyota / Lexus
-and Ford (docs/TOYOTA_FORD.md) + read-only mileage check; field test pending on a VW Passat and an Audi Q5, no
-Stellantis, Toyota or Ford car tested yet.
+and Ford (docs/TOYOTA_FORD.md), Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check; field
+test pending on a VW Passat and an Audi Q5, no Stellantis, Toyota, Ford, Mercedes-Benz or smart car tested yet.
 **Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model.
-0.1.5 has not had its adversarial review yet (the owner runs it at the end of the batch).
+0.1.5 and the Mercedes-Benz / smart release have not had their adversarial review yet (the owner runs it at the end of the batch).
 
 ## State
 - main e144d82; release https://github.com/MissingPackage/car-reader-app/releases/tag/v0.1.0
@@ -19,6 +19,14 @@ Stellantis, Toyota or Ford car tested yet.
 - Ford MS-CAN (pins 3/11, 125k) for the cluster and body units of older models: needs a transport field on
   EcuAddress and STN protocol switching.
 - Real logs decide: Ford 726 DD01 as a dashboard value; Toyota identification DIDs on pre-2019 units.
+
+## Mercedes-Benz / smart follow-ups
+- OBDb Mercedes data is thin: only rows not flagged `dbg` are bundled (12 models). The engine odometer copy (7E0
+  DID 016B) is `dbg`, so the Mercedes mileage check has the cluster total only and no comparison.
+- smart: every OBDb row is `dbg`, so no live data and no counters; identification and DTCs only. Platform from VIN
+  positions 4-6 (451 Mercedes-style, 453 Renault-based); unknown model or no VIN: no smart unit probed.
+- Real logs decide: Mercedes 016B and EQA/EQB units 624 / 662, 2021+ Mercedes on 11-bit CAN, smart 453 Renault
+  units' DTC and identification services; smart #1 / #3 (Geely) WMI and addresses.
 
 ## Stellantis follow-ups
 - A real Stellantis log decides: platform choice for European FCA brands on 11-bit CAN, gateway behaviour

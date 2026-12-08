@@ -24,13 +24,15 @@ brands/stellantis  Stellantis module: PSA and FCA platform adapters (Fiat, Alfa 
             Peugeot, Citroën, DS, Opel/Vauxhall), see docs/STELLANTIS.md
 brands/toyota  Toyota / Lexus module (UDS 0x22 and KWP2000 0x21 local identifiers), see docs/TOYOTA_FORD.md
 brands/ford    Ford module (UDS, odometer copies in many units), see docs/TOYOTA_FORD.md
+brands/mercedes  Mercedes-Benz module (UDS and KWP2000 0x21, OBDb tables), see docs/MERCEDES_SMART.md
+brands/smart   smart module: fortwo 451 (Mercedes-style) or 453 (Renault-based) units, chosen by VIN, see docs/MERCEDES_SMART.md
 sim         In-process ELM327 + ECU simulator (tests and the app's demo mode)
 ```
 
 Dependencies point inward: brands and the app depend on `core` ports, never the reverse.
 A new brand is a new `BrandModule` (usually extending `UdsBrandModule`) registered in `BrandRegistry`. A brand
 whose addresses and measurements come from OBDb extends `ObdbBrandModule` and supplies only data: its generated
-tables (`tools/obdb`), the units to probe, its counter entries and its notes (Toyota and Ford are ~150 lines each).
+tables (`tools/obdb`), the units to probe, its counter entries and its notes (Toyota, Ford, Mercedes-Benz and smart are ~100-150 lines each).
 A brand joins the mileage check by returning a `CounterCatalog` from `BrandModule.counterCatalog`: a list of
 sourced counters (dashboard total, other units' totals, event stamps, operating time). Reading and comparison
 are shared.

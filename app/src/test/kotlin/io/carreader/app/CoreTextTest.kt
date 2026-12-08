@@ -50,6 +50,17 @@ class CoreTextTest {
     }
 
     @Test
+    fun everyMercedesAndSmartControlUnitAndNoteIsLocalized() {
+        val units = io.carreader.brands.mercedes.MercedesBrandModule.ALL_UNITS +
+            io.carreader.brands.smart.SmartPlatform.entries.flatMap { it.units }
+        val missing = units.filter { CoreText.ecuNameRes(it.code, it.name) == null }.map { "${it.code} ${it.name}" }
+        assertEquals("Mercedes/smart control units without a localized name", emptyList<String>(), missing)
+        for (note in listOf(io.carreader.brands.mercedes.MercedesBrandModule.COUNTER_NOTE, io.carreader.brands.smart.SmartBrandModule.COUNTER_NOTE)) {
+            assertTrue(note, CoreText.counterNoteRes(note) != null)
+        }
+    }
+
+    @Test
     fun everyFailureTypeOfTheCoreIsLocalized() {
         for (ftb in 0..0xFF) {
             val core = FailureTypes.describe(ftb)

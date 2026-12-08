@@ -51,6 +51,9 @@ class BrandDemoScreenshots {
     @Test fun fordFocusModules() = open(DemoCar.FORD_FOCUS, Screen.Modules, "ford-focus-modules")
 
     @Test fun fordFocusRolledBackMileage() = open(DemoCar.FORD_FOCUS_ROLLED_BACK, Screen.Mileage, "ford-focus-rolled-back-mileage")
+    @Test fun mercedesCClassModules() = open(DemoCar.MERCEDES_C_CLASS, Screen.Modules, "mercedes-c-class-modules")
+    @Test fun mercedesCClassMileage() = open(DemoCar.MERCEDES_C_CLASS, Screen.Mileage, "mercedes-c-class-mileage")
+    @Test fun smartFortwoModules() = open(DemoCar.SMART_FORTWO, Screen.Modules, "smart-fortwo-modules")
 
     @Test fun lanciaYpsilonModules() = open(DemoCar.LANCIA_YPSILON, Screen.Modules, "lancia-ypsilon-modules")
 }

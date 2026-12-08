@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.carreader.app.R
 import io.carreader.brands.ford.FordBrandModule
+import io.carreader.brands.mercedes.MercedesBrandModule
+import io.carreader.brands.smart.SmartBrandModule
+import io.carreader.brands.smart.SmartPlatform
 import io.carreader.brands.stellantis.FcaPlatform
 import io.carreader.brands.stellantis.PsaPlatform
 import io.carreader.brands.stellantis.StellantisBrandModule
@@ -206,19 +209,40 @@ object CoreText {
         "DC fast-charging unit" to R.string.ecu_ford_dcfc,
     )
 
+    /** Mercedes-Benz and smart unit names by English name; shared names reuse the earlier brands' texts. */
+    private val mercedesSmartEcuNames = mapOf(
+        "Engine" to R.string.ecu_vag_01,
+        "Transmission" to R.string.ecu_vag_02,
+        "ESP / brakes" to R.string.ecu_mb_esp,
+        "Battery / energy management" to R.string.ecu_mb_energy,
+        "Instrument cluster" to R.string.ecu_toy_cluster,
+        "Electric drive cooling" to R.string.ecu_smart_drive_cooling,
+        "High-voltage battery" to R.string.ecu_stla_hv_battery,
+        "On-board charger" to R.string.ecu_smart_charger,
+        "Body control (UCH)" to R.string.ecu_smart_uch,
+        "EV supervisor (EVC)" to R.string.ecu_smart_evc,
+        "High-voltage battery (LBC)" to R.string.ecu_smart_lbc,
+    )
+
+    private val mercedesSmartUnits by lazy {
+        (MercedesBrandModule.ALL_UNITS + SmartPlatform.entries.flatMap { it.units }).map { it.code to it.name }.toSet()
+    }
+
     private val toyotaFordUnits by lazy { (ToyotaBrandModule.ALL_UNITS + FordBrandModule.ALL_UNITS).map { it.code to it.name }.toSet() }
 
     private val stellantisUnits by lazy { (PsaPlatform.all + FcaPlatform.extended + FcaPlatform.standard).map { it.code to it.name }.toSet() }
 
     /**
-     * Brand control unit names: VAG by address code, Stellantis, Toyota and Ford by English name; only for units of
-     * the brand catalogs ([VagEcus], [PsaPlatform], [FcaPlatform], [ToyotaBrandModule], [FordBrandModule]) with
+     * Brand control unit names: VAG by address code, the other brands by English name; only for units of
+     * the brand catalogs ([VagEcus], [PsaPlatform], [FcaPlatform], [ToyotaBrandModule], [FordBrandModule],
+     * [MercedesBrandModule], [SmartPlatform]) with
      * the same code and English name.
      */
     fun ecuNameRes(code: String, englishName: String): TextRes? {
         if (VagEcus.all.any { it.code == code && it.name == englishName }) return vagEcuNames[code]?.let(::TextRes)
         if ((code to englishName) in stellantisUnits) return stellantisEcuNames[englishName]?.let(::TextRes)
         if ((code to englishName) in toyotaFordUnits) return toyotaFordEcuNames[englishName]?.let(::TextRes)
+        if ((code to englishName) in mercedesSmartUnits) return mercedesSmartEcuNames[englishName]?.let(::TextRes)
         return null
     }
 
@@ -249,6 +273,8 @@ object CoreText {
         StellantisCounters.UNVERIFIED_NOTE to R.string.mileage_note_stla_unverified,
         ToyotaBrandModule.CLUSTER_NOTE to R.string.mileage_note_toy_cluster,
         FordBrandModule.MS_CAN_COUNTER_NOTE to R.string.mileage_note_ford_ms_can,
+        MercedesBrandModule.COUNTER_NOTE to R.string.mileage_note_mb_cluster_only,
+        SmartBrandModule.COUNTER_NOTE to R.string.mileage_note_smart_none,
     )
 
     /** A brand catalog's note on counters it cannot read; unknown notes stay in English. */
@@ -538,6 +564,14 @@ object CoreText {
         FordBrandModule.EXTENDED_CAN_NOTE -> stringResource(R.string.note_ford_extended_can)
         FordBrandModule.GATEWAY_DENIED_NOTE -> stringResource(R.string.note_ford_gateway_denied)
         FordBrandModule.MS_CAN_NOTE -> stringResource(R.string.note_ford_ms_can)
+        MercedesBrandModule.NO_CAN_NOTE -> stringResource(R.string.note_mb_no_can)
+        MercedesBrandModule.EXTENDED_CAN_NOTE -> stringResource(R.string.note_mb_extended_can)
+        MercedesBrandModule.GATEWAY_DENIED_NOTE -> stringResource(R.string.note_mb_gateway_denied)
+        SmartBrandModule.NO_CAN_NOTE -> stringResource(R.string.note_smart_no_can)
+        SmartBrandModule.EXTENDED_CAN_NOTE -> stringResource(R.string.note_smart_extended_can)
+        SmartBrandModule.NO_VIN_NOTE -> stringResource(R.string.note_smart_no_vin)
+        SmartBrandModule.UNKNOWN_MODEL_NOTE -> stringResource(R.string.note_smart_unknown_model)
+        SmartBrandModule.NO_LIVE_DATA_NOTE -> stringResource(R.string.note_smart_no_live_data)
         else -> text
     }
 

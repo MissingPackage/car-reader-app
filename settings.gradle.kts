@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "car-reader"
-include(":core", ":brands:vag", ":brands:stellantis", ":brands:toyota", ":brands:ford", ":sim", ":app")
+include(":core", ":brands:vag", ":brands:stellantis", ":brands:toyota", ":brands:ford", ":brands:mercedes", ":brands:smart", ":sim", ":app")

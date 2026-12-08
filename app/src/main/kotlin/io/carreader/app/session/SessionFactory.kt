@@ -1,6 +1,8 @@
 package io.carreader.app.session
 
 import io.carreader.brands.ford.FordBrandModule
+import io.carreader.brands.mercedes.MercedesBrandModule
+import io.carreader.brands.smart.SmartBrandModule
 import io.carreader.brands.stellantis.StellantisBrandModule
 import io.carreader.brands.toyota.ToyotaBrandModule
 import io.carreader.brands.vag.VagBrandModule
@@ -28,7 +30,7 @@ class SessionDependencies(
  */
 object SessionFactory {
     /** Brand modules shipped in this build. */
-    fun brandRegistry(): BrandRegistry = BrandRegistry(listOf(VagBrandModule(), StellantisBrandModule(), ToyotaBrandModule(), FordBrandModule()))
+    fun brandRegistry(): BrandRegistry = BrandRegistry(listOf(VagBrandModule(), StellantisBrandModule(), ToyotaBrandModule(), FordBrandModule(), MercedesBrandModule(), SmartBrandModule()))
 
     fun create(transport: Transport, deps: SessionDependencies): VehicleSession =
         DefaultVehicleSession(transport, brandRegistry(), deps.policy, deps.confirmation, deps.audit, deps.traffic, deps.clock)

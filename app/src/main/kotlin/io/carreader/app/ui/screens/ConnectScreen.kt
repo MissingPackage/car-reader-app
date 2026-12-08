@@ -265,6 +265,8 @@ fun ConnectScreen(state: UiState, vm: MainViewModel) {
                 DemoCar.TOYOTA_COROLLA_UK to R.string.connect_demo_toyota_corolla,
                 DemoCar.FORD_FOCUS to R.string.connect_demo_ford_focus,
                 DemoCar.FORD_FOCUS_ROLLED_BACK to R.string.connect_demo_ford_focus_rollback,
+                DemoCar.MERCEDES_C_CLASS to R.string.connect_demo_mercedes_c,
+                DemoCar.SMART_FORTWO to R.string.connect_demo_smart_fortwo,
             )) {
                 item {
                     BigButton(stringResource(label), icon = Icons.Filled.DirectionsCar, enabled = !connecting) {

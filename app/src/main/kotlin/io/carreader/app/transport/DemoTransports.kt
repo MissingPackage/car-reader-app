@@ -1,6 +1,7 @@
 package io.carreader.app.transport
 
 import io.carreader.core.transport.Transport
+import io.carreader.sim.MercedesSmartScenarios
 import io.carreader.sim.Scenarios
 import io.carreader.sim.SimTransport
 import io.carreader.sim.StellantisScenarios
@@ -23,5 +24,7 @@ object DemoTransports {
         DemoCar.TOYOTA_COROLLA_UK -> SimTransport(ToyotaFordScenarios.toyotaCorollaUk())
         DemoCar.FORD_FOCUS -> SimTransport(ToyotaFordScenarios.fordFocus())
         DemoCar.FORD_FOCUS_ROLLED_BACK -> SimTransport(ToyotaFordScenarios.fordFocus(clusterRollbackKm = ROLLBACK_KM))
+        DemoCar.MERCEDES_C_CLASS -> SimTransport(MercedesSmartScenarios.mercedesCClass())
+        DemoCar.SMART_FORTWO -> SimTransport(MercedesSmartScenarios.smartFortwo453())
     }
 }
