@@ -68,6 +68,7 @@ import io.carreader.core.uds.SessionReason
 import io.carreader.core.uds.ExtendedSessions
 import io.carreader.core.uds.SessionTrackingUdsClient
 import io.carreader.core.uds.UdsClient
+import io.carreader.core.vin.UnitVinReader
 import io.carreader.core.vin.Vin
 import io.carreader.core.vin.VinModelYear
 import io.carreader.core.vin.WmiResolver
@@ -172,21 +173,71 @@ class DefaultVehicleSession(
     }
 
     override suspend fun identify(): VehicleSummary {
-        val id = runCatchingNonCancel { obd.identification() } ?: VehicleIdentification(vin = null)
+        // No bus at connection (ignition off): one more search, and nothing else while there is none. Every OBD-II
+        // request would start its own search, and a cheap clone spends about 5 s on each (field log, 2026-12-21).
+        if (rawLink.busProtocol == null) {
+            val found = runCatchingNonCancel { rawLink.searchProtocol() }
+            if (found == null) return noBusSummary()
+            info("vehicle bus found: ${found.label}")
+            (_state.value as? ConnectionState.Connected)?.let { connected ->
+                _state.value = connected.copy(adapter = rawLink.adapterInfo ?: connected.adapter, protocol = found)
+            }
+        }
+        var id = runCatchingNonCancel { obd.identification() } ?: VehicleIdentification(vin = null)
+        val bus = rawLink.busProtocol
+        if (Vin.parseOrNull(id.vin) == null && bus?.isCan == true && id.responders.isNotEmpty()) {
+            // Service 09 02 gave no VIN: ask the units that answered, with the manufacturer read services.
+            info("no VIN in service 09: asking ${id.responders.joinToString { it.toString(16).uppercase() }} for it")
+            runCatchingNonCancel { UnitVinReader(link).read(id.responders) }?.let { (vin, source) ->
+                info("VIN read with ${source.request} from ${source.responseId.toString(16).uppercase()}")
+                id = id.copy(vin = vin, vinSource = source)
+            }
+        }
         val vin = Vin.parseOrNull(id.vin)
         val manufacturer = vin?.let(wmi::resolve)
-        val bus = rawLink.busProtocol
         // A short, silent listen: is the connector on a production bus or behind a gateway? Nothing is transmitted.
         val obdBus = if (bus?.isCan == true) runCatchingNonCancel { rawLink.listen(CanBus.HS_CAN) } else null
         val unknownYear = VehicleContext(
             vin, manufacturer, modelYear = null, canBus = bus?.isCan == true, extendedCan = bus?.extendedId == true,
             adapterBuses = rawLink.adapterInfo?.canBuses ?: setOf(CanBus.HS_CAN),
             obdBus = obdBus,
+            obdResponders = id.responders.toSet(),
         )
-        val brand = forcedBrandId?.let(brands::byId) ?: brands.forVehicle(unknownYear)
+        val (brand, choice) = when {
+            forcedBrandId != null -> brands.byId(forcedBrandId) to BrandChoice.BY_VIN
+            else -> brands.forVehicle(unknownYear)?.let { it to BrandChoice.BY_VIN }
+                ?: brands.likelyWithoutVin(unknownYear)?.let { it to BrandChoice.ASSUMED }
+                ?: (null to BrandChoice.NONE)
+        }
+        if (choice == BrandChoice.ASSUMED) info("no VIN: brand module ${brand?.id} assumed from the bus")
         val context = unknownYear.copy(modelYear = modelYear(vin, brand, unknownYear.canBus))
         val voltage = guardContext.batteryVoltage()
-        return VehicleSummary(id, context, brand, voltage).also { summary = it }
+        return VehicleSummary(id, context, brand, voltage, brandChoice = if (brand == null) BrandChoice.NONE else choice)
+            .also { summary = it }
+    }
+
+    /** No bus answered: the voltage only, and a summary that says so. */
+    private suspend fun noBusSummary(): VehicleSummary {
+        val voltage = runCatchingNonCancel { rawLink.readBatteryVoltage() }
+        info("no vehicle bus: identification skipped" + (voltage?.let { " (battery $it V)" } ?: ""))
+        val context = VehicleContext(vin = null, manufacturer = null, canBus = false)
+        return VehicleSummary(VehicleIdentification(vin = null), context, brand = null, batteryVoltage = voltage, busFound = false)
+            .also { summary = it }
+    }
+
+    override val availableBrands: List<BrandModule> get() = brands.all()
+
+    override suspend fun chooseBrand(brandId: String?): VehicleSummary {
+        val current = currentSummary()
+        if (!current.busFound) return current
+        val brand = brandId?.let { brands.byId(it) ?: throw IllegalArgumentException("Unknown brand module $brandId") }
+        info("brand module chosen by the user: ${brand?.id ?: "none"}")
+        val choice = when {
+            brand == null -> BrandChoice.NONE
+            brand.supports(current.context) -> BrandChoice.BY_VIN
+            else -> BrandChoice.BY_USER
+        }
+        return current.copy(brand = brand, brandChoice = choice).also { summary = it }
     }
 
     private suspend fun currentSummary(): VehicleSummary = summary ?: identify()
@@ -337,6 +388,7 @@ class DefaultVehicleSession(
     }
 
     override suspend fun clearEcuDtcs(ecu: EcuDescriptor) {
+        requireBrandConfirmed()
         val request = MutationRequest(
             MutationKind.CLEAR_ECU_DTC,
             target = ecu.address,
@@ -421,7 +473,19 @@ class DefaultVehicleSession(
 
     // ---- long coding
 
+    /**
+     * Brand-specific writes (unit fault clears, coding) only on a car whose brand the VIN confirmed: an assumed or
+     * user-chosen module may be the wrong one, and its write requests would then reach a unit of another maker.
+     */
+    private fun requireBrandConfirmed() {
+        val choice = summary?.brandChoice ?: return
+        if (choice == BrandChoice.ASSUMED || choice == BrandChoice.BY_USER) throw LinkException(CoreMessages.BRAND_NOT_CONFIRMED.text())
+    }
+
+    private fun brandConfirmed(): Boolean = summary?.brandChoice.let { it != BrandChoice.ASSUMED && it != BrandChoice.BY_USER }
+
     private fun codingProtocol(ecu: EcuDescriptor): LongCodingProtocol {
+        requireBrandConfirmed()
         val protocol = summary?.brand?.longCoding ?: throw LinkException(CodingMessages.REFUSED_NO_PROTOCOL.text())
         if (ecu.protocol != EcuProtocol.UDS) throw LinkException(CodingMessages.REFUSED_NOT_UDS.text())
         if (!protocol.supports(ecu)) throw LinkException(CodingMessages.REFUSED_NO_PROTOCOL.text())
@@ -429,7 +493,7 @@ class DefaultVehicleSession(
     }
 
     override fun codingSupported(ecu: EcuDescriptor): Boolean =
-        ecu.protocol == EcuProtocol.UDS && summary?.brand?.longCoding?.supports(ecu) == true
+        brandConfirmed() && ecu.protocol == EcuProtocol.UDS && summary?.brand?.longCoding?.supports(ecu) == true
 
     override suspend fun readCoding(ecu: EcuDescriptor): CodingSnapshot = watchLoss {
         val protocol = codingProtocol(ecu)

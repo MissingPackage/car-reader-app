@@ -46,8 +46,28 @@ carries the car's own traffic. The result is `VehicleContext.obdBus` (`obdBusIso
 - Opel/Vauxhall since 2017 (W0V): PSA-platform models and the last General Motors-platform ones share the WMI, so
   PSA ids are sent only behind a gateway.
 - No VIN on 11-bit CAN → nothing is probed (`NO_VIN_NOTE`).
+- No VIN on 29-bit CAN → FCA (the request ids are reserved for diagnostics). See "Cars without a VIN" below.
 - W0L (Opel/Vauxhall of the General Motors era) is not claimed: different architecture. A module forced onto a
   car it does not support never blames a gateway.
+
+## Cars without a VIN
+
+The 2008 Fiat 500 1.4 of the field log of 2026-12-21 answers OBD-II on CAN 29-bit from the engine only
+(18DAF110), and its service 09 lists PID 04 alone: `09 02` gives no VIN. The core then asks every OBD-II responder
+for its VIN by physical request (`UnitVinReader`): UDS `22 F190`, then KWP2000 `1A 90` (ISO 14230-3
+ReadEcuIdentification, option 0x90). The log does not show which of the two the car answers, so both are asked;
+the vehicle screen says where the VIN came from.
+
+When no unit gives a VIN, `StellantisBrandModule.likelyWithoutVin` claims a car on 29-bit CAN whose engine answers
+at 18DAF110. Engine address 10 is common on 29-bit cars of other makers too, so the session marks the brand
+`ASSUMED`, the scan note `NO_VIN_FCA_NOTE` says so, and the vehicle screen lets the user choose another module or
+none (`VehicleSession.chooseBrand`, `BY_USER`). With an assumed or user-chosen brand the session refuses unit fault
+clears and coding (`BRAND_NOT_CONFIRMED`): only reads reach a car whose maker is not confirmed.
+
+When nothing but the engine answers, `OLD_FCA_NOTE` explains the likely reason: on the Grande Punto / 500
+generation many units (airbag, instrument cluster, climate control, parking sensors) are on a low-speed B-CAN on
+pins 1 and 9 of the connector (forum sources and MultiECUScan adapter cables, not a Fiat document), which ordinary
+adapters do not reach, and they use KWP2000 on CAN, which this module does not read yet.
 
 ## Measurements when the exact model is unknown
 
@@ -107,7 +127,8 @@ Part numbers and serials are made up; DID layouts follow the bundled tables.
   WMIs cover Ram, Dodge and Chrysler).
 - PSA session 0xC0 measurements (e.g. PSA engine RPM D400) are not read: the gate passes only the extended
   session, and only for a stated reason (the row declares it, or the unit refused the read with 0x7F/0x7E).
-- Pre-2010 PSA/FCA cars using KWP2000 on CAN or K-line: not covered.
+- Pre-2010 PSA/FCA cars using KWP2000 on CAN or K-line: not covered beyond the VIN (`1A 90`). The FCA units of
+  that generation on the low-speed B-CAN (pins 1 and 9) are out of reach of ordinary adapters.
 - DTC descriptions are the generic SAE texts; manufacturer codes show the category and failure type only.
 
 ## Lancia

@@ -111,6 +111,21 @@ data class VehicleIdentification(
     val calibrationIds: List<String> = emptyList(),
     val cvns: List<String> = emptyList(),
     val ecuNames: List<String> = emptyList(),
+    /** CAN ids of the units that answered the OBD-II requests (7E8, 18DAF110...), when the bus shows them. */
+    val responders: List<Int> = emptyList(),
+    /**
+     * Where [vin] came from when service 09 02 had none: a unit read by physical request ([VinSource]). Null when
+     * the VIN came from service 09, or there is none.
+     */
+    val vinSource: VinSource? = null,
+)
+
+/** A VIN read from one unit with a manufacturer read service, because OBD-II service 09 02 gave none. */
+data class VinSource(
+    /** The id the unit answered from, e.g. 0x18DAF110. */
+    val responseId: Int,
+    /** The request that gave it, e.g. "22 F190" or "1A 90". */
+    val request: String,
 )
 
 /** A decodable standard PID. [bytes] is the expected data length after the PID echo. */

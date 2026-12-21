@@ -97,6 +97,52 @@ object StellantisScenarios {
         )
     }
 
+    /** Where the 2008 Fiat 500 of [fiat500of2008] keeps its VIN, besides service 09 (which has none). */
+    enum class VinOnUnit {
+        /** KWP2000 ReadEcuIdentification `1A 90`. */
+        KWP,
+
+        /** UDS ReadDataByIdentifier `22 F190`. */
+        UDS,
+
+        /** Nowhere this app asks. */
+        NONE,
+    }
+
+    /**
+     * 2008 Fiat 500 1.4 16V (100 hp), as the field log of 2026-12-21 shows it: OBD-II on CAN 29-bit 500k, one
+     * responder (the engine, 18DAF110), service 09 lists PID 04 only (`49 00 10 00 00 00`), so `09 02` has no VIN;
+     * the calibration id is "1037390745001000" (a Bosch software number). Where the unit keeps its VIN is not in
+     * the log: [vinOnUnit] chooses. Nothing else of the car answers on pins 6/14 with this app's FCA addresses.
+     */
+    fun fiat500of2008(
+        adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR,
+        vinOnUnit: VinOnUnit = VinOnUnit.KWP,
+        ignitionOn: Boolean = true,
+    ): SimScenario {
+        val vin = "ZFA31200000123456"
+        val vehicle = SimVehicleState(
+            ignitionOn = ignitionOn, engineRunning = false, fuelLevelPercent = 55.0, ambientC = 11.0,
+            restingBatteryVolts = 12.7, odometerKm = 131_000,
+        )
+        val signals = LiveSignals(vehicle, diesel = false)
+        val behaviors = buildList<EcuBehavior> {
+            add(ObdEngineEcu(signals, FuelType.PETROL, vin = null, calibrationIds = listOf("1037390745001000")))
+            when (vinOnUnit) {
+                VinOnUnit.KWP -> add(KwpIdentificationEcu(mapOf(KwpIdentificationEcu.VIN to vin.encodeToByteArray())))
+                VinOnUnit.UDS -> add(UdsEcu(dids = mapOf(0xF190 to vin.encodeToByteArray())))
+                VinOnUnit.NONE -> Unit
+            }
+        }
+        return SimScenario(
+            name = "Fiat 500 1.4 16V (2008)",
+            description = "CAN 29-bit 500k, engine only, no VIN in service 09",
+            protocol = BusProtocol.CAN_29_500, adapter = adapter,
+            ecus = listOf(ComposedEcu("Engine", 0x18DA10F1, 0x18DAF110, behaviors)),
+            vehicle = vehicle, signals = signals,
+        )
+    }
+
     /**
      * 2015 Lancia Ypsilon 1.2 (type 846), FCA architecture on CAN 29-bit 500k. The 846 shares the Fiat 500 and
      * Panda electrical platform, so its engine and body computer answer at the Fiat 500 addresses and DIDs:

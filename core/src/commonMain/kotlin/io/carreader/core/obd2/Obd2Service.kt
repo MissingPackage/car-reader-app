@@ -21,9 +21,13 @@ class Obd2Service(private val link: GatedDiagnosticLink) : Obd2Port {
 
     private suspend fun send(vararg bytes: Int): List<EcuResponse> =
         link.request(target, ByteArray(bytes.size) { bytes[it].toByte() })
+            .also { answers -> answers.forEach { r -> r.sourceId?.let(heard::add) } }
             .filter { !it.isNegative && it.payload.isNotEmpty() }
             // Engine ECU (lowest id, 7E8) first; unknown sources last.
             .sortedBy { it.sourceId ?: Int.MAX_VALUE }
+
+    /** Response ids heard since [identification] started. */
+    private val heard = LinkedHashSet<Int>()
 
     private fun EcuResponse.u8(i: Int): Int = payload[i].toInt() and 0xFF
 
@@ -127,6 +131,7 @@ class Obd2Service(private val link: GatedDiagnosticLink) : Obd2Port {
     // ---------------------------------------------------------------- service 09
 
     override suspend fun identification(): VehicleIdentification {
+        heard.clear()
         val supported = tolerant { readBitmaps(service = 0x09, frame = null) } ?: emptySet()
         // If 09 00 got no answer, still try each PID: some ECUs skip the bitmap.
         fun wanted(pid: Int) = supported.isEmpty() || pid in supported
@@ -136,11 +141,14 @@ class Obd2Service(private val link: GatedDiagnosticLink) : Obd2Port {
         val calIds = if (wanted(0x04)) tolerant { readItems(0x04, 16).map(::asciiText) } ?: emptyList() else emptyList()
         val cvns = if (wanted(0x06)) tolerant { readItems(0x06, 4).map(::hexText) } ?: emptyList() else emptyList()
         val names = if (wanted(0x0A)) tolerant { readItems(0x0A, 20).map(::asciiText) } ?: emptyList() else emptyList()
+        // The units that answer OBD-II: where a VIN missing from 09 02 can be asked for by physical request.
+        if (heard.isEmpty()) tolerant { send(0x01, 0x00) }
         return VehicleIdentification(
             vin = vin,
             calibrationIds = calIds.filter { it.isNotEmpty() },
             cvns = cvns,
             ecuNames = names.filter { it.isNotEmpty() },
+            responders = heard.sorted(),
         )
     }
 

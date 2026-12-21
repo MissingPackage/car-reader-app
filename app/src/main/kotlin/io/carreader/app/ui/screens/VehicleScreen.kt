@@ -23,6 +23,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,10 +41,15 @@ import io.carreader.app.ui.Screen
 import io.carreader.app.ui.UiState
 import io.carreader.app.ui.theme.LocalStatusColors
 import io.carreader.core.link.AdapterChip
+import io.carreader.core.session.BrandChoice
 import java.util.Locale
 
 @Composable
 fun VehicleScreen(state: UiState, vm: MainViewModel) {
+    var chooseBrand by rememberSaveable { mutableStateOf(false) }
+    if (chooseBrand) {
+        BrandChoiceDialog(vm.brandOptions, onChoose = { chooseBrand = false; vm.chooseBrand(it) }, onDismiss = { chooseBrand = false })
+    }
     ScreenScaffold(
         title = stringResource(R.string.vehicle_title),
         onBack = { vm.back() },
@@ -59,14 +70,35 @@ fun VehicleScreen(state: UiState, vm: MainViewModel) {
                     is Loadable.Ready -> {
                         val summary = s.value
                         val manufacturer = summary.context.manufacturer
+                        if (!summary.busFound) {
+                            NoBusBox(summary.batteryVoltage, onRetry = vm::loadSummary)
+                        }
                         InfoRow(stringResource(R.string.vehicle_vin), summary.identification.vin ?: stringResource(R.string.vehicle_vin_unknown))
+                        summary.identification.vinSource?.let { source ->
+                            InfoRow(
+                                stringResource(R.string.vehicle_vin_source),
+                                stringResource(R.string.vehicle_vin_source_value, source.responseId.toString(16).uppercase(), source.request),
+                            )
+                        }
                         InfoRow(
                             stringResource(R.string.vehicle_manufacturer),
                             manufacturer?.let { m -> listOfNotNull(m.brand, m.name.takeIf { it != m.brand }, m.country).joinToString(" · ") }
                                 ?: stringResource(R.string.value_unknown),
                         )
                         summary.context.modelYear?.let { InfoRow(stringResource(R.string.vehicle_model_year), it.toString()) }
-                        InfoRow(stringResource(R.string.vehicle_brand_module), summary.brand?.displayName ?: stringResource(R.string.vehicle_no_brand_module))
+                        val brandName = summary.brand?.displayName ?: stringResource(R.string.vehicle_no_brand_module)
+                        InfoRow(
+                            stringResource(R.string.vehicle_brand_module),
+                            when (summary.brandChoice) {
+                                BrandChoice.ASSUMED -> stringResource(R.string.vehicle_brand_assumed, brandName)
+                                BrandChoice.BY_USER -> stringResource(R.string.vehicle_brand_chosen, brandName)
+                                else -> brandName
+                            },
+                        )
+                        // Without a VIN the brand is a guess or nothing: the user may know better.
+                        if (summary.busFound && summary.identification.vin == null) {
+                            OutlinedButton(onClick = { chooseBrand = true }) { Text(stringResource(R.string.vehicle_choose_brand)) }
+                        }
                         InfoRow(
                             stringResource(R.string.vehicle_battery),
                             summary.batteryVoltage?.let { String.format(Locale.getDefault(), "%.1f V", it) } ?: stringResource(R.string.value_unknown),
@@ -115,6 +147,43 @@ fun VehicleScreen(state: UiState, vm: MainViewModel) {
             OutlinedButton(onClick = vm::disconnect, modifier = secondary) { Text(stringResource(R.string.action_disconnect)) }
         }
     }
+}
+
+/** No vehicle bus answered: what to do, and what the battery voltage says about the ignition. */
+@Composable
+private fun NoBusBox(voltage: Double?, onRetry: () -> Unit) {
+    val resting = voltage != null && voltage >= RESTING_VOLTAGE
+    val text = stringResource(R.string.vehicle_no_bus) + if (resting) {
+        "\n\n" + stringResource(R.string.vehicle_no_bus_resting, String.format(Locale.getDefault(), "%.1f", voltage))
+    } else {
+        ""
+    }
+    WarningBox(text)
+    OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+}
+
+/** A battery at rest reads about 12.6-12.8 V; with the ignition on, the units draw it below that. */
+private const val RESTING_VOLTAGE = 12.55
+
+@Composable
+private fun BrandChoiceDialog(options: List<Pair<String, String>>, onChoose: (String?) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.vehicle_choose_brand)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.vehicle_choose_brand_hint), style = MaterialTheme.typography.bodyMedium)
+                options.forEach { (id, name) ->
+                    TextButton(onClick = { onChoose(id) }, modifier = Modifier.fillMaxWidth()) { Text(name) }
+                }
+                TextButton(onClick = { onChoose(null) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.vehicle_no_brand_module))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

@@ -350,6 +350,24 @@ class MainViewModel(
         }
     }
 
+    /** The brand modules the user can choose from when the VIN does not tell the brand: id to name. */
+    val brandOptions: List<Pair<String, String>>
+        get() = session?.availableBrands?.map { it.id to it.displayName }.orEmpty()
+
+    /** Uses brand module [brandId] (null: none) for this car; what was read with the previous one is dropped. */
+    fun chooseBrand(brandId: String?) {
+        val s = session ?: return
+        scanJob?.cancel()
+        mileageJob?.cancel()
+        mileageRun++
+        viewModelScope.launch {
+            val result = load { withContext(io) { s.chooseBrand(brandId) } }
+            _state.update {
+                it.copy(summary = result, scan = ScanState(), mileage = MileageState(), ecuDetail = null, coding = null)
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- live data
 
     private fun openLiveData() {

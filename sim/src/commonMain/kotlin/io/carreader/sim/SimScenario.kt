@@ -39,6 +39,14 @@ data class SimAdapterProfile(
      * about 50 ms. Null for an adapter that prints frames as they arrive.
      */
     val heldReplyLatencyMs: Long? = null,
+    /**
+     * How long the automatic protocol search (`ATSP0`) takes before the adapter prints `UNABLE TO CONNECT` when no
+     * bus answers. Null: at once. The ELM327 v1.5 clone of the Fiat 500 log (2026-12-21) took about 5.3 s, because
+     * its search walks every protocol, the slow 5-baud K-line initialisations included.
+     */
+    val failedSearchMs: Long? = null,
+    /** How long a successful automatic search takes before the first answer (the same clone: about 0.6 s). */
+    val searchMs: Long? = null,
 ) {
     companion object {
         /** The app's own simulator identity: classified as SIMULATOR (certified) by the driver. */
@@ -71,6 +79,18 @@ data class SimAdapterProfile(
             at1 = null,
             unsupported = setOf("AT@1", "AT@2", "ATAT", "ATCRA", "ATCP", "ATPP", "ATCSM", "ATKW"),
             waitsForPending = false,
+        )
+
+        /**
+         * The ELM327 v1.5 clone of the Fiat 500 log (2026-12-21): `AT@1` answers "OBDII to RS232 Interpreter",
+         * `ATCP` works, no ST commands; a failed automatic search takes about 5.3 s and a successful one 0.6 s.
+         */
+        val CLONE_V15_FIELD = SimAdapterProfile(
+            ati = "ELM327 v1.5",
+            at1 = "OBDII to RS232 Interpreter",
+            waitsForPending = false,
+            failedSearchMs = 5_300,
+            searchMs = 600,
         )
 
         /** A "v2.1" clone: no ST commands, otherwise the usual AT set. */

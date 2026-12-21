@@ -142,6 +142,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         lock.withLock {
             open = false
             output.clear()
+            searchTail.clear()
             input.clear()
         }
     }
@@ -166,6 +167,20 @@ class SimTransport(val scenario: SimScenario) : Transport {
     }
 
     override suspend fun read(timeoutMs: Long): ByteArray {
+        val searchWait = lock.withLock {
+            if (!open) throw TransportException("Simulator not connected")
+            if (output.isEmpty() && searchTail.isNotEmpty()) minOf(searchTailMs, timeoutMs).also { searchTailMs -= it } else -1L
+        }
+        if (searchWait >= 0) {
+            // The rest of a reply that follows a protocol search: printed when the search ends.
+            delay(searchWait)
+            lock.withLock {
+                if (searchTailMs > 0) return ByteArray(0)
+                val out = searchTail.toString().encodeToByteArray()
+                searchTail.clear()
+                return out
+            }
+        }
         val hold = lock.withLock {
             if (!open) throw TransportException("Simulator not connected")
             when {
@@ -219,7 +234,32 @@ class SimTransport(val scenario: SimScenario) : Transport {
         if (!monitoring) output.append(eol).append('>')
         val latency = scenario.adapter.heldReplyLatencyMs
         if (latency != null && !cmd.startsWith("AT") && !cmd.startsWith("ST") && isHex(cmd)) heldMs = timeout * 4L + latency
+        if (searchHoldMs > 0) {
+            // `SEARCHING...` comes at once, the rest when the search has ended.
+            val marker = "SEARCHING...$eol"
+            val at = output.indexOf(marker, before)
+            if (at >= 0) {
+                val end = at + marker.length
+                searchTail.append(output.substring(end))
+                output.setLength(end)
+                searchTailMs = searchHoldMs
+            }
+            searchHoldMs = 0
+        }
     }
+
+    /** What the adapter prints when the running protocol search ends, and in how many ms. */
+    private val searchTail = StringBuilder()
+    private var searchTailMs = 0L
+
+    /** Time the automatic search of the last request took ([SimAdapterProfile.failedSearchMs], [SimAdapterProfile.searchMs]). */
+    private var searchHoldMs = 0L
+
+    /** Automatic protocol searches run so far, and how many found no bus. */
+    var searches = 0
+        private set
+    var failedSearches = 0
+        private set
 
     /** What is left of the hold on the current reply, in ms ([SimAdapterProfile.heldReplyLatencyMs]). */
     private var heldMs = 0L
@@ -518,7 +558,13 @@ class SimTransport(val scenario: SimScenario) : Transport {
             if (autoProtocol && selected == null) {
                 if (header11 != 0x7DF) searchesWithUnitHeader++
                 prefix += "SEARCHING..."
-                if (!vehicle.ignitionOn) return prefix + "UNABLE TO CONNECT"
+                searches++
+                if (!vehicle.ignitionOn) {
+                    failedSearches++
+                    searchHoldMs = scenario.adapter.failedSearchMs ?: 0L
+                    return prefix + "UNABLE TO CONNECT"
+                }
+                searchHoldMs = scenario.adapter.searchMs ?: 0L
                 active = scenario.protocol
             } else {
                 val wanted = selected ?: scenario.protocol

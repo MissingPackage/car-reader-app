@@ -56,6 +56,11 @@ diagnostics log from a real car answers the open questions; the ones that matter
 - Stellantis: what the listen on pins 6/14 found (quiet behind a gateway, or traffic), which platform was chosen,
   and whether the PSA units answer the ISO F1xx identification DIDs. On a PSA electric car, whether the D49C
   totals of the electric units ever differ from the engine unit's.
+- A car whose service 09 gives no VIN (the 2008 Fiat 500 of 2026-12-21): which request the engine answers with
+  its VIN, `22 F190` or `1A 90` (the log shows "VIN read with ... from ..."), or neither. If neither, the vehicle
+  screen says the brand was assumed and the log has "no VIN: brand module ... assumed from the bus".
+- Connecting before the ignition is on: the vehicle screen says so with one search (about 5 s on a clone), and
+  "Try again" after turning the key finds the bus.
 - Any adapter: after the car's ignition is cycled with the app connected, that the log shows the restart being
   noticed and the adapter set up again before the next request.
 - Toyota: that the tire pressure monitor at 750/2A answers with the adapter in use; whether older units answer

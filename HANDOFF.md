@@ -15,6 +15,8 @@ airbag crash counters; last oil service and inspection reset. Simulator only. No
 of service resets, whether an airbag fired, the meaning of VW extended-data records.
 **0.2.1 (2026-12-21)** is the build with PRs 2, 3 and 4 merged: 0.1.9, the vehicle history and the long coding
 together, for the next field test.
+**0.2.2 (2026-12-21)** answers the log of a 2008 Fiat 500 1.4 (app 0.1.5, an ELM327 v1.5 clone and the Carista
+EVO): see "Field test 2" below.
 **Gap:** two real logs so far, from an old build; the rest is verified on the simulator and a timing model, both
 written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
 
@@ -27,6 +29,21 @@ requests longer than one CAN frame with `STPX` on STN adapters and refuses them 
 unit's screen, `CodingScreen`, backups in `files/coding-backups.txt`. Simulator only; the named settings are
 REPORTED, none TESTED. Seat-belt reminder and logo are not in the catalog (no per-part source; the logo is an
 adaptation). Enyaq (MEB) will refuse: SFD.
+
+## Field test 2 (log of 2026-12-21, app 0.1.5): Fiat 500 1.4 of 2008
+- One responder, the engine at 18DAF110 on CAN 29-bit; service 09 lists PID 04 only, so no VIN, no brand, no
+  module: only OBD-II. 0.2.1 did the same (replayed on the simulator, `StellantisScenarios.fiat500of2008`).
+  Now the core asks each OBD-II responder for its VIN with `22 F190` and `1A 90` (`UnitVinReader`); without a VIN
+  the Stellantis module claims a 29-bit car with the engine at 10 as an assumption (`likelyWithoutVin`,
+  `BrandChoice.ASSUMED`), the user can choose another module on the vehicle screen, and an unconfirmed brand gets
+  reads only (docs/STELLANTIS.md, "Cars without a VIN").
+- The clone was connected with the ignition off (battery 12.7 V, then 12.0 V once the key was turned): every OBD-II
+  request of the identification ran its own automatic search, 5.3 s each on that clone, about 27 s in all. Now
+  identify runs one search (`DiagnosticLink.searchProtocol`) and, with no bus, asks nothing else and shows "turn
+  the ignition on" with "Try again"; the battery voltage at rest is named as the likely sign. The search found
+  later updates the protocol shown and drops the connection's no-bus note. The simulator times the clone's
+  searches (`SimAdapterProfile.CLONE_V15_FIELD`).
+- Open: which VIN request the car answers; reading the KWP2000-era Fiat units (fault memory, identification).
 
 ## Field test 1 (logs of 2026-12-20, app 0.1.5)
 - Q5, only 6 of the units found and no mileage: the Carista holds every reply until its `ATST` wait has ended and

@@ -16,6 +16,8 @@ object StellantisMessages : MessageSet() {
         message("note_stla_gateway_silent", StellantisBrandModule.GATEWAY_SILENT_NOTE)
         message("note_stla_no_can", StellantisBrandModule.NO_CAN_NOTE)
         message("note_stla_no_vin", StellantisBrandModule.NO_VIN_NOTE)
+        message("note_stla_no_vin_fca", StellantisBrandModule.NO_VIN_FCA_NOTE)
+        message("note_stla_old_fca", StellantisBrandModule.OLD_FCA_NOTE)
         message("note_stla_not_listened", StellantisBrandModule.NOT_LISTENED_NOTE)
         message("note_stla_production_bus", StellantisBrandModule.PRODUCTION_BUS_NOTE)
         message("note_stla_unknown_units", StellantisBrandModule.UNKNOWN_UNITS_NOTE)
