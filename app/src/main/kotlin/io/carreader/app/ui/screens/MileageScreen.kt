@@ -77,6 +77,9 @@ fun MileageScreen(state: UiState, vm: MainViewModel) {
             }
             m.error?.let { ErrorText(stringResource(R.string.mileage_failed, CoreText.message(it)), onRetry = vm::startMileageCheck) }
             m.check?.let { VerdictCard(it) }
+            if (m.check != null || m.history.history != null) {
+                HistorySection(m, enabled = !m.running && !m.history.running && !state.connectionLost, onRead = vm::startHistory)
+            }
             MileageBody(m)
         }
     }
@@ -244,7 +247,7 @@ private fun CounterRow(r: CounterReading, check: MileageCheck?, primary: Boolean
                 color = if (counted) MaterialTheme.colorScheme.onSurfaceVariant else status.warn,
             )
         }
-        Text(r.source.label + " · " + r.source.provenance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(CoreText.message(r.source.label) + " · " + r.source.provenance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -111,6 +111,29 @@ interface UdsClient {
      */
     suspend fun writeDataByIdentifier(target: EcuAddress, did: Int, data: ByteArray): Unit = throw NegativeResponseException(0x2E, 0x11)
 
+    /**
+     * 0x19 0x03 reportDTCSnapshotIdentification: every (3-byte DTC, snapshot record number) pair the unit holds.
+     * Clients that cannot send it refuse it as "sub-function not supported".
+     */
+    suspend fun readDtcSnapshotIdentification(target: EcuAddress): List<Pair<Int, Int>> =
+        throw NegativeResponseException(0x19, 0x12)
+
+    /**
+     * 0x19 0x04 reportDTCSnapshotRecordByDTCNumber for the 3-byte [dtc]; [record] 0xFF asks for every record.
+     * Returns the positive response after `59 04`: the DTC, its status byte, then the records as the unit sent them
+     * (parsed by [io.carreader.core.history.SnapshotParser], which needs the length of each data identifier).
+     */
+    suspend fun readDtcSnapshotRecords(target: EcuAddress, dtc: Int, record: Int = 0xFF): ByteArray =
+        throw NegativeResponseException(0x19, 0x12)
+
+    /**
+     * 0x19 0x06 reportDTCExtDataRecordByDTCNumber for the 3-byte [dtc]; [record] 0xFF asks for every record.
+     * Returns the positive response after `59 06`: the DTC, its status byte, then (record number, data)* whose
+     * lengths only the maker's description gives.
+     */
+    suspend fun readDtcExtendedData(target: EcuAddress, dtc: Int, record: Int = 0xFF): ByteArray =
+        throw NegativeResponseException(0x19, 0x12)
+
     /** 0x14 with group 0xFFFFFF (all). Must run inside WriteGuard.execute. */
     suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int = 0xFFFFFF)
 }

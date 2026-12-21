@@ -86,6 +86,39 @@ class DefaultUdsClient(
         return parseDtcRecords(response)
     }
 
+    override suspend fun readDtcSnapshotIdentification(target: EcuAddress): List<Pair<Int, Int>> {
+        val response = exchange(target, byteArrayOf(SID_READ_DTC.toByte(), REPORT_SNAPSHOT_IDENTIFICATION.toByte()))
+        expectEcho(response, 1, REPORT_SNAPSHOT_IDENTIFICATION, "ReadDTCInformation sub-function")
+        val out = ArrayList<Pair<Int, Int>>()
+        var i = 2
+        while (i + 4 <= response.size) {
+            out += ((response.u8(i) shl 16) or (response.u8(i + 1) shl 8) or response.u8(i + 2)) to response.u8(i + 3)
+            i += 4
+        }
+        return out
+    }
+
+    override suspend fun readDtcSnapshotRecords(target: EcuAddress, dtc: Int, record: Int): ByteArray =
+        readByDtcNumber(target, REPORT_SNAPSHOT_BY_DTC, dtc, record)
+
+    override suspend fun readDtcExtendedData(target: EcuAddress, dtc: Int, record: Int): ByteArray =
+        readByDtcNumber(target, REPORT_EXTENDED_DATA_BY_DTC, dtc, record)
+
+    /** `19 <sub> <DTC> <record>`; the answer must echo the sub-function and the DTC. Returns what follows `59 <sub>`. */
+    private suspend fun readByDtcNumber(target: EcuAddress, sub: Int, dtc: Int, record: Int): ByteArray {
+        val request = byteArrayOf(
+            SID_READ_DTC.toByte(), sub.toByte(), (dtc shr 16).toByte(), (dtc shr 8).toByte(), dtc.toByte(), record.toByte(),
+        )
+        val response = exchange(target, request)
+        expectEcho(response, 1, sub, "ReadDTCInformation sub-function")
+        if (response.size < 6) throw UdsProtocolException("ReadDTCInformation ${sub.toString(16)} response too short: ${response.toHex()}")
+        val echoed = (response.u8(2) shl 16) or (response.u8(3) shl 8) or response.u8(4)
+        if (echoed != (dtc and 0xFFFFFF)) {
+            throw UdsProtocolException("Response echoes DTC ${echoed.toString(16)}, expected ${dtc.toString(16)}")
+        }
+        return response.copyOfRange(2, response.size)
+    }
+
     override suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> {
         var refused: NegativeResponseException? = null
         // 0x00: identified 2-byte codes with status, the standard request; 0x02 is what some makers answer instead.
@@ -176,6 +209,9 @@ class DefaultUdsClient(
         const val SID_WRITE_DID = 0x2E
         const val SID_TESTER_PRESENT = 0x3E
         const val REPORT_DTC_BY_STATUS_MASK = 0x02
+        const val REPORT_SNAPSHOT_IDENTIFICATION = 0x03
+        const val REPORT_SNAPSHOT_BY_DTC = 0x04
+        const val REPORT_EXTENDED_DATA_BY_DTC = 0x06
         private val KWP_STATUS_REQUESTS = listOf(0x00, 0x02)
         private const val NEGATIVE_RESPONSE = 0x7F
         private const val POSITIVE_OFFSET = 0x40

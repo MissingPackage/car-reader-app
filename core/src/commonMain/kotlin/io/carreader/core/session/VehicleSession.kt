@@ -7,6 +7,7 @@ import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.coding.CodingBackup
 import io.carreader.core.coding.CodingSnapshot
+import io.carreader.core.history.VehicleHistory
 import io.carreader.core.link.AdapterInfo
 import io.carreader.core.link.BusProtocol
 import io.carreader.core.mileage.CounterReading
@@ -101,4 +102,12 @@ interface VehicleSession {
 
     /** Guarded. Puts [backup] back, with the same protections as [writeCoding] (the coding replaced is saved too). */
     suspend fun restoreCoding(snapshot: CodingSnapshot, backup: CodingBackup): ByteArray = throw UnsupportedOperationException()
+
+    // Vehicle history (read only)
+    /**
+     * Reads the car's past: the stored records (mileage, date) of every fault in [reports] (a module scan), the
+     * brand's crash counters and service resets, and the dated mileages in order. [currentKm] is today's mileage
+     * from a confirmed value (the mileage check's reference), used to find the mileage in the stored records.
+     */
+    suspend fun readHistory(reports: List<EcuReport>, currentKm: Double?): VehicleHistory = VehicleHistory.EMPTY
 }

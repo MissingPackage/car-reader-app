@@ -5,6 +5,7 @@ import io.carreader.core.coding.LongCodingProtocol
 import io.carreader.core.link.BusActivity
 import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
+import io.carreader.core.history.HistoryCatalog
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.LiveValue
@@ -111,10 +112,16 @@ enum class DataFit {
 
     /** The row applies to, or is verified for, some model years only, and this car's model year is not known. */
     YEAR_UNKNOWN,
+
+    /**
+     * No table describes the value: its place and scaling were found on this car by measurement, the same
+     * identifier read live giving what the car shows now (see [io.carreader.core.history.FieldIdentifier]).
+     */
+    MEASURED,
     ;
 
     /** The row can be shown as a value of this car without a caveat. */
-    val verified: Boolean get() = this == MATCHED || this == COMMON
+    val verified: Boolean get() = this == MATCHED || this == COMMON || this == MEASURED
 }
 
 /** Result of interrogating one ECU. */
@@ -217,6 +224,9 @@ interface BrandModule {
 
     /** How this brand reads and writes the long coding of its units; null when it does not. */
     val longCoding: LongCodingProtocol? get() = null
+
+    /** What this brand can read about the car's past (crash counters, service resets); null when it knows nothing. */
+    val historyCatalog: HistoryCatalog? get() = null
 }
 
 /** Holds every brand module; the session asks it which one fits the connected car. */

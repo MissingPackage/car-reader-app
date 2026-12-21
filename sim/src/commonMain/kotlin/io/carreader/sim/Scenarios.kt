@@ -388,7 +388,7 @@ object Scenarios {
      * coding needs: the ASAM/ODX data set name (F19E, [dataSet]) and the coding fingerprint (F1A5: workshop code
      * 00 01 2F, importer 4C, device 00 1A, as VW tools write it; invented).
      */
-    private fun vagIds(
+    internal fun vagIds(
         partNumber: String,
         software: String,
         hardware: String,

@@ -9,6 +9,12 @@ those fixes (no critical finding; driver state, the record of a clear, the milea
 the mileage rules alone. The fixes to the third review have not been reviewed again.
 **0.1.9 (2026-12-21)** answers the first field test: an Audi Q5 2020 and a Skoda Enyaq 2026 behind a Carista EVO
 (STN1151 over BLE), both with app 0.1.5 (see "Field test 1" below).
+**0.1.10 (2026-12-21)** adds the read-only vehicle history for the VW group (docs/HISTORY.md): fault records with
+the mileage and date found by measurement, fed to the mileage check as event stamps and put on a mileage timeline;
+airbag crash counters; last oil service and inspection reset. Simulator only. Not public, so not done: the number
+of service resets, whether an airbag fired, the meaning of VW extended-data records.
+**0.2.1 (2026-12-21)** is the build with PRs 2, 3 and 4 merged: 0.1.9, the vehicle history and the long coding
+together, for the next field test.
 **Gap:** two real logs so far, from an old build; the rest is verified on the simulator and a timing model, both
 written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
 
@@ -105,6 +111,8 @@ adaptation). Enyaq (MEB) will refuse: SFD.
 - Cluster (dashboard) and ABS/airbag addresses for PSA and FCA: no public source yet.
 
 ## Next (in order)
+0. Vehicle history (0.1.10): a real VW log with stored faults, compared with a VCDS/ODIS auto-scan of the same
+   car, to confirm the snapshot identifiers and the measurement; then the same catalog for other brands.
 1. A new log from the Q5 and the Enyaq with 0.1.9: units found by the search (their F197 names tell which VW
    address they are), MEB unit answers, the clear in the extended session. BLE GATT layout of the Carista is in the
    field logs (UART service 18F0, notify 2AF0, write 2AF1).

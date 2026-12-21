@@ -85,12 +85,15 @@ value of the same car. Anything less is shown as a difference, with what was not
 
 ## Status
 
-Version 0.2.0: phase 1 (standard OBD-II), phase 2 (read only) for the Volkswagen group, the Stellantis group
+Version 0.2.1: phase 1 (standard OBD-II), phase 2 (read only) for the Volkswagen group, the Stellantis group
 ([docs/STELLANTIS.md](docs/STELLANTIS.md)), Toyota / Lexus and Ford ([docs/TOYOTA_FORD.md](docs/TOYOTA_FORD.md)),
-Mercedes-Benz and smart ([docs/MERCEDES_SMART.md](docs/MERCEDES_SMART.md)), and a read-only mileage check that
-compares the dashboard with the other control units. 0.1.8 is the answer to an adversarial review of
-0.1.3 to 0.1.7. 0.2.0 starts phase 3 with the long coding of VW group units
-([docs/LONG_CODING.md](docs/LONG_CODING.md)). Nothing has been run on a real adapter or a real car yet. See
+Mercedes-Benz and smart ([docs/MERCEDES_SMART.md](docs/MERCEDES_SMART.md)), a read-only mileage check that
+compares the dashboard with the other control units, and for the VW group a vehicle history (mileage and date
+stored with fault codes, airbag crash counters, last service reset: [docs/HISTORY.md](docs/HISTORY.md)). 0.1.8 is
+the answer to an adversarial review of 0.1.3 to 0.1.7. 0.1.9 fixes what the first field test on real cars found.
+0.2.0 starts phase 3 with the long coding of VW group units ([docs/LONG_CODING.md](docs/LONG_CODING.md)); 0.2.1
+brings the vehicle history and the long coding together in one build. Coding writes have not been tried on a real
+car yet. See
 [docs/TESTING.md](docs/TESTING.md) for what is covered and how to field-test, and
 [docs/screenshots](docs/screenshots) for the screens.
 

@@ -553,7 +553,7 @@
     <string name="mileage_status_not_recorded">Non registrato</string>
     <string name="mileage_status_out_of_range">Fuori dall\'intervallo leggibile</string>
     <string name="mileage_status_unknown_unit">Unità di misura non riconosciuta</string>
-    <string name="mileage_note_snapshot">I chilometri salvati insieme ai codici di errore non vengono letti: il formato del gruppo VW non è pubblico.</string>
+    <string name="mileage_note_snapshot">I chilometri salvati insieme ai codici di errore vengono letti dallo storico del veicolo: il formato del gruppo VW non è pubblico, quindi la loro posizione viene trovata misurando sull\'auto.</string>
     <string name="mileage_note_units">Non si conosce un identificatore pubblico per i chilometri in airbag, gateway, porte o comfort.</string>
     <string name="mileage_obd_module">OBD-II standard (%1$s)</string>
     <plurals name="mileage_verdict_consistent_body">
@@ -678,8 +678,8 @@
     <string name="mileage_fit_unverified">Letto con una riga di tabella non verificata per questa auto.</string>
     <string name="mileage_fit_not_counted">Letto con una riga di tabella non verificata per questa auto, e nessun altro valore conferma come viene decodificato: non viene contato come prova.</string>
     <string name="mileage_fit_confirmed">Letto con una riga di tabella non verificata per questa auto; un altro valore dell\'auto conferma come viene decodificato.</string>
-    <string name="mileage_limit_no_dashboard">Più di una centralina non coincide, ma il quadro strumenti non ha dato un chilometraggio con cui confrontarle, quindi non viene segnalato come contachilometri scalato.</string>
-    <string name="mileage_limit_unverified">Alcuni valori sono stati letti con righe di tabella non verificate per questa auto, e nessun altro valore dell\'auto conferma come vengono decodificati. Sono mostrati, ma non vengono contati come prova per questo risultato.</string>
+    <string name="mileage_limit_no_dashboard">Più di una centralina non coincide, ma il quadro strumenti non ha dato i chilometri con cui confrontarle, quindi non viene segnalato come contachilometri scalato.</string>
+    <string name="mileage_limit_unverified">Alcuni valori sono stati letti con righe di tabella non verificate per questa auto, e nessun altro valore dell\'auto conferma come vanno decodificati. Sono mostrati, ma non contano come prova per questo risultato.</string>
     <string name="about_tables_title">Tabelle dei segnali in questa versione</string>
     <string name="about_table_row">%1$s, commit %2$s</string>
 
@@ -752,4 +752,73 @@
     <string name="coding_vag_profile_a3">Virtual cockpit Audi A3 8V (FPK prima gen.)</string>
     <string name="coding_vag_profile_gen1">Virtual cockpit Audi di prima generazione (TT 8S, A4 B9, A5 F5, Q5 FY, Q7 4M, Q2)</string>
     <string name="coding_vag_locked">La centralina ha rifiutato la codifica: accesso negato. Sulle auto MQB-evo e MEB dal 2020 (Golf 8, Octavia IV, A3 8Y, ID., Enyaq...) la protezione SFD di VW blocca la codifica finché non viene sbloccata online, cosa che questa app non fa. La codifica non è cambiata. Risposta: %1$s</string>
+    <!-- Storico del veicolo -->
+    <string name="history_title">Storico del veicolo</string>
+    <string name="history_intro">Legge ciò che le centraline hanno salvato con ogni errore (chilometri e data), gli urti contati dalla centralina airbag e gli ultimi azzeramenti del service, e mette in ordine di data i chilometri registrati. Se i chilometri scendono col passare del tempo, il contachilometri potrebbe essere stato scalato. Solo lettura.</string>
+    <string name="history_action">Leggi lo storico</string>
+    <string name="history_action_again">Rileggi lo storico</string>
+    <string name="history_reading">Lettura dei dati salvati…</string>
+    <string name="history_failed">Non è stato possibile leggere lo storico: %1$s</string>
+    <string name="history_needs_check">Disponibile a controllo dei chilometri finito: i dati salvati vengono confrontati con i suoi chilometri.</string>
+    <string name="history_notes_title">Note sullo storico</string>
+    <string name="history_timeline_title">Chilometri nel tempo</string>
+    <string name="history_timeline_empty">Non è stato trovato nessun dato salvato con sia i chilometri sia la data.</string>
+    <plurals name="history_timeline_ok">
+        <item quantity="one">%1$d dato con data: i chilometri non scendono mai col passare del tempo.</item>
+        <item quantity="many">%1$d dati con data: i chilometri non scendono mai col passare del tempo.</item>
+        <item quantity="other">%1$d dati con data: i chilometri non scendono mai col passare del tempo.</item>
+    </plurals>
+    <plurals name="history_timeline_ignored">
+        <item quantity="one">%1$d dato ha una data che l\'orologio dell\'auto non può aver avuto (dopo oggi, o prima che l\'auto fosse costruita): non usato.</item>
+        <item quantity="many">%1$d dati hanno una data che l\'orologio dell\'auto non può aver avuto (dopo oggi, o prima che l\'auto fosse costruita): non usati.</item>
+        <item quantity="other">%1$d dati hanno una data che l\'orologio dell\'auto non può aver avuto (dopo oggi, o prima che l\'auto fosse costruita): non usati.</item>
+    </plurals>
+    <string name="history_decrease_title">I chilometri sono scesi</string>
+    <string name="history_decrease_body">Il %1$s, %2$s ha salvato %3$s: %4$s in meno dei %5$s salvati il %6$s da %7$s. I chilometri di un\'auto non possono scendere: nel frattempo il contachilometri potrebbe essere stato scalato.</string>
+    <string name="history_point_unverified">Letto con una riga di tabella non verificata per questa auto: mostrato, non usato come prova.</string>
+    <string name="history_event_fault">%1$s, errore %2$s (dato %3$d)</string>
+    <string name="history_event_service">%1$s, azzeramento %2$s</string>
+    <string name="history_event_today">Oggi</string>
+    <string name="history_faults_title">Errori e dati salvati</string>
+    <string name="history_no_faults">Nessuna centralina ha errori in memoria: non ci sono dati salvati da leggere.</string>
+    <string name="history_occurrence">Dato %1$d: %2$s, %3$s</string>
+    <string name="history_occurrence_raw">Dato %1$d, grezzo: %2$s</string>
+    <string name="history_km_unknown">chilometri non trovati</string>
+    <string name="history_date_unknown">data non trovata</string>
+    <string name="history_extended">Dati estesi, come salvati (formato non pubblico): %1$s</string>
+    <string name="history_unparsed">Non suddiviso: %1$s</string>
+    <string name="history_crash_title">Airbag: urti contati</string>
+    <string name="history_crash_none">La centralina airbag non ha contato nessun urto.</string>
+    <plurals name="history_crash_some">
+        <item quantity="one">La centralina airbag ha contato %1$d urto.</item>
+        <item quantity="many">La centralina airbag ha contato %1$d urti.</item>
+        <item quantity="other">La centralina airbag ha contato %1$d urti.</item>
+    </plurals>
+    <string name="history_crash_unavailable">La centralina airbag non dà i suoi contatori degli urti.</string>
+    <string name="history_crash_unit_absent">La centralina airbag non ha risposto.</string>
+    <string name="history_crash_zone">%1$s: %2$s</string>
+    <string name="history_crash_hint">Un urto contato è un impatto rilevato dalla centralina, non per forza un airbag esploso. I chilometri e la data di un urto si vedono solo come errore della centralina airbag, con i suoi dati salvati.</string>
+    <string name="history_zone_front">Frontale</string>
+    <string name="history_zone_driver">Lato guida</string>
+    <string name="history_zone_passenger">Lato passeggero</string>
+    <string name="history_zone_rear">Posteriore</string>
+    <string name="history_zone_rollover">Ribaltamento</string>
+    <string name="history_value_unavailable">non disponibile</string>
+    <string name="history_service_title">Azzeramenti del service</string>
+    <string name="history_service_oil">Service cambio olio</string>
+    <string name="history_service_inspection">Service ispezione</string>
+    <string name="history_service_since">%1$s e %2$s giorni dall\'ultimo azzeramento</string>
+    <string name="history_service_at">Azzerato a circa %1$s, il %2$s</string>
+    <string name="history_service_implausible">I valori letti non sono compatibili con questa auto (più chilometri dall\'azzeramento che in tutta la sua vita, o un numero di giorni impossibile): non usati.</string>
+    <string name="history_service_unavailable">Non disponibile su questa auto.</string>
+    <string name="history_no_snapshot">La centralina non ha dati salvati per questo errore</string>
+    <string name="history_snapshot_refused">La centralina non ha dato i dati salvati di questo errore: %1$s</string>
+    <string name="history_snapshot_partial">Una parte dei dati salvati non si è potuta suddividere: non si conosce la lunghezza dell\'identificatore %1$s</string>
+    <string name="history_fault_stamp">Errore %1$s, dato salvato %2$s</string>
+    <string name="history_measured_note">I chilometri e la data salvati con gli errori vengono trovati misurando: lo stesso identificatore, letto dal vivo dalla centralina, deve dare i chilometri o la data di oggi. Dove nessuno lo fa, i dati salvati sono mostrati come byte grezzi.</string>
+    <string name="history_no_current_km">Non è stato letto un chilometraggio del cruscotto confermato, quindi non si sono potuti trovare i chilometri salvati con gli errori.</string>
+    <string name="history_no_scan">Non è stata trovata nessuna centralina con memoria degli errori: prima fare la scansione delle centraline.</string>
+    <string name="history_note_vag_service_count">Il quadro strumenti tiene solo l\'ultimo azzeramento di ogni service: quante volte è stato azzerato non è salvato in un punto leggibile.</string>
+    <string name="history_note_vag_deployment">La centralina airbag conta gli urti che ha rilevato; se un airbag è esploso, e i chilometri e la data di un urto, si vedono solo come errore della centralina airbag con i suoi dati salvati.</string>
+    <string name="connect_demo_q5_history">Demo: Audi Q5, km scalati visti negli errori memorizzati</string>
 </resources>

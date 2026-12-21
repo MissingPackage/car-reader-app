@@ -1,6 +1,8 @@
 package io.carreader.app.transport
 
+import io.carreader.core.history.CalendarDate
 import io.carreader.core.transport.Transport
+import io.carreader.sim.HistoryScenarios
 import io.carreader.sim.MercedesSmartScenarios
 import io.carreader.sim.Scenarios
 import io.carreader.sim.SimAdapterProfile
@@ -29,5 +31,9 @@ object DemoTransports {
         DemoCar.SMART_FORTWO -> SimTransport(MercedesSmartScenarios.smartFortwo453())
         // An older Fiesta behind a simulated OBDLink MX+: the cluster and BCM are read on MS-CAN.
         DemoCar.FORD_FIESTA_MS_CAN -> SimTransport(ToyotaFordScenarios.fordFiestaMsCan(SimAdapterProfile.SIMULATOR_MS_CAN))
+        // The units' live date identifier follows the phone's clock, so the history finds it by measurement.
+        DemoCar.Q5_HISTORY -> SimTransport(
+            HistoryScenarios.rolledBackQ5(today = CalendarDate.ofEpochMillis(System.currentTimeMillis())),
+        )
     }
 }
