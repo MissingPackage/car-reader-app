@@ -43,6 +43,17 @@ class StellantisBrandModule(
     }
 
     /**
+     * A car with no readable VIN whose OBD-II answers on 29-bit CAN from the engine at 18DAF110: the FCA scheme
+     * (European Fiat, Alfa Romeo, Lancia, Jeep). The 2008 Fiat 500 of the field log of 2026-12-21 is such a car.
+     * Address 10 for the engine is common on 29-bit cars, so this is a likelihood, which the session reports as an
+     * assumption the user can change; it is safe to act on because every FCA 29-bit request id is in the range
+     * ISO 15765 reserves for diagnostics, and an assumed brand gets reads only.
+     */
+    override fun likelyWithoutVin(vehicle: VehicleContext): Boolean =
+        vehicle.vin == null && vehicle.canBus && vehicle.extendedCan &&
+            FcaPlatform.ENGINE_29.address.responseId in vehicle.obdResponders
+
+    /**
      * Which platform's request ids are sent to this car. Two kinds of id need different care:
      * - FCA 29-bit ids (18DA..F1) are in the identifier range ISO 15765 reserves for diagnostics: safe on any bus;
      * - PSA ids (6A8, 752...) and the North American FCA 11-bit body ids are ordinary 11-bit identifiers. On a
@@ -100,7 +111,13 @@ class StellantisBrandModule(
     override fun scanNotes(vehicle: VehicleContext, reports: List<EcuReport>): List<String> {
         if (!vehicle.canBus) return listOf(NO_CAN_NOTE)
         // Forced onto a car of another group: silence says nothing about a Stellantis gateway.
-        if (vehicle.vin == null) return listOf(NO_VIN_NOTE)
+        if (vehicle.vin == null) {
+            if (!vehicle.extendedCan) return listOf(NO_VIN_NOTE)
+            // FCA 29-bit units were asked (see [likelyWithoutVin]).
+            val open = FcaPlatform.openUnits
+            val brandUnitAnswered = reports.any { it.present && it.ecu.address.requestId !in open }
+            return listOf(NO_VIN_FCA_NOTE) + if (brandUnitAnswered) emptyList() else listOf(OLD_FCA_NOTE)
+        }
         if (!supports(vehicle)) return emptyList()
         val choice = choosePlatforms(vehicle)
         val open = choice.platforms.flatMap { it.openUnits }.toSet()
@@ -158,6 +175,16 @@ class StellantisBrandModule(
 
         const val NO_VIN_NOTE = "The VIN could not be read, so the app cannot tell which Stellantis platform this " +
             "car uses and did not probe its control units. Standard OBD-II data is still available."
+
+        const val NO_VIN_FCA_NOTE = "The VIN could not be read. The car answers on 29-bit CAN like Fiat, Alfa " +
+            "Romeo, Lancia and Jeep models of the FCA architecture, so their control units were asked; this is an " +
+            "assumption, and the brand can be changed on the vehicle screen. Only reads are done."
+
+        const val OLD_FCA_NOTE = "No FCA unit answered beyond the engine. On Fiat, Alfa Romeo and Lancia models " +
+            "of the Grande Punto and Fiat 500 generation many units (airbag, instrument cluster, climate control, " +
+            "parking sensors...) sit on a second, low-speed bus (B-CAN) on pins 1 and 9 of the connector, which " +
+            "ordinary OBD adapters do not reach without an adapter cable, and the units of that generation use an " +
+            "older diagnostic protocol. Standard OBD-II data above is still valid."
 
         const val NO_CAN_NOTE = "This car does not use CAN for diagnostics: Stellantis control units on K-line are " +
             "not supported yet. Standard OBD-II data is still available."

@@ -30,6 +30,10 @@ object CoreMessages : MessageSet() {
         "msg_no_vehicle_bus",
         "The adapter has not found the car's protocol yet (is the ignition on?): control units are not asked until it has",
     )
+    val BRAND_NOT_CONFIRMED = message(
+        "msg_brand_not_confirmed",
+        "The VIN could not be read, so the car's brand is not confirmed: the app only reads from its control units and does not clear or change anything in them",
+    )
     val ECU_BUSY_TIME = message("msg_ecu_busy_time", "ECU {0} still busy (response pending) after {1} ms")
     val ECU_BUSY_ASKS = message("msg_ecu_busy_asks", "ECU {0} still busy (response pending) after {1} repeated requests")
     val NEGATIVE_RESPONSE = message("msg_negative_response", "Negative response to 0x{0}: 0x{1} {2}")

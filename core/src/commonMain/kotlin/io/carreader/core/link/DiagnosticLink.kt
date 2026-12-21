@@ -34,6 +34,13 @@ interface DiagnosticLink {
     suspend fun readBatteryVoltage(): Double?
 
     /**
+     * Looks for the car's OBD protocol once more when none was found yet (ignition off at connection) and returns
+     * it, or null when no bus answered. Exactly one search: callers decide whether and when to try again, so a car
+     * without a live bus does not cost one slow search per request. Returns [busProtocol] at once when it is known.
+     */
+    suspend fun searchProtocol(): BusProtocol? = busProtocol
+
+    /**
      * Listens to [bus] for about [durationMs] without transmitting anything and reports the traffic seen, or null
      * when the adapter cannot monitor a bus. On [CanBus.HS_CAN] it tells a connector wired to a production bus
      * (frames arrive unasked) from one behind a gateway (silence until the tester speaks). On [CanBus.SECOND_CAN]

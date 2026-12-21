@@ -185,7 +185,7 @@ class ElmLink(
             } else {
                 val parsed = ElmResponseParser.parse(search.lines, null)
                 when {
-                    ElmStatus.UNABLE_TO_CONNECT in parsed.statuses -> notes += "No vehicle bus detected (UNABLE TO CONNECT): is the ignition on?"
+                    ElmStatus.UNABLE_TO_CONNECT in parsed.statuses -> notes += NO_BUS_NOTE
                     parsed.firstError != null -> notes += "Protocol search: ${parsed.firstError}"
                     !parsed.hasData -> notes += "Protocol search: no ECU answered 0100"
                 }
@@ -285,6 +285,24 @@ class ElmLink(
         val search = cmd(SEARCH_REQUEST.toHex(""), SEARCH_TIMEOUT_MS, SEARCH_BUDGET_MS)
         if (search.promptSeen) refreshProtocol()
         if (protocol == null && protocolUndetermined) throw LinkException(CoreMessages.NO_VEHICLE_BUS.text())
+    }
+
+    override suspend fun searchProtocol(): BusProtocol? = mutex.withLock {
+        if (profile == null) throw LinkException(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
+        protocol?.let { return@withLock it }
+        ensureReady()
+        channel.note("Protocol not known yet: searching with the OBD-II request")
+        selectBus(EcuAddress.OBD_FUNCTIONAL)
+        configureIfCan(EcuAddress.OBD_FUNCTIONAL, SEARCH_REQUEST, RequestOptions())
+        val search = cmd(SEARCH_REQUEST.toHex(""), SEARCH_TIMEOUT_MS, SEARCH_BUDGET_MS)
+        if (search.promptSeen) refreshProtocol()
+        if (protocol != null) {
+            // The note written at connection no longer holds.
+            info = info?.let { it.copy(notes = it.notes - NO_BUS_NOTE) }
+        } else {
+            channel.note("Protocol search: no vehicle bus answered", Direction.ERROR)
+        }
+        protocol
     }
 
     /** What one listening window after a pending notice showed. */
@@ -1177,6 +1195,8 @@ class ElmLink(
         /** How long the `ATZ` banner may take (slow clones and Wi-Fi adapters: about 2 s). */
         const val RESET_TIMEOUT_MS = 3000L
         const val COMMAND_TIMEOUT_MS = 1000L
+        /** Adapter note when the search at connection found no bus; dropped once a later search finds one. */
+        const val NO_BUS_NOTE = "No vehicle bus detected (UNABLE TO CONNECT): is the ignition on?"
         /** Idle timeout of the init `0100`. */
         const val SEARCH_TIMEOUT_MS = 10_000L
         /** Service 01 PID 00: the request every OBD-II car answers, used to find the protocol. */

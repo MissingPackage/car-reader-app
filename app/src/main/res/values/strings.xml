@@ -55,6 +55,14 @@
     <string name="vehicle_identify_failed">Could not identify the vehicle: %1$s</string>
     <string name="vehicle_vin">VIN (chassis number)</string>
     <string name="vehicle_vin_unknown">Not reported by the car</string>
+    <string name="vehicle_vin_source">VIN read from</string>
+    <string name="vehicle_vin_source_value">unit %1$s, request %2$s (the car does not give it with OBD-II service 09)</string>
+    <string name="vehicle_brand_assumed">%1$s (assumed: the VIN could not be read)</string>
+    <string name="vehicle_brand_chosen">%1$s (chosen by you)</string>
+    <string name="vehicle_choose_brand">Choose brand module</string>
+    <string name="vehicle_choose_brand_hint">The VIN could not be read, so the car\'s brand is not confirmed. Choose the module that fits this car. With a brand the VIN did not confirm, the app only reads: it does not clear or change anything in the control units.</string>
+    <string name="vehicle_no_bus">The car did not answer: the adapter found no vehicle bus. Turn the ignition on (key to MAR / ON; the engine can stay off) and tap Try again.</string>
+    <string name="vehicle_no_bus_resting">The battery reads %1$s V, a value of a car at rest: the ignition is probably off.</string>
     <string name="vehicle_manufacturer">Manufacturer</string>
     <string name="vehicle_model_year">Model year</string>
     <string name="vehicle_brand_module">Brand module</string>
@@ -219,6 +227,8 @@
     <string name="note_stla_no_can">This car does not use CAN for diagnostics: Stellantis control units on K-line are not supported yet. Standard OBD-II data is still available.</string>
     <string name="mileage_note_stla_unverified">The module totals come from community data verified for some model years only: a difference between them is a reason to look closer, not a proof.</string>
     <string name="note_stla_no_vin">The VIN could not be read, so the app cannot tell which Stellantis platform this car uses and did not probe its control units. Standard OBD-II data is still available.</string>
+    <string name="note_stla_no_vin_fca">The VIN could not be read. The car answers on 29-bit CAN like Fiat, Alfa Romeo, Lancia and Jeep models of the FCA architecture, so their control units were asked; this is an assumption, and the brand can be changed on the vehicle screen. Only reads are done.</string>
+    <string name="note_stla_old_fca">No FCA unit answered beyond the engine. On Fiat, Alfa Romeo and Lancia models of the Grande Punto and Fiat 500 generation many units (airbag, instrument cluster, climate control, parking sensors...) sit on a second, low-speed bus (B-CAN) on pins 1 and 9 of the connector, which ordinary OBD adapters do not reach without an adapter cable, and the units of that generation use an older diagnostic protocol. Standard OBD-II data above is still valid.</string>
     <string name="mileage_note_stla_fca29">On FCA-platform cars no public mileage identifier is verified for the engine or other units yet, so only the OBD-II odometer can be read.</string>
     <string name="mileage_note_stla_cluster">The instrument cluster\'s mileage is not read: no public source gives its address on Stellantis cars, so module totals are compared with each other.</string>
     <string name="mileage_note_stla_no_units">No control unit of this car was asked for its mileage (the control modules screen says why), so only the OBD-II odometer can be read, where the car has it.</string>
@@ -618,6 +628,7 @@
     <string name="msg_second_bus_rate_mismatch">The adapter runs pins 3 and 11 at %1$s bit/s instead of the %2$s bit/s measured: nothing was sent there.</string>
     <string name="msg_second_bus_rate_unverified">The adapter cannot confirm that it runs pins 3 and 11 at %1$s kbit/s: nothing was sent there.</string>
     <string name="msg_no_vehicle_bus">The adapter has not found the car\'s protocol yet (is the ignition on?): control units are not asked until it has.</string>
+    <string name="msg_brand_not_confirmed">The VIN could not be read, so the car\'s brand is not confirmed: the app only reads from its control units and does not clear or change anything in them.</string>
     <string name="msg_ecu_busy_time">Control unit %1$s is still busy (answer pending) after %2$s ms</string>
     <string name="msg_ecu_busy_asks">Control unit %1$s is still busy (answer pending) after %2$s repeated requests</string>
     <string name="msg_negative_response">The control unit refused service 0x%1$s: 0x%2$s %3$s</string>

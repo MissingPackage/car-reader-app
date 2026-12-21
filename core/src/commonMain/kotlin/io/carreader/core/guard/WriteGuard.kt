@@ -363,6 +363,8 @@ class GatedLink(private val inner: DiagnosticLink, private val guard: WriteGuard
     override val busProtocol get() = inner.busProtocol
     override val adapterInfo get() = inner.adapterInfo
     override suspend fun readBatteryVoltage() = inner.readBatteryVoltage()
+    /** The search sends the legislated OBD-II request `01 00`, a read. */
+    override suspend fun searchProtocol() = inner.searchProtocol()
     override suspend fun close() = inner.close()
     /** Listening transmits nothing, so it needs no permit. */
     override suspend fun listen(bus: CanBus, durationMs: Long): BusActivity? = inner.listen(bus, durationMs)

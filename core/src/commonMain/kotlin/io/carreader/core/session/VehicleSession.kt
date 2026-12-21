@@ -35,7 +35,29 @@ data class VehicleSummary(
     val context: VehicleContext,
     val brand: BrandModule?,
     val batteryVoltage: Double?,
+    /** How [brand] was chosen. */
+    val brandChoice: BrandChoice = if (brand == null) BrandChoice.NONE else BrandChoice.BY_VIN,
+    /**
+     * False when no vehicle bus answered the protocol search (ignition off, or the car not reachable): nothing
+     * else was asked, and [VehicleSession.identify] can be called again once the ignition is on.
+     */
+    val busFound: Boolean = true,
 )
+
+/** How the brand module of a [VehicleSummary] was chosen. */
+enum class BrandChoice {
+    /** No module serves the car. */
+    NONE,
+
+    /** From the VIN (or the module was forced when the session was made). */
+    BY_VIN,
+
+    /** No VIN could be read: assumed from what the bus showed ([io.carreader.core.brand.BrandModule.likelyWithoutVin]). */
+    ASSUMED,
+
+    /** Chosen by the user ([VehicleSession.chooseBrand]). */
+    BY_USER,
+}
 
 /**
  * Application facade: the only API the UI uses. It composes the link, the OBD-II port, the UDS client,
@@ -50,6 +72,15 @@ interface VehicleSession {
 
     /** VIN, brand detection, battery voltage. */
     suspend fun identify(): VehicleSummary
+
+    /** The brand modules this session can use, for a user who chooses one ([chooseBrand]). */
+    val availableBrands: List<BrandModule> get() = emptyList()
+
+    /**
+     * Uses the brand module [brandId] for this car (null: none, standard OBD-II only), when the VIN does not tell
+     * it. Returns the updated summary; scans and data started afterwards use that module.
+     */
+    suspend fun chooseBrand(brandId: String?): VehicleSummary = identify()
 
     // Phase 1: standard OBD-II
     suspend fun supportedPids(): List<PidDefinition>

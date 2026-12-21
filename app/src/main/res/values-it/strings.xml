@@ -54,6 +54,14 @@
     <string name="vehicle_identify_failed">Impossibile identificare il veicolo: %1$s</string>
     <string name="vehicle_vin">VIN (numero di telaio)</string>
     <string name="vehicle_vin_unknown">Non fornito dall\'auto</string>
+    <string name="vehicle_vin_source">VIN letto da</string>
+    <string name="vehicle_vin_source_value">centralina %1$s, richiesta %2$s (l\'auto non lo fornisce con il servizio OBD-II 09)</string>
+    <string name="vehicle_brand_assumed">%1$s (presunto: non è stato possibile leggere il VIN)</string>
+    <string name="vehicle_brand_chosen">%1$s (scelto da te)</string>
+    <string name="vehicle_choose_brand">Scegli il modulo del marchio</string>
+    <string name="vehicle_choose_brand_hint">Non è stato possibile leggere il VIN, quindi il marchio dell\'auto non è confermato. Scegli il modulo adatto a quest\'auto. Con un marchio non confermato dal VIN l\'app si limita a leggere: non cancella e non modifica nulla nelle centraline.</string>
+    <string name="vehicle_no_bus">L\'auto non ha risposto: l\'adattatore non ha trovato nessun bus del veicolo. Accendi il quadro (chiave su MAR; il motore può restare spento) e tocca Riprova.</string>
+    <string name="vehicle_no_bus_resting">La batteria segna %1$s V, il valore di un\'auto a riposo: probabilmente il quadro è spento.</string>
     <string name="vehicle_manufacturer">Costruttore</string>
     <string name="vehicle_model_year">Anno modello</string>
     <string name="vehicle_brand_module">Modulo del marchio</string>
@@ -218,6 +226,8 @@
     <string name="note_stla_no_can">Quest\'auto non usa il CAN per la diagnosi: le centraline Stellantis su linea K non sono ancora supportate. I dati OBD-II standard restano disponibili.</string>
     <string name="mileage_note_stla_unverified">I totali delle centraline vengono da dati della comunità verificati solo per alcuni anni modello: una differenza tra loro è un motivo per approfondire, non una prova.</string>
     <string name="note_stla_no_vin">Non è stato possibile leggere il VIN, quindi l\'app non sa quale piattaforma Stellantis usa quest\'auto e non ha interrogato le sue centraline. I dati OBD-II standard restano disponibili.</string>
+    <string name="note_stla_no_vin_fca">Non è stato possibile leggere il VIN. L\'auto risponde su CAN a 29 bit come i modelli Fiat, Alfa Romeo, Lancia e Jeep dell\'architettura FCA, quindi sono state interrogate le loro centraline: è un\'ipotesi, e il marchio si può cambiare nella schermata del veicolo. Vengono fatte solo letture.</string>
+    <string name="note_stla_old_fca">Oltre al motore non ha risposto nessuna centralina FCA. Sui modelli Fiat, Alfa Romeo e Lancia della generazione Grande Punto e Fiat 500 molte centraline (airbag, quadro strumenti, climatizzatore, sensori di parcheggio...) stanno su un secondo bus lento (B-CAN) sui pin 1 e 9 della presa, che i normali adattatori OBD non raggiungono senza un cavo adattatore, e le centraline di quella generazione usano un protocollo di diagnosi più vecchio. I dati OBD-II standard qui sopra restano validi.</string>
     <string name="mileage_note_stla_fca29">Sulle auto con piattaforma FCA non è ancora verificato nessun identificatore pubblico del chilometraggio, né del motore né di altre centraline, quindi si può leggere solo il contachilometri OBD-II.</string>
     <string name="mileage_note_stla_cluster">Il chilometraggio del quadro strumenti non viene letto: nessuna fonte pubblica ne indica l\'indirizzo sulle auto Stellantis, quindi si confrontano tra loro i totali delle centraline.</string>
     <string name="mileage_note_stla_no_units">A nessuna centralina di questa auto sono stati chiesti i chilometri (la schermata delle centraline spiega perché), quindi si può leggere solo il contachilometri OBD-II, dove l\'auto lo fornisce.</string>
@@ -620,6 +630,7 @@
     <string name="msg_second_bus_rate_mismatch">L\'adattatore usa i pin 3 e 11 a %1$s bit/s invece dei %2$s bit/s misurati: lì non è stato inviato nulla.</string>
     <string name="msg_second_bus_rate_unverified">L\'adattatore non può confermare di usare i pin 3 e 11 a %1$s kbit/s: lì non è stato inviato nulla.</string>
     <string name="msg_no_vehicle_bus">L\'adattatore non ha ancora trovato il protocollo dell\'auto (il quadro è acceso?): le centraline non vengono interrogate finché non lo trova.</string>
+    <string name="msg_brand_not_confirmed">Non è stato possibile leggere il VIN, quindi il marchio dell\'auto non è confermato: l\'app legge soltanto dalle centraline e non cancella né modifica nulla.</string>
     <string name="msg_ecu_busy_time">La centralina %1$s è ancora occupata (risposta in attesa) dopo %2$s ms</string>
     <string name="msg_ecu_busy_asks">La centralina %1$s è ancora occupata (risposta in attesa) dopo %2$s richieste ripetute</string>
     <string name="msg_negative_response">La centralina ha rifiutato il servizio 0x%1$s: 0x%2$s %3$s</string>

@@ -39,6 +39,8 @@ data class VehicleContext(
     val obdBus: BusActivity? = null,
     /** The measurement of the bus on pins 3/11, once the driver has taken it (see [CanBus.SECOND_CAN]). */
     val secondBus: BusActivity? = null,
+    /** CAN ids of the units that answered OBD-II (7E8, 18DAF110...). */
+    val obdResponders: Set<Int> = emptySet(),
 ) {
     /** The diagnostic connector is known to sit behind a gateway: no unasked traffic was heard on pins 6/14. */
     val obdBusIsolated: Boolean get() = obdBus?.quiet == true
@@ -185,6 +187,14 @@ interface BrandModule {
     fun supports(vehicle: VehicleContext): Boolean
 
     /**
+     * For a car whose VIN could not be read at all: whether what the bus shows ([VehicleContext.extendedCan],
+     * [VehicleContext.obdResponders]) makes this brand the likely one. The session then uses this module, says the
+     * brand was assumed, and lets the user choose another. Only a module whose requests are safe on a car of
+     * another brand may claim one this way. False by default.
+     */
+    fun likelyWithoutVin(vehicle: VehicleContext): Boolean = false
+
+    /**
      * Whether position 10 of [vin] is the model year for this brand. True by default only for North American
      * VINs, where the law requires it; a brand whose VINs carry it everywhere overrides this.
      */
@@ -233,6 +243,10 @@ interface BrandModule {
 class BrandRegistry(private val modules: List<BrandModule>) {
     fun all(): List<BrandModule> = modules
     fun forVehicle(vehicle: VehicleContext): BrandModule? = modules.firstOrNull { it.supports(vehicle) }
+
+    /** The one module that finds a car without a VIN likely to be its own ([BrandModule.likelyWithoutVin]); null when none or several do. */
+    fun likelyWithoutVin(vehicle: VehicleContext): BrandModule? =
+        if (vehicle.vin != null) null else modules.filter { it.likelyWithoutVin(vehicle) }.singleOrNull()
     fun byId(id: String): BrandModule? = modules.firstOrNull { it.id == id }
 
     /** Every message the core and these brand modules can show, plus the [more] sets of the application itself. */
