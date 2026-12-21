@@ -166,16 +166,26 @@ class SimTransport(val scenario: SimScenario) : Transport {
     }
 
     override suspend fun read(timeoutMs: Long): ByteArray {
-        lock.withLock {
+        val hold = lock.withLock {
             if (!open) throw TransportException("Simulator not connected")
-            if (output.isNotEmpty()) {
-                val out = output.toString().encodeToByteArray()
-                output.clear()
-                return out
+            when {
+                output.isEmpty() -> -1L
+                heldMs <= 0 -> 0L
+                // A reply the adapter holds back ([SimAdapterProfile.heldReplyLatencyMs]): the reader waits.
+                else -> minOf(heldMs, timeoutMs).also { heldMs -= it }
             }
         }
-        delay(timeoutMs)
-        return ByteArray(0)
+        if (hold < 0) {
+            delay(timeoutMs)
+            return ByteArray(0)
+        }
+        if (hold > 0) delay(hold)
+        lock.withLock {
+            if (heldMs > 0 || output.isEmpty()) return ByteArray(0)
+            val out = output.toString().encodeToByteArray()
+            output.clear()
+            return out
+        }
     }
 
     // --- command interpreter -----------------------------------------------------------------------
@@ -207,7 +217,12 @@ class SimTransport(val scenario: SimScenario) : Transport {
         }
         for (l in lines) output.append(l).append(eol)
         if (!monitoring) output.append(eol).append('>')
+        val latency = scenario.adapter.heldReplyLatencyMs
+        if (latency != null && !cmd.startsWith("AT") && !cmd.startsWith("ST") && isHex(cmd)) heldMs = timeout * 4L + latency
     }
+
+    /** What is left of the hold on the current reply, in ms ([SimAdapterProfile.heldReplyLatencyMs]). */
+    private var heldMs = 0L
 
     private fun execute(cmd: String): List<String> {
         if (scenario.adapter.unsupported.any { cmd.startsWith(it) }) return listOf("?")
@@ -600,12 +615,18 @@ class SimTransport(val scenario: SimScenario) : Transport {
                     body.firstOrNull()?.toInt()?.and(0xFF) == 0x30
             }
             fcMode == 1 -> false
-            extended -> true // automatic flow control handles 18DAF1xx responders
+            // Automatic flow control answers a 29-bit responder on its id with the last two bytes swapped: that
+            // reaches the unit only in the ISO 15765-4 18DA scheme (18DAF1xx answering 18DAxxF1), not VW MEB's
+            // 17FE00xx units listening on 17FC00xx.
+            extended -> ecu.requestId == swapLastBytes(ecu.responseId)
             // STN automatic flow control with STCAF: sent on the response id - 8 with the address byte.
             ext != null -> cafFormat != 0 && ecu.requestId == ecu.responseId - 8
             else -> ecu.responseId in 0x7E8..0x7EF && ecu.requestId == ecu.responseId - 8
         }
     }
+
+    private fun swapLastBytes(id: Int): Int =
+        (id and 0xFFFF0000.toInt()) or ((id and 0xFF) shl 8) or ((id ushr 8) and 0xFF)
 
     /**
      * ISO 15765-2 segmentation into 8-byte frames, padded with [SimScenario.canPadding]; with an [addressByte]

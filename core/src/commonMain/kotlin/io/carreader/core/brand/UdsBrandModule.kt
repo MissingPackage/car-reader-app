@@ -73,6 +73,16 @@ abstract class UdsBrandModule(
     /** Short timeout for the presence probe, so absent ECUs cost little. */
     protected open val probeTimeoutMs: Long = 500
 
+    /** Wait for a search candidate's answer: one adapter timeout at its shortest (ATST 32, 200 ms). */
+    protected open val searchTimeoutMs: Long = 200
+
+    override suspend fun searchScan(ecu: EcuDescriptor, uds: UdsClient): EcuReport? {
+        if (ecu.protocol != EcuProtocol.UDS) return null
+        val probe = (uds as? UdsTimeoutAdjustable)?.withTimeout(searchTimeoutMs) ?: uds
+        if (!answersTesterPresent(probe, ecu.address)) return null
+        return scan(ecu, uds)
+    }
+
     /** Text attached to an ECU that did not answer (e.g. "this car may use another protocol"). */
     protected open fun absentNote(ecu: EcuDescriptor): String? = null
 
@@ -105,7 +115,13 @@ abstract class UdsBrandModule(
             probeDenied = e.nrc in ACCESS_DENIED_NRCS
             null // it answered, so it is there
         } catch (e: NoResponseException) {
-            if (!answersTesterPresent(probe, address)) return EcuReport(ecu, present = false, error = absentNote(ecu))
+            // Silent to the quick probe. A unit behind a gateway can be slower than the adapter's adaptive timing
+            // allows after quick answers of the engine: it is asked once more with the adapter at its most patient
+            // before it counts as absent.
+            val patient = (uds as? UdsTimeoutAdjustable)?.patiently()
+            if (!answersTesterPresent(probe, address) && (patient == null || !answersTesterPresent(patient, address))) {
+                return EcuReport(ecu, present = false, error = absentNote(ecu))
+            }
             null
         } catch (e: CancellationException) {
             throw e

@@ -7,10 +7,11 @@ Usage (one table; tools/obdb/regenerate.py runs it for every table listed in too
       <attribution file, repo-relative> <out.kt>
 
 Kept: Mode 0x22 (2-byte DID) and Mode 0x21 (1-byte local identifier, Toyota) commands on physical 11-bit
-(3 hex digits) and 29-bit (4 hex digits "DAxx", meaning 18DAxxF1) headers, read in the default or the extended
+(3 hex digits) and 29-bit headers (4 hex digits "DAxx", meaning 18DAxxF1, or priority + header + target, e.g.
+"17" + "FC00" + "76" = 17FC0076 on VW MEB cars, answering on priority + "rax"), read in the default or the extended
 (0x03) session. Dropped: commands flagged "dbg" (still under investigation in OBDb), commands that need another
 diagnostic session (e.g. PSA 0xC0), which the app's read-only gate does not open, and commands the app cannot
-address: a custom tester address ("tst") without an extended address, extended addressing on 29-bit headers and
+address: a custom tester address ("tst") without an extended address, other than the three-part 29-bit form, extended addressing on 29-bit headers and
 the functional broadcast 7DF (several units may answer one request). ISO 15765 extended addressing ("eax", a
 target byte before the payload) on 11-bit headers is kept in the "eax" column; the byte the unit answers with
 ("tst") is not written: the brand module that declares the unit states it. OBDb "dbgfilter" (the model years a
@@ -50,12 +51,18 @@ def num(v):
 def addresses(cmd):
     """(header, response id, extended address) or (None, None, None) when the app cannot address the command."""
     eax = (cmd.get("eax") or "").upper()
-    if cmd.get("tst") and not eax:
-        return None, None, None
     hdr = cmd["hdr"].upper()
+    tst = (cmd.get("tst") or "").upper()
+    pri = (cmd.get("pri") or "").upper()
+    rax = (cmd.get("rax") or "").upper()
+    if tst and not eax and pri and len(hdr) == 4 and len(tst) == 2 and len(rax) == 6:
+        # 29-bit identifier written in three parts, as VW MEB units use it: priority "17", header "FC00" and
+        # target "76" make 17FC0076; the unit answers on the priority followed by "rax" (17FE0076).
+        return f"{pri}{hdr}{tst}", f"{pri}{rax}", ""
+    if tst and not eax:
+        return None, None, None
     if hdr == "7DF":
         return None, None, None
-    rax = (cmd.get("rax") or "").upper()
     if len(hdr) == 3:
         if eax and len(eax) != 2:
             raise SystemExit(f"Extended address {eax!r} is not one byte")

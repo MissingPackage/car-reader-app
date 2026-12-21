@@ -85,6 +85,11 @@ object CoreMessages : MessageSet() {
     val CLEAR_UNIT_SILENT = message("clear_unit_silent", "the control unit did not answer")
     val CLEAR_MEMORY_UNREADABLE = message("clear_memory_unreadable", "the fault memory could not be read: {0}")
     val CLEAR_KWP_UNSUPPORTED = message("clear_kwp_unsupported", "this unit keeps its fault memory the KWP2000 way; clearing it is not supported")
+    val CLEAR_REFUSED = message("clear_refused", "the unit refused the clear in the extended session too, so nothing was erased. Its answer: {0}")
+    val CLEAR_REFUSED_OBD = message(
+        "clear_refused_obd",
+        "the unit refused the clear in the extended session too, so nothing was erased. Its emission codes can be cleared from Fault codes (Clear fault codes). Its answer: {0}",
+    )
     val TARGET_ALL_EMISSION = message("confirm_target_all_emission", "All emission ECUs")
     val DESC_CLEAR_EMISSION = message(
         "confirm_desc_clear_emission",
@@ -132,4 +137,6 @@ object CoreMessages : MessageSet() {
     val UNIT_AIRBAG = message("unit_airbag", "Airbag")
     val UNIT_AIR_CONDITIONING = message("unit_air_conditioning", "Air conditioning")
     val UNIT_HV_BATTERY = message("unit_hv_battery", "High-voltage battery")
+    /** A unit the catalog does not list, which answered when its address was searched. */
+    val UNIT_FOUND = message("unit_found", "Control unit found by address search")
 }

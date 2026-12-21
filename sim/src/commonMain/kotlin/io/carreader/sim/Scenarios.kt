@@ -95,8 +95,11 @@ object Scenarios {
     fun audiQ5(
         adapter: SimAdapterProfile = SimAdapterProfile.SIMULATOR,
         extraDids: Map<Int, Map<Int, LiveDid>> = emptyMap(),
+        vin: String = "WAUZZZFYZJ2045678",
+        engineClearRefusal: Int? = null,
+        extraEcus: List<SimEcu> = emptyList(),
+        name: String = "Audi Q5 FY 2.0 TDI (2018)",
     ): SimScenario {
-        val vin = "WAUZZZFYZJ2045678"
         val vehicle = SimVehicleState(fuelLevelPercent = 41.0, ambientC = 9.0, odometerKm = 54_210)
         val signals = LiveSignals(vehicle, diesel = true)
         val odo = { vehicle.odometerKm.toLong() }
@@ -123,6 +126,7 @@ object Scenarios {
                     0x5149 to { _ -> u24(31_870) }, // chain elongation, mileage at last adaptation, km
                 ) + (extraDids[0x7E0] ?: emptyMap()),
                 extendedOnly = emptySet(),
+                clearRefusal = engineClearRefusal,
             ),
             vagTransmission(
                 signals, "0CK927156M", "DL382-7F", vin, calibrationId = "0CK927156M  2211",
@@ -150,11 +154,76 @@ object Scenarios {
                 dtcs = listOf(SimUdsDtc("U0184", 0x00, 0x28)),
             ),
             vagUds("Park assist", 0x70A, 0x774, vagIds("80A919294A", "0130", "80A919294A", "H06", "Parking Aid", "19160000B05678", vin, "03"), signals, extraDids),
-        )
+        ) + extraEcus
         return SimScenario(
-            name = "Audi Q5 FY 2.0 TDI (2018)",
+            name = name,
             description = "MLB-evo diesel on CAN 11-bit 500k with 12 ECUs: DPF soot fault, pending underboost, ABS wheel sensor, MMI lost radio",
             protocol = BusProtocol.CAN_11_500,
+            adapter = adapter,
+            ecus = ecus,
+            vehicle = vehicle,
+            canPadding = 0xAA,
+            signals = signals,
+        )
+    }
+
+    /**
+     * The 2020 Audi Q5 of the first field test (2026-12-20) as its log shows it: a Carista EVO over BLE that holds
+     * every reply until its `ATST` wait has ended ([SimAdapterProfile.CARISTA_EVO]), an engine that refuses to clear
+     * its fault memory (`7F 14 11`, in the extended session too) and two units the VAG list does not name, which only
+     * the address search finds. The VIN is invented.
+     */
+    fun audiQ5Field(): SimScenario {
+        val vin = "WAUZZZFYZL2045678"
+        val unlisted = listOf(0x711 to "Unlisted unit A", 0x75D to "Unlisted unit B").map { (id, label) ->
+            ComposedEcu(label, id, id + 0x6A, UdsEcu(dids = vagIds("4M0000000", "0100", "4M0000000", "H01", label, "000000000000", vin, "00")))
+        }
+        return audiQ5(
+            adapter = SimAdapterProfile.CARISTA_EVO,
+            vin = vin,
+            engineClearRefusal = 0x11,
+            extraEcus = unlisted,
+            name = "Audi Q5 FY (2020), Carista EVO (field test)",
+        )
+    }
+
+    /**
+     * 2026 Skoda Enyaq 85 (MEB) as its field-test log shows it: OBD-II on 29-bit CAN (three responders, 18DAF101,
+     * 18DAF103 and 18DAF105), the gateway and body units on 11-bit ids, the drive and high-voltage battery units on
+     * VW's 29-bit ids 17FC00xx answering on 17FE00xx (OBDb Skoda-Enyaq, Volkswagen-ID.4). Behind a Carista EVO. The
+     * VIN is invented; the mileage values follow the OBDb rows (drive unit 295A, battery 02BD from bit 8).
+     */
+    fun skodaEnyaq(adapter: SimAdapterProfile = SimAdapterProfile.CARISTA_EVO): SimScenario {
+        val vin = "TMBJH7NY0TF012345"
+        val vehicle = SimVehicleState(fuelLevelPercent = 0.0, ambientC = 6.0, odometerKm = 12_480)
+        val signals = LiveSignals(vehicle, diesel = false)
+        val odo = { vehicle.odometerKm.toLong() }
+        fun obd(target: Int, label: Pair<String, String>, vin: String? = null) = ComposedEcu(
+            label.second, 0x18DA00F1 or (target shl 8), 0x18DAF100 or target,
+            ObdEngineEcu(signals, FuelType.PETROL, supportedPids = setOf(0x01, 0x05, 0x0D), vin = vin, ecuName = label, freezeFrame = null),
+        )
+        fun meb(target: Int, label: String, live: Map<Int, LiveDid>) = ComposedEcu(
+            label, 0x17FC0000 or target, 0x17FE0000 or target,
+            UdsEcu(
+                dids = vagIds("0EA907121", "0410", "0EA907121", "H05", label, "0000000E1234", vin, "00"),
+                extraDids = live.mapValues { (_, f) -> { f(signals) } },
+            ),
+        )
+        val ecus = listOf(
+            obd(0x01, "PCM" to "PowertrainCtrl", vin),
+            obd(0x03, "EBBC" to "ElecBrkBstCtrl"),
+            obd(0x05, "BECM" to "BattEnergyCtrl"),
+            vagUds("Gateway", 0x710, 0x77A, vagIds("1EA907530", "1210", "1EA907530", "H08", "GW MEB", "0000000G5678", vin, "0102"), signals, emptyMap()),
+            vagUds("Air conditioning", 0x746, 0x7B0, vagIds("1EA820047", "0220", "1EA820047", "H04", "Climatronic", "0000000K1234", vin, "0001"), signals, emptyMap()),
+            vagUds("Instruments", 0x714, 0x77E, vagIds("1EA920700", "0350", "1EA920700", "H12", "KOMBI MEB", "0000000I1234", vin, "0F00"), signals, emptyMap()),
+            meb(0x76, "Electric drive", mapOf(0x295A to { _ -> u24(odo()) })),
+            meb(0x7B, "BMS", mapOf(0x02BD to { _ -> bytesOf(0x01) + u24(odo() - 3) })),
+            meb(0xB9, "DC-DC converter", emptyMap()),
+        )
+        return SimScenario(
+            name = "Skoda Enyaq 85 (2026), Carista EVO (field test)",
+            description = "MEB electric car: OBD-II on 29-bit CAN, gateway on 11-bit, drive and battery units on VW 29-bit ids",
+            protocol = BusProtocol.CAN_29_500,
             adapter = adapter,
             ecus = ecus,
             vehicle = vehicle,
@@ -247,6 +316,7 @@ object Scenarios {
         extendedOnly: Set<Int>,
         odometerKm: (() -> Double)? = null,
         engineRunTimeS: (() -> Double)? = null,
+        clearRefusal: Int? = null,
     ): SimEcu = ComposedEcu(
         "Engine", 0x7E0, 0x7E8,
         ObdEngineEcu(
@@ -257,7 +327,10 @@ object Scenarios {
             odometerKm = odometerKm,
             engineRunTimeS = engineRunTimeS,
         ),
-        UdsEcu(dids = ids, extraDids = live.mapValues { (_, f) -> { f(signals) } }, extendedSessionDids = extendedOnly, dtcs = udsDtcs),
+        UdsEcu(
+            dids = ids, extraDids = live.mapValues { (_, f) -> { f(signals) } }, extendedSessionDids = extendedOnly, dtcs = udsDtcs,
+            clearRefusal = clearRefusal,
+        ),
     )
 
     private fun vagTransmission(

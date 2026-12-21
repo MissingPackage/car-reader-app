@@ -94,6 +94,8 @@ class SessionTrackingUdsClient(
     override fun withTimeout(timeoutMs: Long): UdsClient =
         SessionTrackingUdsClient((inner as? UdsTimeoutAdjustable)?.withTimeout(timeoutMs) ?: inner, sessions)
 
+    override fun patiently(): UdsClient = SessionTrackingUdsClient((inner as? UdsTimeoutAdjustable)?.patiently() ?: inner, sessions)
+
     override suspend fun startSession(target: EcuAddress, session: UdsSession) {
         // Callers that do not give a reason get the plain request (the gate refuses a `10 03` without a permit).
         when (session) {

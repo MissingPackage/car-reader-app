@@ -53,7 +53,8 @@ class ElmAddressing {
     /** True when [plan] for this target uses explicit flow control (ATFCSH/ATFCSD/ATFCSM1). */
     fun usesExplicitFlowControl(target: EcuAddress, extendedBus: Boolean, profile: AdapterProfile): Boolean {
         val r = runCatching { resolve(target, extendedBus) }.getOrNull() ?: return false
-        if (r.extended || r.functional) return false
+        if (r.functional) return false
+        if (r.extended) return needsExplicitFlowControl29(r)
         return if (target.extendedAddress != null) !profile.supportsStAddressingFormat else r.requestId !in OBD_PHYSICAL
     }
 
@@ -96,7 +97,16 @@ class ElmAddressing {
             wanted += extendedOff(profile)
             if (profile.supportsCanPriority) wanted += ElmSetting(ElmSetting.Key.PRIORITY, priority, "ATCP$priority")
             wanted += ElmSetting(ElmSetting.Key.HEADER, low, "ATSH$low")
-            wanted += fcMode("0")
+            if (needsExplicitFlowControl29(resolved)) {
+                // Automatic flow control answers a 29-bit unit on its id with the last two bytes swapped (the
+                // ISO 15765-4 18DA scheme). A unit outside that scheme (VW MEB 17FC00xx answering on 17FE00xx)
+                // would never receive it: the flow control goes to the request id, set in full.
+                val full = id.toString(16).uppercase().padStart(8, '0')
+                requireFlowControl(profile, full)
+                wanted += explicitFlowControl(full, "")
+            } else {
+                wanted += fcMode("0")
+            }
             wanted += receiveFilter(if (resolved.functional) null else resolved.responseId?.let { it.toString(16).uppercase().padStart(8, '0') }, profile)
         } else if (target.extendedAddress != null && !resolved.functional) {
             wanted += extendedAddressing(resolved, target.extendedAddress, profile)
@@ -196,6 +206,8 @@ class ElmAddressing {
         val OBD_PHYSICAL = 0x7E0..0x7E7
         const val FUNCTIONAL_11 = 0x7DF
         const val FUNCTIONAL_29 = 0x18DB33F1
+        /** The 11-bit OBD-II ids that [resolve] maps onto 29-bit ones on a 29-bit car. */
+        val OBD_ALIASES: Set<Int> = setOf(FUNCTIONAL_11, 0x7E0, 0x7E1)
 
         fun resolve(target: EcuAddress, extendedBus: Boolean): Resolved {
             if (!extendedBus) {
@@ -213,6 +225,10 @@ class ElmAddressing {
                 else -> throw LinkException("No 29-bit mapping for 11-bit id 0x${target.requestId.toString(16)}")
             }
         }
+
+        /** A physical 29-bit request outside the 18DA<tgt><src> scheme, whose answers the adapter cannot flow-control itself. */
+        fun needsExplicitFlowControl29(r: Resolved): Boolean =
+            r.extended && !r.functional && (r.requestId ushr 16) and 0xFF != 0xDA
 
         /** 18DA<tgt><src> → 18DA<src><tgt>. */
         private fun physicalResponse29(requestId: Int): Int? {

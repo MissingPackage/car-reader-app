@@ -2,21 +2,25 @@
 
 ## OBDb signal sets
 
-The VAG live-data tables in `src/commonMain/kotlin/io/carreader/brands/vag/data/ObdbVolkswagenPassat.kt` and
-`ObdbAudiQ5.kt` are derived from the community database [OBDb](https://github.com/OBDb), © OBDb contributors:
+The VAG live-data tables in `src/commonMain/kotlin/io/carreader/brands/vag/data/` (`ObdbVolkswagenPassat.kt`,
+`ObdbAudiQ5.kt`, `ObdbSkodaEnyaq.kt`, `ObdbVolkswagenId4.kt`, `ObdbAudiQ4Etron.kt`) are derived from the community database [OBDb](https://github.com/OBDb), © OBDb contributors:
 
 | Table | Source repository | File | Commit |
 |---|---|---|---|
 | `ObdbVolkswagenPassat` | https://github.com/OBDb/Volkswagen-Passat | `signalsets/v3/default.json` | `06ae8c9fc20a9bc658e7a91fa07491994d0efd50` |
 | `ObdbAudiQ5` | https://github.com/OBDb/Audi-Q5 | `signalsets/v3/default.json` | `a5e9ec247b42831654af1b2c0b43a39c009711c0` |
+| `ObdbSkodaEnyaq` | https://github.com/OBDb/Skoda-Enyaq | `signalsets/v3/default.json` | `518b3a7a7d9273319e59162872ab56adfd0775fc` |
+| `ObdbVolkswagenId4` | https://github.com/OBDb/Volkswagen-ID.4 | `signalsets/v3/default.json` | `22441777eeaeda8cde30dea8ca8fc7a3c0d70af7` |
+| `ObdbAudiQ4Etron` | https://github.com/OBDb/Audi-Q4-e-tron | `signalsets/v3/default.json` | `e5af3cd443649df89a3410f0323210eb0ca47873` |
 
-Retrieved 2026-11-22. Licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+Retrieved 2026-11-22 (Passat, Q5) and 2026-12-21 (Enyaq, ID.4, Q4 e-tron). Licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 (CC BY-SA 4.0). The derived tables are distributed under the same license.
 
 Changes made: only Mode 0x22 (2-byte DID) and Mode 0x21 (1-byte local identifier) read signals are kept.
 Left out: signals OBDb flags as `dbg` (still under investigation), signals that need a diagnostic session other
 than default or extended, and commands the app cannot address (a custom tester address `tst` without an extended
-address, extended addressing on 29-bit headers, the functional broadcast 7DF). Commands with ISO 15765 extended
+address, except VW's three-part 29-bit ids such as `17` + `FC00` + `76` = 17FC0076, which are kept and written in
+full; extended addressing on 29-bit headers; the functional broadcast 7DF). Commands with ISO 15765 extended
 addressing (`eax`) on 11-bit headers are kept, with the address in its own column. Each signal is flattened to
 one text line: request and response id, identifier, session, model-year filter, id, group, name, the `fmt`
 decoding fields, the read service, the extended address and OBDb's `dbgfilter` (the model years the row is not

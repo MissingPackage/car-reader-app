@@ -13,6 +13,9 @@ enum class SessionReason(val text: String) {
 
     /** The unit answered 0x7F or 0x7E: service or sub-function not supported in the active session. */
     REQUESTED_BY_UNIT("the unit answered that the active session does not allow the read"),
+
+    /** The unit refused to clear its fault memory (0x14) in the default session; the clear itself is guarded. */
+    CLEAR_REFUSED("the unit refused to clear its fault memory in the default session"),
 }
 
 /**

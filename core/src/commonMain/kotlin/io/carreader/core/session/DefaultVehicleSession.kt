@@ -43,6 +43,8 @@ import io.carreader.core.transport.Transport
 import io.carreader.core.transport.TransportException
 import io.carreader.core.link.LinkException
 import io.carreader.core.uds.DefaultUdsClient
+import io.carreader.core.uds.NegativeResponseException
+import io.carreader.core.uds.SessionReason
 import io.carreader.core.uds.ExtendedSessions
 import io.carreader.core.uds.SessionTrackingUdsClient
 import io.carreader.core.uds.UdsClient
@@ -268,9 +270,20 @@ class DefaultVehicleSession(
         val s = currentSummary()
         val brand = s.brand ?: return@flow
         try {
-            for (ecu in brand.ecus(s.context)) {
+            val listed = brand.ecus(s.context)
+            for (ecu in listed) {
                 val report = runCatchingNonCancel { brand.scan(ecu, uds) }
                     ?: EcuReport(ecu, present = false, error = CoreMessages.SCAN_FAILED.text())
+                emit(report)
+            }
+            // Then the rest of the brand's address range: only the units that answer are reported.
+            val known = listed.map { it.address }.toSet()
+            val candidates = brand.searchCandidates(s.context).filter { it.address !in known }
+            if (candidates.isNotEmpty()) info("module scan: searching ${candidates.size} more addresses")
+            for (candidate in candidates) {
+                if (_state.value is ConnectionState.Failed) break
+                val report = runCatchingNonCancel { brand.searchScan(candidate, uds) } ?: continue
+                info("module scan: ${candidate.code} answered the search")
                 emit(report)
             }
         } finally {
@@ -308,7 +321,37 @@ class DefaultVehicleSession(
             targetLabel = "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})",
             description = CoreMessages.DESC_CLEAR_ECU.text(),
         )
-        guard.execute(request, guardContext, evidence = { ecuRecords(ecu) }) { uds.clearDiagnosticInformation(ecu.address) }
+        guard.execute(request, guardContext, evidence = { ecuRecords(ecu) }) { clearInSessionTheUnitAccepts(ecu) }
+    }
+
+    /**
+     * 14 FF FF FF in the default session first. A unit that refuses it there ([CLEAR_SESSION_NRCS]; VW group units
+     * answer 0x11 rather than 0x7F) is asked once more in the extended session: a refusal means nothing was erased,
+     * so the second request is not a repetition of a clear that may have happened. The unit is handed back in the
+     * default session whatever the outcome. A refusal in the extended session too is reported as such, with the
+     * OBD-II clear (service 04) named for the emission units, which take that one instead.
+     */
+    private suspend fun clearInSessionTheUnitAccepts(ecu: EcuDescriptor) {
+        val address = ecu.address
+        try {
+            uds.clearDiagnosticInformation(address)
+            return
+        } catch (e: NegativeResponseException) {
+            if (e.nrc !in CLEAR_SESSION_NRCS) throw e
+            info("fault memory clear ${ecu.code}: refused in the default session (${e.message}), asking in the extended session")
+        }
+        try {
+            uds.enterExtendedSession(address, SessionReason.CLEAR_REFUSED)
+            uds.clearDiagnosticInformation(address)
+        } catch (e: NegativeResponseException) {
+            val obdUnit = address.requestId in OBD_UNITS && !address.extendedId
+            throw LinkException(
+                if (obdUnit) CoreMessages.CLEAR_REFUSED_OBD.text(e.message) else CoreMessages.CLEAR_REFUSED.text(e.message),
+                e,
+            )
+        } finally {
+            try { uds.leaveExtendedSession(address) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+        }
     }
 
     /** Reads the fault memory service 14 erases; fails, and with it the clear, when the unit does not give it. */
@@ -365,6 +408,16 @@ class DefaultVehicleSession(
 
         /** The year this code was written: the phone's clock cannot be earlier, whatever it says. */
         const val BUILD_YEAR = 2026
+
+        /**
+         * Refusals of 0x14 after which the extended session is tried: 0x7F and 0x7E say the active session does not
+         * allow it; 0x11 is what VW group units answer in the default session although they clear in the
+         * extended one (Audi Q5 FY, P008A, 2026-12).
+         */
+        val CLEAR_SESSION_NRCS = setOf(0x11, 0x7E, 0x7F)
+
+        /** The OBD-II emission units, which also clear with service 04. */
+        val OBD_UNITS = 0x7E0..0x7E7
     }
 
     private fun info(text: String) = traffic.record(TrafficEntry(clock(), Direction.INFO, text))

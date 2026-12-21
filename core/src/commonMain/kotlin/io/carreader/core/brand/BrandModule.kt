@@ -186,6 +186,18 @@ interface BrandModule {
     /** Probe one ECU: presence, identification, DTCs. Never throws for an absent ECU: returns present=false. */
     suspend fun scan(ecu: EcuDescriptor, uds: UdsClient): EcuReport
 
+    /**
+     * Addresses to search after [ecus]: the brand's diagnostic id range, so units its catalog does not list are
+     * found by asking the car instead of being assumed absent. Ids of [ecus] are skipped by the caller.
+     */
+    fun searchCandidates(vehicle: VehicleContext): List<EcuDescriptor> = emptyList()
+
+    /**
+     * One quick probe of a search candidate; the full [scan] only when the unit answers. Null when it stayed
+     * silent: a candidate is a guess, so its silence is not reported.
+     */
+    suspend fun searchScan(ecu: EcuDescriptor, uds: UdsClient): EcuReport? = null
+
     /** Brand measurements available on [ecu]. */
     fun dataItems(ecu: EcuDescriptor, vehicle: VehicleContext): List<DataItem>
 

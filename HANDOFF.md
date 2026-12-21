@@ -7,8 +7,34 @@ Mercedes-Benz and smart (docs/MERCEDES_SMART.md) + read-only mileage check. 0.1.
 adversarial review of 0.1.3-0.1.7 (one critical, five high, ten medium, thirteen low), of a second review of
 those fixes (no critical finding; driver state, the record of a clear, the mileage verdict) and of a third one of
 the mileage rules alone. The fixes to the third review have not been reviewed again.
-**Gap:** no real-adapter or real-car evidence yet; everything is verified on the simulator and a timing model,
-both written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
+**0.1.9 (2026-12-21)** answers the first field test: an Audi Q5 2020 and a Skoda Enyaq 2026 behind a Carista EVO
+(STN1151 over BLE), both with app 0.1.5 (see "Field test 1" below).
+**Gap:** two real logs so far, from an old build; the rest is verified on the simulator and a timing model, both
+written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
+
+## Field test 1 (logs of 2026-12-20, app 0.1.5)
+- Q5, only 6 of the units found and no mileage: the Carista holds every reply until its `ATST` wait has ended and
+  adds about 50 ms, so even a one-frame answer came 550 ms after a request with `ATST 7D`; 0.1.5 stopped waiting at
+  500 ms and called the unit absent. Already cured by the 0.1.8 margin (adapter time + 300 ms); the simulator now
+  holds replies the same way (`SimAdapterProfile.CARISTA_EVO`, `Scenarios.audiQ5Field`) and the regression test
+  fails without the margin.
+- Enyaq, nothing found: its OBD-II is on 29-bit CAN, so the driver mapped every 11-bit unit onto a 29-bit id or
+  refused it. The driver now switches to the 11-bit preset for 11-bit units on such a car (the OBD-II ids 7DF, 7E0,
+  7E1 keep their 29-bit twins). MEB drive and battery units are on VW 29-bit ids 17FC00xx answering on 17FE00xx:
+  added from the OBDb Enyaq, ID.4 and Q4 e-tron tables, with explicit flow control on the full request id (automatic
+  flow control only serves the 18DA scheme). Mileage on MEB: drive unit 295A, ID.4 battery 02BD; no public cluster row.
+- Q5 engine refused `14 FF FF FF` with 0x11, in the extended session too (the log shows `10 03` accepted 4 s
+  before). A clear refused in the default session is now asked once more in the extended one (a refusal erased
+  nothing, so it is not a repeat); refused there too, the message names the OBD-II clear for emission units. The
+  only fault was P008A with status 0x60 (failed since last clear, not confirmed), not visible to service 03.
+- More units than the list: after the listed units the scan searches 0x700-0x769 (`VagEcus.searchRange`, answers
+  0x6A higher; higher ids are answers of other units and are not sent) with one quick TesterPresent each, and a
+  listed unit silent to the quick probe gets a second one with the adapter at its most patient
+  (`RequestOptions.patient`: `ATAT0`, `ATST FF`).
+- Diagnostics log: can be saved as a file (Android "save as") and carries the app's own debug log (last crash and
+  the system log of the app's process).
+- Still open from these logs: what the Q5 engine wants to clear (another session, or service 04 only); which
+  responder on the Enyaq (18DAF101/03/05) is which VW unit; the MEB instrument cluster's mileage identifier.
 
 ## State
 - Tests: JVM tests of core, sim and the six brand modules, app unit tests incl. Paparazzi renders (goldens are
@@ -69,8 +95,9 @@ both written from the same public sources as the code. docs/TESTING.md lists wha
 - Cluster (dashboard) and ABS/airbag addresses for PSA and FCA: no public source yet.
 
 ## Next (in order)
-1. Collect the tester's shared logs (Passat, Q5). Check: adapter classification, protocol, VAG scan presence,
-   0x78 handling, BLE GATT layout if BLE.
+1. A new log from the Q5 and the Enyaq with 0.1.9: units found by the search (their F197 names tell which VW
+   address they are), MEB unit answers, the clear in the extended session. BLE GATT layout of the Carista is in the
+   field logs (UART service 18F0, notify 2AF0, write 2AF1).
 2. Fix what the real logs show; add their traces as simulator scenarios (regression from real data).
 3. Follow-ups: KWP2000/VW TP2.0 transport for pre-MQB cars (needs an EcuAddress transport field), model year for
    European VINs (no public rule: position 10 is not reliable outside the VW group; without the year, Ford and PSA

@@ -28,5 +28,8 @@ object VagMessages : MessageSet() {
         message("ecu_vag_8c", "Hybrid battery management")
         message("ecu_vag_c6", "High-voltage battery charger")
         message("ecu_vag_742", "Thermal management (unconfirmed)")
+        message("ecu_vag_0076", "Electric drive (unconfirmed)")
+        message("ecu_vag_007b", "High-voltage battery (unconfirmed)")
+        message("ecu_vag_00b9", "DC-DC converter (unconfirmed)")
     }
 }
