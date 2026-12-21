@@ -14,7 +14,8 @@ import io.carreader.app.transport.AndroidTransportProvider
 import io.carreader.app.transport.TransportLog
 import io.carreader.app.ui.MainViewModel
 import io.carreader.app.ui.confirm.DialogConfirmationPort
-import io.carreader.core.guard.ClearOnlyPolicy
+import io.carreader.app.logging.FileCodingBackupStore
+import io.carreader.core.guard.SettingsPolicy
 import io.carreader.core.log.RingTrafficLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,15 +40,17 @@ class AppContainer(private val app: Application) {
     val traffic = RingTrafficLog(capacity = 20_000, clock = clock)
     val audit = AppAuditLog(File(app.filesDir, "audit.log"))
     val debugLog = AppDebugLog(app.filesDir)
+    val codingBackups = FileCodingBackupStore(File(app.filesDir, "coding-backups.txt"))
     val confirmation = DialogConfirmationPort()
     val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val sessionDeps = SessionDependencies(
-        policy = ClearOnlyPolicy { settings.mutationsEnabled },
+        policy = SettingsPolicy({ settings.mutationsEnabled }, { settings.codingEnabled }),
         confirmation = confirmation,
         audit = audit,
         traffic = traffic,
         clock = clock,
+        codingBackups = codingBackups,
     )
 
     val appInfo: AppInfo by lazy {

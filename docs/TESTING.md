@@ -22,7 +22,8 @@
 | Model year and table fit: values from a table that is not clearly this car's (other model, year not verified in OBDb, year unknown) are listed apart as "Not verified for this car" with the reason | tested on the simulator; the model year is known only for Volkswagen-group and North American VINs |
 | Mileage check: dashboard mileage vs the copies in engine, gearbox and ABS units, mileage stamps of past events, gearbox drive time / engine hours and average speed (VW group from OBDb rows; OBD-II PIDs A6 and 7F on any car) | tested on the simulator, including a rolled-back Passat demo |
 | Clear DTCs (OBD service 04, UDS 0x14) | off by default; enable in Settings; guarded; the records are read and saved to the audit log first and read again afterwards; a KWP2000 fault memory is never cleared; a unit that refuses 0x14 in the default session is asked once more in the extended session |
-| Writes, coding, adaptations, routines | not in this build |
+| Long coding, VW group on UDS (phase 3, [LONG_CODING.md](LONG_CODING.md)): read the coding, named settings for known unit families, byte and bit editor, write with the VW coding login, read-back check, restore of any saved coding | off by default (its own setting); guarded; the coding is saved before every write; never on emission units; needs an OBDLink (STN) adapter for the long requests; tested on the simulator only |
+| Adaptations, routines, other writes | not in this build |
 
 ## Before the first drive
 

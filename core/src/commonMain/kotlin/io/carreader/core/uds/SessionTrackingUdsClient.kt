@@ -124,6 +124,9 @@ class SessionTrackingUdsClient(
 
     override suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> = tracked(target) { inner.readKwpDtcs(target) }
 
+    override suspend fun writeDataByIdentifier(target: EcuAddress, did: Int, data: ByteArray) =
+        tracked(target) { inner.writeDataByIdentifier(target, did, data) }
+
     override suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int) =
         tracked(target) { inner.clearDiagnosticInformation(target, group) }
 

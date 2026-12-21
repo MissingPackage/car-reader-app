@@ -57,6 +57,7 @@ import io.carreader.app.ui.UiState
 @Composable
 fun SettingsScreen(state: UiState, vm: MainViewModel) {
     var confirmEnable by rememberSaveable { mutableStateOf(false) }
+    var confirmCoding by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold(title = stringResource(R.string.settings_title), onBack = { vm.back() }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -74,6 +75,17 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                 Text(stringResource(R.string.settings_mutations_hint), style = MaterialTheme.typography.bodyMedium)
             }
             WarningBox(stringResource(R.string.settings_mutations_warning))
+            Section {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.settings_coding), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(16.dp))
+                    Switch(
+                        checked = state.codingEnabled,
+                        onCheckedChange = { on -> if (on) confirmCoding = true else vm.setCodingEnabled(false) },
+                    )
+                }
+                Text(stringResource(R.string.settings_coding_hint), style = MaterialTheme.typography.bodyMedium)
+            }
             Text(stringResource(R.string.settings_never), style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -86,6 +98,17 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
                 TextButton(onClick = { confirmEnable = false; vm.setMutationsEnabled(true) }) { Text(stringResource(R.string.settings_enable)) }
             },
             dismissButton = { TextButton(onClick = { confirmEnable = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+    if (confirmCoding) {
+        AlertDialog(
+            onDismissRequest = { confirmCoding = false },
+            title = { Text(stringResource(R.string.settings_coding)) },
+            text = { Text(stringResource(R.string.settings_coding_question)) },
+            confirmButton = {
+                TextButton(onClick = { confirmCoding = false; vm.setCodingEnabled(true) }) { Text(stringResource(R.string.settings_enable)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmCoding = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

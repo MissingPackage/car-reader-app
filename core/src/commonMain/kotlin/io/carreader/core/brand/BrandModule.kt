@@ -1,5 +1,7 @@
 package io.carreader.core.brand
 
+import io.carreader.core.coding.CodingMessages
+import io.carreader.core.coding.LongCodingProtocol
 import io.carreader.core.link.BusActivity
 import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
@@ -160,7 +162,8 @@ enum class FaultMemory {
 
 /**
  * Port: everything brand-specific. A new brand = a new implementation (usually extending [UdsBrandModule]),
- * registered in [BrandRegistry]. Brand modules never write: mutations go through the session and WriteGuard.
+ * registered in [BrandRegistry]. Brand modules never write by themselves: mutations go through the session and
+ * WriteGuard (a [LongCodingProtocol] says how to write a coding; the session decides when, inside the guard).
  */
 interface BrandModule {
     val id: String
@@ -211,6 +214,9 @@ interface BrandModule {
 
     /** Mileage and operating-time counters of this brand, for the mileage check; null when it knows none. */
     val counterCatalog: CounterCatalog? get() = null
+
+    /** How this brand reads and writes the long coding of its units; null when it does not. */
+    val longCoding: LongCodingProtocol? get() = null
 }
 
 /** Holds every brand module; the session asks it which one fits the connected car. */
@@ -220,5 +226,6 @@ class BrandRegistry(private val modules: List<BrandModule>) {
     fun byId(id: String): BrandModule? = modules.firstOrNull { it.id == id }
 
     /** Every message the core and these brand modules can show, plus the [more] sets of the application itself. */
-    fun messages(vararg more: MessageSet): MessageCatalog = MessageCatalog(listOf(CoreMessages) + modules.map { it.messages } + more)
+    fun messages(vararg more: MessageSet): MessageCatalog =
+        MessageCatalog(listOf(CoreMessages, CodingMessages) + modules.map { it.messages } + more)
 }

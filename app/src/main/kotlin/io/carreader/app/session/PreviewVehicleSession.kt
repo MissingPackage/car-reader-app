@@ -1,5 +1,16 @@
 package io.carreader.app.session
 
+import io.carreader.brands.vag.VagCodingCatalog
+import io.carreader.core.coding.CodingBackup
+import io.carreader.core.coding.CodingBackupStore
+import io.carreader.core.coding.CodingChangedException
+import io.carreader.core.coding.CodingDiff
+import io.carreader.core.coding.CodingMessages
+import io.carreader.core.coding.CodingRules
+import io.carreader.core.coding.CodingSnapshot
+import io.carreader.core.coding.UnitIdentity
+import io.carreader.core.guard.GuardDenied
+import io.carreader.core.util.hexToBytes
 import io.carreader.app.transport.TransportMessages
 import io.carreader.core.brand.BrandModule
 import io.carreader.core.brand.DataItem
@@ -213,6 +224,43 @@ class PreviewVehicleSession(
             ecuDtcs.remove(ecu.code)
         }
     }
+
+    // Long coding: the preview Passat's instrument cluster, with the same rules as a real session (emission units refused,
+    // the coding saved before every write). The cluster is not a family the VW catalog names, so only the byte editor applies.
+    private var clusterCoding = "1D0E18412388CF0500".hexToBytes()
+    private val codingBackups = CodingBackupStore.InMemory()
+    private val clusterIdentity = UnitIdentity("3G0920751B", "0411", "EV_DashBoardVWMQB37X")
+
+    override fun codingSupported(ecu: EcuDescriptor): Boolean = ecu.code in setOf("17", "01")
+
+    override suspend fun readCoding(ecu: EcuDescriptor): CodingSnapshot {
+        delay(stepDelayMs)
+        val emission = ecu.address.requestId in CodingRules.EMISSION_UNITS
+        val identity = if (emission) UnitIdentity("04L906021DT", "6301", "EV_ECM20TDI01104L906021DT") else clusterIdentity
+        val coding = if (emission) "0114000032240800EF00".hexToBytes() else clusterCoding.copyOf()
+        return CodingSnapshot(ecu, identity, coding, VagCodingCatalog.catalog.profileFor(identity), if (emission) CodingMessages.REFUSED_EMISSION.text() else null)
+    }
+
+    override suspend fun writeCoding(snapshot: CodingSnapshot, planned: ByteArray): ByteArray {
+        val ecu = snapshot.ecu
+        val request = MutationRequest(
+            MutationKind.WRITE_CODING, ecu.address, "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})",
+            CodingMessages.DESC_WRITE.text(CodingDiff.describe(snapshot.coding, planned).joinToString("; ")),
+            identifiers = setOf(0x0600, 0xF198, 0xF199),
+        )
+        snapshot.refusal?.let { throw GuardDenied(request, listOf(it)) }
+        return guard.execute(request, guardContext, evidence = {
+            if (!clusterCoding.contentEquals(snapshot.coding)) throw CodingChangedException(snapshot.coding, clusterCoding)
+            CodingBackup(clock(), SAMPLE_VIN, ecu.code, ecu.address.requestId, clusterIdentity, clusterCoding.copyOf(), planned).also { codingBackups.save(it) }.describe()
+        }) {
+            clusterCoding = planned.copyOf()
+            planned
+        }
+    }
+
+    override suspend fun codingBackups(ecu: EcuDescriptor): List<CodingBackup> = codingBackups.list(SAMPLE_VIN, ecu.address.requestId)
+
+    override suspend fun restoreCoding(snapshot: CodingSnapshot, backup: CodingBackup): ByteArray = writeCoding(snapshot, backup.coding)
 
     // Mileage: the preview car shows a rolled-back cluster (the same layout as the real VW catalog).
     private val counterContext get() = VehicleContext(Vin.parseOrNull(SAMPLE_VIN), Manufacturer("Volkswagen AG", "Volkswagen", "vag", "Germany"), 2016, canBus = true)

@@ -208,6 +208,7 @@ class ElmLink(
         if (profile == null) throw LinkException(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
         require(payload.isNotEmpty()) { "Empty request" }
         ensureReady()
+        checkLength(target, payload)
         val sid = payload[0].toInt() and 0xFF
         if (patient) {
             optional("ATAT1")
@@ -920,9 +921,27 @@ class ElmLink(
         else -> null
     }
 
+    /**
+     * A request longer than one CAN frame (7 bytes, 6 with extended addressing) needs ISO 15765-2 segmentation on
+     * the way out, which an ELM327 cannot do: only STN chips send it, with `STPX` (OBDLink FRPM rev. F, 8.6). Such a
+     * request is refused before anything is sent when the adapter cannot segment it, or the unit needs extended
+     * addressing (not tried with `STPX` here).
+     */
+    private fun checkLength(target: EcuAddress, payload: ByteArray) {
+        if (payload.size <= SINGLE_FRAME_MAX) {
+            if (target.extendedAddress != null && payload.size > SINGLE_FRAME_MAX - 1) throw LinkException(CoreMessages.LONG_REQUEST_ADAPTER.text(payload.size))
+            return
+        }
+        if (profile?.supportsStCommands != true || target.extendedAddress != null || protocol?.isCan == false) {
+            throw LinkException(CoreMessages.LONG_REQUEST_ADAPTER.text(payload.size))
+        }
+    }
+
     /** One request/answer round with prompt and restart checks; errors are left to [checkErrors]. */
     private suspend fun exchange(payload: ByteArray, idleMs: Long): ParsedReply {
-        val reply = cmd(payload.toHex(""), idleMs, SEARCH_BUDGET_MS)
+        // STPX takes the header set with ATSH and turns transmit segmentation on for this message only.
+        val text = if (payload.size > SINGLE_FRAME_MAX) "STPX d:${payload.toHex("")}" else payload.toHex("")
+        val reply = cmd(text, idleMs, SEARCH_BUDGET_MS)
         if (!reply.promptSeen) {
             throw LinkException("Adapter did not finish answering ${payload.toHex()} within $idleMs ms; it will be resynchronized before the next request")
         }
@@ -1152,6 +1171,9 @@ class ElmLink(
     }
 
     companion object {
+        /** The longest request an ISO 15765-2 single frame carries with normal addressing. */
+        const val SINGLE_FRAME_MAX = 7
+
         /** How long the `ATZ` banner may take (slow clones and Wi-Fi adapters: about 2 s). */
         const val RESET_TIMEOUT_MS = 3000L
         const val COMMAND_TIMEOUT_MS = 1000L

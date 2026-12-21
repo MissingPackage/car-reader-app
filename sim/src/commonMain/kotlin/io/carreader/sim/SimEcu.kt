@@ -86,6 +86,7 @@ object Nrcs {
     const val SUB_FUNCTION_NOT_SUPPORTED = 0x12
     const val INCORRECT_LENGTH = 0x13
     const val CONDITIONS_NOT_CORRECT = 0x22
+    const val REQUEST_SEQUENCE_ERROR = 0x24
     const val REQUEST_OUT_OF_RANGE = 0x31
     const val SECURITY_ACCESS_DENIED = 0x33
     const val RESPONSE_PENDING = 0x78

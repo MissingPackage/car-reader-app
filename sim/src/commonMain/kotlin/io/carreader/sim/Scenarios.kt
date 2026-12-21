@@ -144,7 +144,7 @@ object Scenarios {
             vagUds("Adaptive cruise control", 0x757, 0x7C1, vagIds("4M0907561", "0240", "4M0907561", "H02", "ACC Bosch", "B00000X4567890", vin, "0300"), signals, extraDids),
             vagUds("Airbag", 0x715, 0x77F, vagIds("80A959655B", "0450", "80A959655B", "H12", "AirbagAU10", "004F1X0Y5B5678", vin, "13004655"), signals, extraDids),
             vagUds(
-                "Instruments", 0x714, 0x77E, vagIds("80A920790A", "0352", "80A920790A", "H21", "KOMBI", "AUZ7Z0K5678901", vin, "1E0F0000"), signals, extraDids,
+                "Instruments", 0x714, 0x77E, vagIds("80A920790A", "0352", "80A920790A", "H21", "KOMBI", "AUZ7Z0K5678901", vin, "1E0F1851238ACF050285E80018000000", dataSet = "EV_DashBoardFPKAU49X"), signals, extraDids,
                 live = mapOf(0x22B8 to { _ -> u32(odo() * 1000 + 450) }), // odometer, raw / 1000 km (Q5_ODO_MILEAGE_HR)
             ),
             vagUds("Gateway", 0x710, 0x77A, vagIds("4M0907468G", "0930", "4M0907468G", "H35", "GW MLBevo", "1704000000B567", vin, "040203000500"), signals, extraDids, live = gatewayDids),
@@ -375,11 +375,19 @@ object Scenarios {
             UdsEcu(
                 dids = ids, extraDids = all.mapValues { (_, f) -> { f(signals) } }, extendedSessionDids = extendedOnly,
                 dtcs = dtcs, pendingCount = pendingCount,
+                writableDids = VAG_CODING_DIDS, codingLogin = 0x0600,
             ),
         )
     }
 
-    /** The identification DIDs read on scan (docs/CONTRACTS.md), ASCII except 0600 coding (hex bytes). */
+    /** What VW units take for a long coding: the coding, after the workshop code and the date (the "login"). */
+    private val VAG_CODING_DIDS = setOf(0x0600, 0xF198, 0xF199)
+
+    /**
+     * The identification DIDs read on scan (docs/CONTRACTS.md), ASCII except 0600 coding (hex bytes), plus what the
+     * coding needs: the ASAM/ODX data set name (F19E, [dataSet]) and the coding fingerprint (F1A5: workshop code
+     * 00 01 2F, importer 4C, device 00 1A, as VW tools write it; invented).
+     */
     private fun vagIds(
         partNumber: String,
         software: String,
@@ -389,7 +397,10 @@ object Scenarios {
         serial: String,
         vin: String,
         codingHex: String,
+        dataSet: String = "EV_" + system.filter { it.isLetterOrDigit() },
     ): Map<Int, ByteArray> = mapOf(
+        0xF19E to dataSet.encodeToByteArray(),
+        0xF1A5 to bytesOf(0x00, 0x01, 0x2F, 0x4C, 0x00, 0x1A),
         0xF187 to partNumber.padEnd(11).encodeToByteArray(),
         0xF189 to software.encodeToByteArray(),
         0xF191 to hardware.padEnd(11).encodeToByteArray(),

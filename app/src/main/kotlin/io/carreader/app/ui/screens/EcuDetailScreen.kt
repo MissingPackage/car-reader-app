@@ -9,6 +9,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.layout.fillMaxWidth
+import io.carreader.app.ui.Screen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -85,6 +88,14 @@ fun EcuDetailScreen(code: String, state: UiState, vm: MainViewModel) {
                 }
             }
             if (detail?.clearing == true) item { Loading(stringResource(R.string.faults_clearing)) }
+            if (vm.codingSupported(code)) {
+                item {
+                    OutlinedButton(onClick = { vm.navigate(Screen.Coding(code)) }, modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.material3.Icon(Icons.Filled.Tune, contentDescription = null)
+                        Text("  " + stringResource(R.string.ecu_coding_open))
+                    }
+                }
+            }
 
             val items = detail?.items.orEmpty()
             if (items.isNotEmpty()) {

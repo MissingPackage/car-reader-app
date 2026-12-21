@@ -34,6 +34,10 @@ object CoreMessages : MessageSet() {
     val ECU_BUSY_ASKS = message("msg_ecu_busy_asks", "ECU {0} still busy (response pending) after {1} repeated requests")
     val NEGATIVE_RESPONSE = message("msg_negative_response", "Negative response to 0x{0}: 0x{1} {2}")
     val NO_RESPONSE = message("msg_no_response", "No response from 0x{0}")
+    val LONG_REQUEST_ADAPTER = message(
+        "msg_long_request_adapter",
+        "This request is {0} bytes long and needs more than one CAN frame, which only OBDLink (STN) adapters can send: nothing was sent",
+    )
 
     // ---- module scan
     val SCAN_FAILED = message("scan_error_failed", "Scan failed")

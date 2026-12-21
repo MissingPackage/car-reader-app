@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.carreader.app.R
 import io.carreader.app.ui.confirm.DialogConfirmationPort
 import io.carreader.app.ui.screens.AboutScreen
+import io.carreader.app.ui.screens.CodingScreen
 import io.carreader.app.ui.screens.ConnectScreen
 import io.carreader.app.ui.screens.EcuDetailScreen
 import io.carreader.app.ui.screens.FaultCodesScreen
@@ -59,6 +60,7 @@ fun AppRoot(viewModel: MainViewModel, onExit: () -> Unit) {
         Screen.Modules -> ModulesScreen(state, viewModel)
         Screen.Mileage -> MileageScreen(state, viewModel)
         is Screen.EcuDetail -> EcuDetailScreen(screen.code, state, viewModel)
+        is Screen.Coding -> CodingScreen(screen.code, state, viewModel)
         Screen.Settings -> SettingsScreen(state, viewModel)
         Screen.Log -> LogScreen(state, viewModel)
         Screen.About -> AboutScreen(viewModel)
@@ -136,6 +138,14 @@ private fun MessageDialog(message: UiMessage, vm: MainViewModel) {
         UiMessage.EcuCodesCleared -> {
             title = stringResource(R.string.cleared_title)
             body = { Text(stringResource(R.string.cleared_ecu), style = MaterialTheme.typography.bodyLarge) }
+        }
+        UiMessage.CodingWritten -> {
+            title = stringResource(R.string.cleared_title)
+            body = { Text(stringResource(R.string.coding_written), style = MaterialTheme.typography.bodyLarge) }
+        }
+        UiMessage.CodingRestored -> {
+            title = stringResource(R.string.cleared_title)
+            body = { Text(stringResource(R.string.coding_restored), style = MaterialTheme.typography.bodyLarge) }
         }
         UiMessage.ClearFailed -> {
             title = stringResource(R.string.error_title)

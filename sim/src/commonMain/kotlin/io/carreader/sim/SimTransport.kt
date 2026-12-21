@@ -318,6 +318,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
             } ?: listOf("?")
             cmd.startsWith("STCMM") -> cmd.substring(5).toIntOrNull()?.takeIf { it in 0..2 }?.let { monitorMode = it; listOf("OK") } ?: listOf("?")
             cmd == "STMA" -> monitor()
+            cmd.startsWith("STPX") -> stpx(cmd.substring(4))
             cmd.startsWith("STP") && cmd.length == 5 -> stProtocol(cmd.substring(3))
             else -> listOf("?")
         }
@@ -469,7 +470,19 @@ class SimTransport(val scenario: SimScenario) : Transport {
 
     // --- vehicle requests --------------------------------------------------------------------------
 
-    private fun request(cmd: String): List<String> {
+    /** Every message sent with `STPX` (segmented when longer than one frame), as hex. */
+    val segmentedRequests = ArrayList<String>()
+
+    /** `STPX d:<hex>[, t:.., r:..]`: the data sent with the ATSH header, segmented by the adapter when it is long. */
+    private fun stpx(params: String): List<String> {
+        val fields = params.split(',').associate { it.substringBefore(':') to it.substringAfter(':', "") }
+        val data = fields["D"]?.takeIf { it.isNotEmpty() && isHex(it) && it.length % 2 == 0 } ?: return listOf("?")
+        if (fields.keys.any { it !in setOf("D", "T", "R") }) return listOf("?")
+        segmentedRequests += data
+        return request(data, segmented = true)
+    }
+
+    private fun request(cmd: String, segmented: Boolean = false): List<String> {
         if (!isHex(cmd)) return listOf("?")
         var hex = cmd
         var maxResponses = Int.MAX_VALUE
@@ -479,7 +492,7 @@ class SimTransport(val scenario: SimScenario) : Transport {
         }
         val payload = parseHexBytes(hex)
         val maxPayload = if (extendedAddressing() != null) 6 else 7
-        if (payload.isEmpty() || payload.size > maxPayload) return listOf("?")
+        if (payload.isEmpty() || (payload.size > maxPayload && !segmented)) return listOf("?")
 
         val prefix = ArrayList<String>()
         val vehicle = scenario.vehicle

@@ -35,8 +35,8 @@ interface UdsTimeoutAdjustable {
 
 /**
  * ISO 14229-1 client over a [DiagnosticLink]. Physical requests only, one answering ECU per request.
- * Read services plus ClearDiagnosticInformation (which the gated link refuses outside WriteGuard).
- * WriteDataByIdentifier, RoutineControl and SecurityAccess are deliberately not implemented.
+ * Read services plus ClearDiagnosticInformation and WriteDataByIdentifier (which the gated link refuses outside
+ * WriteGuard). RoutineControl and SecurityAccess are deliberately not implemented.
  */
 class DefaultUdsClient(
     private val link: GatedDiagnosticLink,
@@ -99,6 +99,14 @@ class DefaultUdsClient(
             return parseKwpDtcRecords(response)
         }
         throw refused ?: NegativeResponseException(SID_KWP_READ_DTC, 0x11)
+    }
+
+    override suspend fun writeDataByIdentifier(target: EcuAddress, did: Int, data: ByteArray) {
+        require(did in 0..0xFFFF) { "Data identifier must be two bytes: $did" }
+        val response = exchange(target, byteArrayOf(SID_WRITE_DID.toByte(), (did shr 8).toByte(), did.toByte()) + data)
+        if (response.size < 3 || ((response.u8(1) shl 8) or response.u8(2)) != did) {
+            throw UdsProtocolException("Response ${response.toHex()} does not echo DID ${did.toString(16)}")
+        }
     }
 
     override suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int) {
@@ -165,6 +173,7 @@ class DefaultUdsClient(
         const val SID_READ_DTC = 0x19
         const val SID_READ_LOCAL_ID = 0x21
         const val SID_READ_DID = 0x22
+        const val SID_WRITE_DID = 0x2E
         const val SID_TESTER_PRESENT = 0x3E
         const val REPORT_DTC_BY_STATUS_MASK = 0x02
         private val KWP_STATUS_REQUESTS = listOf(0x00, 0x02)

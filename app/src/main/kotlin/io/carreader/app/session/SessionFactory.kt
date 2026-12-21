@@ -7,6 +7,7 @@ import io.carreader.brands.stellantis.StellantisBrandModule
 import io.carreader.brands.toyota.ToyotaBrandModule
 import io.carreader.brands.vag.VagBrandModule
 import io.carreader.core.brand.BrandRegistry
+import io.carreader.core.coding.CodingBackupStore
 import io.carreader.core.guard.AuditLog
 import io.carreader.core.guard.ConfirmationPort
 import io.carreader.core.guard.GuardPolicy
@@ -22,6 +23,8 @@ class SessionDependencies(
     val audit: AuditLog,
     val traffic: TrafficLog,
     val clock: () -> Long,
+    /** Where a coding is saved before it is overwritten: a file in the app's storage. */
+    val codingBackups: CodingBackupStore = CodingBackupStore.InMemory(),
 )
 
 /**
@@ -33,5 +36,8 @@ object SessionFactory {
     fun brandRegistry(): BrandRegistry = BrandRegistry(listOf(VagBrandModule(), StellantisBrandModule(), ToyotaBrandModule(), FordBrandModule(), MercedesBrandModule(), SmartBrandModule()))
 
     fun create(transport: Transport, deps: SessionDependencies): VehicleSession =
-        DefaultVehicleSession(transport, brandRegistry(), deps.policy, deps.confirmation, deps.audit, deps.traffic, deps.clock)
+        DefaultVehicleSession(
+            transport, brandRegistry(), deps.policy, deps.confirmation, deps.audit, deps.traffic, deps.clock,
+            codingBackups = deps.codingBackups,
+        )
 }
