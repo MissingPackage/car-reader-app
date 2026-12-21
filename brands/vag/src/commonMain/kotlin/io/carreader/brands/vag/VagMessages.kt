@@ -10,6 +10,8 @@ object VagMessages : MessageSet() {
     init {
         message("mileage_note_snapshot", VagCounters.SNAPSHOT_NOTE)
         message("mileage_note_units", VagCounters.UNITS_NOTE)
+        message("history_note_vag_service_count", VagHistory.SERVICE_COUNT_NOTE)
+        message("history_note_vag_deployment", VagHistory.DEPLOYMENT_NOTE)
         message("note_vag_kline", VagBrandModule.KLINE_NOTE)
         message("note_vag_tp20", VagBrandModule.TP20_NOTE)
         message("ecu_vag_03", "Brakes (ABS/ESC)")

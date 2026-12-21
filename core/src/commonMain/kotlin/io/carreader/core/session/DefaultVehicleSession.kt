@@ -41,8 +41,13 @@ import io.carreader.core.obd2.VehicleIdentification
 import io.carreader.core.text.CoreMessages
 import io.carreader.core.transport.Transport
 import io.carreader.core.transport.TransportException
+import io.carreader.core.util.hex4
+import io.carreader.core.util.toHex
 import io.carreader.core.link.LinkException
 import io.carreader.core.uds.DefaultUdsClient
+import io.carreader.core.history.CalendarDate
+import io.carreader.core.history.HistoryReader
+import io.carreader.core.history.VehicleHistory
 import io.carreader.core.uds.NegativeResponseException
 import io.carreader.core.uds.SessionReason
 import io.carreader.core.uds.ExtendedSessions
@@ -395,6 +400,31 @@ class DefaultVehicleSession(
     override fun counterNotes(): List<String> {
         val s = summary ?: return emptyList()
         return counterReader(s.brand).notes(measured(s.context))
+    }
+
+    override suspend fun readHistory(reports: List<EcuReport>, currentKm: Double?): VehicleHistory {
+        val s = currentSummary()
+        info("vehicle history: reading stored fault records, crash counters and service resets")
+        val today = CalendarDate.ofEpochMillis(clock()).takeIf { it.year >= BUILD_YEAR }
+        return try {
+            HistoryReader(uds, s.brand, today, brandUds = DidCachingUdsClient(uds)).read(measured(s.context), reports, currentKm)
+                .also { h ->
+                    info("vehicle history: ${h.faults.size} faults, ${h.faults.sumOf { it.occurrences.size }} stored records, " +
+                        "${h.stamps.size} mileages, ${h.timeline.points.size} dated mileages, ${h.timeline.decreases.size} decreases")
+                    for (f in h.faults) {
+                        info("history ${f.module} ${f.dtc.code}: mileage id ${f.mileageDid?.hex4()}, date id " +
+                            "${f.dateDid?.hex4()}, records ${f.occurrences.joinToString { "${it.record}:${it.km}/${it.date} ${it.fields}" }}" +
+                            (f.extendedData?.let { ", extended ${it.toHex()}" } ?: "") + (f.problem?.let { ", $it" } ?: ""))
+                    }
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            if (e is TransportException || e.cause is TransportException) markLost(e)
+            throw e
+        } finally {
+            if (_state.value is ConnectionState.Connected) uds.leaveAllExtendedSessions()
+        }
     }
 
     /** The context with what the driver has measured on pins 3/11 since the car was identified. */

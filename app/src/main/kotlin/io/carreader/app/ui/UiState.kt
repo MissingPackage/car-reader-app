@@ -5,6 +5,7 @@ import io.carreader.app.transport.ConnectTarget
 import io.carreader.app.transport.DeviceEntry
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuReport
+import io.carreader.core.history.VehicleHistory
 import io.carreader.core.mileage.CounterReading
 import io.carreader.core.mileage.MileageCheck
 import io.carreader.core.obd2.Dtc
@@ -96,6 +97,14 @@ data class MileageState(
     val expected: Int = 0,
     val readings: List<CounterReading> = emptyList(),
     val check: MileageCheck? = null,
+    val error: String? = null,
+    val history: HistoryState = HistoryState(),
+)
+
+/** Vehicle history, read on request after the mileage check: [history] once read, [error] when it failed. */
+data class HistoryState(
+    val running: Boolean = false,
+    val history: VehicleHistory? = null,
     val error: String? = null,
 )
 

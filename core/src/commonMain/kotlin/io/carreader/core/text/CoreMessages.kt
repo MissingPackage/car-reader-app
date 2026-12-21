@@ -130,6 +130,25 @@ object CoreMessages : MessageSet() {
     val VALUE_UNKNOWN_UNIT_CODE = message("value_unknown_unit_code", "{0} (unknown unit code {1})")
     val OBD_MODULE_UNIT = message("mileage_obd_module", "OBD-II ({0})")
 
+    // ---- vehicle history (fault snapshots, crash counters, service resets)
+    val HISTORY_NO_SNAPSHOT = message("history_no_snapshot", "The unit keeps no stored records for this fault")
+    val HISTORY_SNAPSHOT_REFUSED = message("history_snapshot_refused", "The unit did not give the stored records of this fault: {0}")
+    val HISTORY_SNAPSHOT_PARTIAL = message(
+        "history_snapshot_partial",
+        "Part of the stored records could not be split: the length of identifier {0} is not known",
+    )
+    val HISTORY_FAULT_STAMP = message("history_fault_stamp", "Fault {0}, stored record {1}")
+    val HISTORY_MEASURED_NOTE = message(
+        "history_measured_note",
+        "The mileage and date stored with faults are found by measurement: the same identifier read live from the " +
+            "unit must give today's mileage or date. Where none does, the stored records are shown as raw bytes.",
+    )
+    val HISTORY_NO_CURRENT_KM = message(
+        "history_no_current_km",
+        "No confirmed dashboard mileage was read, so the mileage stored with faults could not be found.",
+    )
+    val HISTORY_NO_SCAN = message("history_no_scan", "No control unit with a fault memory was found: scan the modules first.")
+
     // ---- control unit names every brand uses
     val UNIT_ENGINE = message("unit_engine", "Engine")
     val UNIT_TRANSMISSION = message("unit_transmission", "Transmission")

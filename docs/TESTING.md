@@ -63,11 +63,15 @@ diagnostics log from a real car answers the open questions; the ones that matter
   KWP2000 way.
 - Any unit that answers "response pending" (7F xx 78): that the answer arrives and the request is not repeated.
 - A car with fault codes: that the state shown matches what another tool shows.
+- VW group, vehicle history (docs/HISTORY.md): whether the fault records split into identifiers, whether the
+  mileage and date identifiers are found (a VCDS or ODIS auto-scan of the same car names them), the airbag crash
+  counters, and the Octavia service rows on years other than 2015.
 
 ## Known limits
 
-- Mileage check: an indication, not proof. Only identifiers published in OBDb are read; mileage stamps stored
-  with UDS fault codes, and airbag/gateway/door units, are not read (no public layout). Differences up to
+- Mileage check: an indication, not proof. Only identifiers published in OBDb are read; gateway and door units
+  are not read (no public layout). On VW-group cars, mileage stamps stored with UDS fault codes are read by the
+  vehicle history and found by measurement (docs/HISTORY.md). Differences up to
   max(100 km, 1 %) are treated as normal. "Possible rolled-back odometer" needs two or more units above a
   dashboard value that was read; one unit alone (possibly a used replacement), or any disagreement on a car whose
   cluster gave no value, is shown as "some values differ". "No differences found" needs two units with a running

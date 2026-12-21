@@ -6,6 +6,12 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
 }
 
 /**
+ * One stored snapshot record of a fault: its record number and the (identifier, data) pairs, in the order the unit
+ * sends them (ISO 14229-1 DTCSnapshotRecord).
+ */
+data class SimSnapshot(val record: Int, val fields: List<Pair<Int, ByteArray>>)
+
+/**
  * ISO 14229 read services plus ClearDiagnosticInformation for one ECU.
  *
  * - 0x10 01/03: default / extended session (`50 xx 00 32 01 F4`); 02 (programming) → 0x22.
@@ -15,6 +21,9 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
  * - 0x21: KWP2000 ReadDataByLocalIdentifier from [localIds] (Toyota); unknown identifier → 0x31, a unit
  *   without local identifiers → 0x11.
  * - 0x19 01 / 02 / 0A: DTC count, DTCs by status mask, all DTCs.
+ * - 0x19 03 / 04 / 06: snapshot identification, snapshot records by DTC ([snapshots], keyed by the 3-byte DTC;
+ *   record 0xFF = all, an unknown DTC or record → 0x31) and extended data ([extendedData], the bytes after the
+ *   DTC and status). With [snapshotIdentification] false, 0x19 03 → 0x12. A clear erases both.
  * - 0x14 FFFFFF (or a group): clears [dtcs]; refused with [clearRefusal] when it is set.
  * - with [kwpStatusRequest], the unit keeps its fault memory the KWP2000 way: 0x19 → 0x11 and
  *   `18 <kwpStatusRequest> FF 00` → `58 <count> (<hi> <lo> <status>)*`; another status request → 0x12.
@@ -50,7 +59,12 @@ class UdsEcu(
     var busyBeforeDone: Int = 1,
     /** 0x14 is refused with this NRC in every session (the Audi Q5 2020 engine answered `7F 14 11`, also in 03). */
     val clearRefusal: Int? = null,
+    snapshots: Map<Int, List<SimSnapshot>> = emptyMap(),
+    extendedData: Map<Int, ByteArray> = emptyMap(),
+    val snapshotIdentification: Boolean = true,
 ) : EcuBehavior {
+    val snapshots = snapshots.toMutableMap()
+    val extendedData = extendedData.toMutableMap()
     private var late: ByteArray? = null
     private var lateSid = 0
     private var noticesLeft = 0
@@ -125,6 +139,8 @@ class UdsEcu(
                 if (request.size != 4) return negative(sid, Nrcs.INCORRECT_LENGTH)
                 clearRefusal?.let { return negative(sid, it) }
                 dtcs.clear()
+                snapshots.clear()
+                extendedData.clear()
                 clearCount++
                 bytesOf(0x54)
             }
@@ -181,6 +197,27 @@ class UdsEcu(
                 records(dtcs.filter { it.status and availabilityMask and request.u8(2) != 0 }, 0x02)
             }
             0x0A -> records(dtcs, 0x0A)
+            0x03 -> {
+                if (!snapshotIdentification) return negative(0x19, Nrcs.SUB_FUNCTION_NOT_SUPPORTED)
+                var out = bytesOf(0x59, 0x03)
+                for ((dtc, list) in snapshots) for (snap in list) out += bytesOf((dtc shr 16) and 0xFF, (dtc shr 8) and 0xFF, dtc and 0xFF, snap.record)
+                out
+            }
+            0x04, 0x06 -> {
+                if (request.size != 6) return negative(0x19, Nrcs.INCORRECT_LENGTH)
+                val dtc = (request.u8(2) shl 16) or (request.u8(3) shl 8) or request.u8(4)
+                val record = request.u8(5)
+                val stored = dtcs.firstOrNull { it.dtc3 == dtc } ?: return negative(0x19, Nrcs.REQUEST_OUT_OF_RANGE)
+                var out = bytesOf(0x59, request.u8(1), (dtc shr 16) and 0xFF, (dtc shr 8) and 0xFF, dtc and 0xFF, stored.status and 0xFF)
+                if (request.u8(1) == 0x06) return out + (extendedData[dtc] ?: ByteArray(0))
+                val list = snapshots[dtc].orEmpty().filter { record == 0xFF || it.record == record }
+                if (record != 0xFF && list.isEmpty()) return negative(0x19, Nrcs.REQUEST_OUT_OF_RANGE)
+                for (snap in list) {
+                    out += bytesOf(snap.record, snap.fields.size)
+                    for ((did, data) in snap.fields) out += did.u16() + data
+                }
+                out
+            }
             else -> negative(0x19, Nrcs.SUB_FUNCTION_NOT_SUPPORTED)
         }
     }

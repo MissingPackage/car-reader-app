@@ -5,6 +5,7 @@ import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.history.VehicleHistory
 import io.carreader.core.link.AdapterInfo
 import io.carreader.core.link.BusProtocol
 import io.carreader.core.mileage.CounterReading
@@ -78,4 +79,12 @@ interface VehicleSession {
     fun readCounters(): Flow<CounterReading> = emptyFlow()
     /** The brand's notes on counters it cannot read (English). */
     fun counterNotes(): List<String> = emptyList()
+
+    // Vehicle history (read only)
+    /**
+     * Reads the car's past: the stored records (mileage, date) of every fault in [reports] (a module scan), the
+     * brand's crash counters and service resets, and the dated mileages in order. [currentKm] is today's mileage
+     * from a confirmed value (the mileage check's reference), used to find the mileage in the stored records.
+     */
+    suspend fun readHistory(reports: List<EcuReport>, currentKm: Double?): VehicleHistory = VehicleHistory.EMPTY
 }

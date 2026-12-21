@@ -380,7 +380,7 @@ object Scenarios {
     }
 
     /** The identification DIDs read on scan (docs/CONTRACTS.md), ASCII except 0600 coding (hex bytes). */
-    private fun vagIds(
+    internal fun vagIds(
         partNumber: String,
         software: String,
         hardware: String,

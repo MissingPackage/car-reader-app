@@ -124,6 +124,15 @@ class SessionTrackingUdsClient(
 
     override suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> = tracked(target) { inner.readKwpDtcs(target) }
 
+    override suspend fun readDtcSnapshotIdentification(target: EcuAddress): List<Pair<Int, Int>> =
+        tracked(target) { inner.readDtcSnapshotIdentification(target) }
+
+    override suspend fun readDtcSnapshotRecords(target: EcuAddress, dtc: Int, record: Int): ByteArray =
+        tracked(target) { inner.readDtcSnapshotRecords(target, dtc, record) }
+
+    override suspend fun readDtcExtendedData(target: EcuAddress, dtc: Int, record: Int): ByteArray =
+        tracked(target) { inner.readDtcExtendedData(target, dtc, record) }
+
     override suspend fun clearDiagnosticInformation(target: EcuAddress, group: Int) =
         tracked(target) { inner.clearDiagnosticInformation(target, group) }
 

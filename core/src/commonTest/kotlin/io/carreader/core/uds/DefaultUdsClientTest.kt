@@ -30,6 +30,21 @@ class DefaultUdsClientTest {
     }
 
     @Test
+    fun snapshotAndExtendedDataRequestsAndEchoes() = runTest {
+        val link = ScriptedLink()
+            .on(0x710, "19 04 04 01 00 FF", "59 04 04 01 00 28 01 01 D0 01 02 4F 3E")
+            .on(0x710, "19 06 04 01 00 FF", "59 06 04 01 00 28 01 03")
+            .on(0x710, "19 03", "59 03 04 01 00 01 04 01 00 02 C0 03 5A 01")
+            .on(0x710, "19 04 04 01 00 02", "59 04 04 02 00 28 02 00")
+        val uds = DefaultUdsClient(link)
+        assertEquals("04 01 00 28 01 01 D0 01 02 4F 3E", uds.readDtcSnapshotRecords(ecu, 0x040100, 0xFF).toHex())
+        assertEquals("04 01 00 28 01 03", uds.readDtcExtendedData(ecu, 0x040100, 0xFF).toHex())
+        assertEquals(listOf(0x040100 to 1, 0x040100 to 2, 0xC0035A to 1), uds.readDtcSnapshotIdentification(ecu))
+        // An answer for another DTC is not taken for this one.
+        assertFailsWith<UdsProtocolException> { uds.readDtcSnapshotRecords(ecu, 0x040100, 0x02) }
+    }
+
+    @Test
     fun readDidRejectsWrongEcho() = runTest {
         val link = ScriptedLink().on(0x710, "22 F1 87", "62 F1 89 01")
         assertFailsWith<UdsProtocolException> { DefaultUdsClient(link).readDataByIdentifier(ecu, 0xF187) }

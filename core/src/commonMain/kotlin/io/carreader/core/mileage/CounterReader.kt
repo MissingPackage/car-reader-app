@@ -54,6 +54,8 @@ class CounterReader(
                     if (values.isEmpty()) emit(CounterReading(source, OBD_MODULE, null, ReadingStatus.NOT_SUPPORTED))
                     values.forEach { emit(normalize(source, it.ecu?.let { ecu -> CoreMessages.OBD_MODULE_UNIT.text(ecu) } ?: OBD_MODULE, it)) }
                 }
+                // Stored with faults, read by the history reader: never in a counter catalog.
+                is CounterOrigin.FaultRecord -> continue
                 is CounterOrigin.BrandData -> {
                     val module = moduleLabel(origin.ecu)
                     val brandModule = brand
