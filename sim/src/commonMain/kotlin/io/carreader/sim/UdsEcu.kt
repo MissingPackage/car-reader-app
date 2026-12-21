@@ -15,7 +15,7 @@ data class SimUdsDtc(val code: String, val failureType: Int = 0x00, val status: 
  * - 0x21: KWP2000 ReadDataByLocalIdentifier from [localIds] (Toyota); unknown identifier → 0x31, a unit
  *   without local identifiers → 0x11.
  * - 0x19 01 / 02 / 0A: DTC count, DTCs by status mask, all DTCs.
- * - 0x14 FFFFFF (or a group): clears [dtcs].
+ * - 0x14 FFFFFF (or a group): clears [dtcs]; refused with [clearRefusal] when it is set.
  * - with [kwpStatusRequest], the unit keeps its fault memory the KWP2000 way: 0x19 → 0x11 and
  *   `18 <kwpStatusRequest> FF 00` → `58 <count> (<hi> <lo> <status>)*`; another status request → 0x12.
  * - a DID in [refusedDids] → 0x33 securityAccessDenied (a unit behind a secure gateway or locked);
@@ -48,6 +48,8 @@ class UdsEcu(
     var deferredAnswers: Int = 0,
     var latePendingNotices: Int = 0,
     var busyBeforeDone: Int = 1,
+    /** 0x14 is refused with this NRC in every session (the Audi Q5 2020 engine answered `7F 14 11`, also in 03). */
+    val clearRefusal: Int? = null,
 ) : EcuBehavior {
     private var late: ByteArray? = null
     private var lateSid = 0
@@ -121,6 +123,7 @@ class UdsEcu(
             0x18 -> readKwpDtcs(request)
             0x14 -> {
                 if (request.size != 4) return negative(sid, Nrcs.INCORRECT_LENGTH)
+                clearRefusal?.let { return negative(sid, it) }
                 dtcs.clear()
                 clearCount++
                 bytesOf(0x54)

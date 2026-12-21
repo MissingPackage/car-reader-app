@@ -111,8 +111,31 @@ class UdsBrandModuleTest {
         val report = TestBrand().scan(gateway, DefaultUdsClient(link))
         assertFalse(report.present)
         assertEquals("gateway missing", report.error)
-        assertEquals(listOf("22 F1 87", "3E 00"), link.sent.map { it.second })
-        assertTrue(link.sent.all { it.third.timeoutMs == 500L })
+        // The quick probe, then TesterPresent once more with the adapter at its most patient.
+        assertEquals(listOf("22 F1 87", "3E 00", "3E 00"), link.sent.map { it.second })
+        assertEquals(listOf(false, false, true), link.sent.map { it.third.patient })
+        assertTrue(link.sent.take(2).all { it.third.timeoutMs == 500L })
+    }
+
+    @Test
+    fun slowUnitAnswersThePatientProbe() = runTest {
+        // A unit behind a gateway: silent while the adapter's adaptive timing is short, there when it waits longest.
+        val link = ScriptedLink()
+            .onPatient(0x710, "3E 00", "7E 00")
+            .on(0x710, "19 02 FF", "59 02 FF")
+        val report = TestBrand().scan(gateway, DefaultUdsClient(link))
+        assertTrue(report.present)
+    }
+
+    @Test
+    fun searchReportsOnlyUnitsThatAnswer() = runTest {
+        val link = ScriptedLink().on(0x710, "3E 00", "7E 00").on(0x710, "19 02 FF", "59 02 FF")
+        val brand = TestBrand()
+        assertEquals(null, brand.searchScan(engine, DefaultUdsClient(link)))
+        // A silent candidate costs one quick probe, never the patient one.
+        assertEquals(listOf("3E 00"), link.sent.map { it.second })
+        assertEquals(200L, link.sent.single().third.timeoutMs)
+        assertTrue(brand.searchScan(gateway, DefaultUdsClient(link))!!.present)
     }
 
     @Test

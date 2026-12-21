@@ -129,6 +129,7 @@
     <string name="modules_rescan">Scan again</string>
     <string name="modules_scanning">Scanning…</string>
     <string name="modules_scanning_progress">Scanning… %1$d of %2$d</string>
+    <string name="modules_searching">Searching the other diagnostic addresses for units not in the list…</string>
     <string name="modules_scan_failed">Scan stopped: %1$s</string>
     <string name="modules_none">No control modules to show.</string>
     <string name="modules_found">Found (%1$d)</string>
@@ -161,6 +162,11 @@
     <string name="log_hint">Everything exchanged with the adapter. If something does not work, share this log with us.</string>
     <string name="log_share">Share log</string>
     <string name="log_share_subject">Car Reader log (%1$s)</string>
+    <string name="log_save">Save as file</string>
+    <string name="log_saved">Log saved.</string>
+    <string name="log_save_failed">The log could not be saved: %1$s</string>
+    <string name="log_debug">App debug log (%1$d lines)</string>
+    <string name="log_debug_hint">The last crash of the app, if any, and what Android logged for this app. Saving or sharing the log includes it.</string>
     <string name="log_clear">Clear log</string>
     <string name="log_audit">Operations that modify the car</string>
     <string name="log_traffic">Adapter traffic (%1$d lines)</string>
@@ -288,6 +294,7 @@
     <string name="ecu_stla_power_steering">Power steering</string>
     <string name="ecu_stla_gear_selector">Gear selector</string>
     <string name="unit_hv_battery">High-voltage battery</string>
+    <string name="unit_found">Control unit found by address search</string>
     <string name="ecu_stla_electric_powertrain">Electric powertrain control</string>
     <string name="ecu_stla_electric_motor">Electric motor</string>
     <string name="ecu_stla_bcm">Body computer (BCM)</string>
@@ -320,6 +327,9 @@
     <string name="ecu_vag_8c">Hybrid battery management</string>
     <string name="ecu_vag_c6">High-voltage battery charger</string>
     <string name="ecu_vag_742">Thermal management (unconfirmed)</string>
+    <string name="ecu_vag_0076">Electric drive (unconfirmed)</string>
+    <string name="ecu_vag_007b">High-voltage battery (unconfirmed)</string>
+    <string name="ecu_vag_00b9">DC-DC converter (unconfirmed)</string>
     <string name="pid_01">Monitor status since DTCs cleared</string>
     <string name="pid_03">Fuel system status</string>
     <string name="pid_04">Calculated engine load</string>
@@ -628,6 +638,8 @@
     <string name="clear_unit_silent">the control unit did not answer</string>
     <string name="clear_memory_unreadable">the fault memory could not be read: %1$s</string>
     <string name="clear_kwp_unsupported">this unit keeps its fault memory the older KWP2000 way, and the app does not clear such a memory</string>
+    <string name="clear_refused">the unit refused the clear in the extended session too, so nothing was erased. Its answer: %1$s</string>
+    <string name="clear_refused_obd">the unit refused the clear in the extended session too, so nothing was erased. Its emission codes can be cleared from Fault codes (Clear fault codes). Its answer: %1$s</string>
     <string name="value_not_available">not available</string>
     <string name="value_on">On</string>
     <string name="value_off">Off</string>

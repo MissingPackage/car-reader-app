@@ -23,6 +23,15 @@ class ScriptedLink : io.carreader.core.guard.GatedDiagnosticLink {
         return this
     }
 
+    private val patientOnly = HashSet<Pair<Int, String>>()
+
+    /** Like [on], but the unit answers only requests sent with [RequestOptions.patient] (a slow unit). */
+    fun onPatient(requestId: Int, request: String, vararg answers: String): ScriptedLink {
+        on(requestId, request, *answers)
+        patientOnly += requestId to norm(request)
+        return this
+    }
+
     override suspend fun initialize(): AdapterInfo = error("not used")
     override val busProtocol: BusProtocol = BusProtocol.CAN_11_500
     override val adapterInfo: AdapterInfo? = null
@@ -30,6 +39,7 @@ class ScriptedLink : io.carreader.core.guard.GatedDiagnosticLink {
     override suspend fun request(target: EcuAddress, payload: ByteArray, options: RequestOptions): List<EcuResponse> {
         val key = target.requestId to payload.toHex()
         sent += Triple(target.requestId, key.second, options)
+        if (key in patientOnly && !options.patient) return emptyList()
         val queue = script[key] ?: return emptyList()
         val answer = if (queue.size > 1) queue.removeFirst() else queue.first()
         return answer.map { EcuResponse(target.responseId, it.hexToBytes()) }

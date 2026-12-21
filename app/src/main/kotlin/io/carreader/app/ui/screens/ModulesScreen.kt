@@ -66,12 +66,17 @@ fun ModulesScreen(state: UiState, vm: MainViewModel) {
                 item {
                     Column {
                         val done = scan.reports.size
+                        // The listed units are done: the scan is searching the rest of the address range.
+                        val searching = scan.expected > 0 && done >= scan.expected
                         Text(
-                            if (scan.expected > 0) stringResource(R.string.modules_scanning_progress, done, scan.expected)
-                            else stringResource(R.string.modules_scanning),
+                            when {
+                                searching -> stringResource(R.string.modules_searching)
+                                scan.expected > 0 -> stringResource(R.string.modules_scanning_progress, done, scan.expected)
+                                else -> stringResource(R.string.modules_scanning)
+                            },
                             style = MaterialTheme.typography.titleSmall,
                         )
-                        if (scan.expected > 0) {
+                        if (scan.expected > 0 && !searching) {
                             LinearProgressIndicator(progress = { done.toFloat() / scan.expected }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                         } else {
                             LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))

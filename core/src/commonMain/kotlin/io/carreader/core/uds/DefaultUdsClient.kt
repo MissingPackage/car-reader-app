@@ -20,6 +20,17 @@ class UdsProtocolException(message: String) : Exception(message)
  */
 interface UdsTimeoutAdjustable {
     fun withTimeout(timeoutMs: Long): UdsClient
+
+    /**
+     * A copy of the client that asks the adapter to wait as long as it can ([RequestOptions.patient]): the second
+     * probe of a unit that did not answer the quick one.
+     */
+    fun patiently(): UdsClient = withTimeout(PATIENT_TIMEOUT_MS)
+
+    companion object {
+        /** The adapter's longest wait (ATST FF, 1020 ms) and some margin. */
+        const val PATIENT_TIMEOUT_MS = 1_200L
+    }
 }
 
 /**
@@ -33,9 +44,14 @@ class DefaultUdsClient(
     /** Retries when "response pending" (0x78) or "busy, repeat request" (0x21) still reaches this layer. */
     private val maxRetries: Int = 3,
     private val busyRetryDelayMs: Long = 100,
+    /** Every request with [RequestOptions.patient]. */
+    private val patient: Boolean = false,
 ) : UdsClient, UdsTimeoutAdjustable {
 
-    override fun withTimeout(timeoutMs: Long): UdsClient = DefaultUdsClient(link, timeoutMs, maxRetries, busyRetryDelayMs)
+    override fun withTimeout(timeoutMs: Long): UdsClient = DefaultUdsClient(link, timeoutMs, maxRetries, busyRetryDelayMs, patient)
+
+    override fun patiently(): UdsClient =
+        DefaultUdsClient(link, maxOf(timeoutMs, UdsTimeoutAdjustable.PATIENT_TIMEOUT_MS), maxRetries, busyRetryDelayMs, patient = true)
 
     override suspend fun startSession(target: EcuAddress, session: UdsSession) {
         val response = exchange(target, byteArrayOf(SID_SESSION.toByte(), session.id.toByte()))
@@ -97,7 +113,7 @@ class DefaultUdsClient(
         val sid = payload.u8(0)
         var attempt = 0
         while (true) {
-            val responses = link.request(target, payload, RequestOptions(timeoutMs = timeoutMs, singleResponse = true))
+            val responses = link.request(target, payload, RequestOptions(timeoutMs = timeoutMs, singleResponse = true, patient = patient))
             val response = pick(target, responses) ?: throw NoResponseException(target)
             val data = response.payload
             if (data.isEmpty()) throw NoResponseException(target)

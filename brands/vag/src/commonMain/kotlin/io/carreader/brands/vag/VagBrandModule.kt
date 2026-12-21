@@ -19,7 +19,12 @@ import io.carreader.core.text.MessageSet
  * KWP2000 over VW TP2.0, which ELM327 adapters cannot do; [scanNotes] says so when it looks like that case.
  *
  * Measurements and counters come from the bundled OBDb tables through the shared [ObdbBrandModule]: the table of
- * the car's model when VIN positions 7-8 name a Passat or a Q5 ([VagData.modelOf]), both tables merged otherwise.
+ * the car's model when VIN positions 7-8 name a model with a table ([VagData.modelOf]), all tables merged otherwise.
+ *
+ * Electric cars on MEB (Enyaq, ID.4, Q4 e-tron...) keep their drive and battery units on 29-bit CAN ids
+ * (17FC00xx, answering on 17FE00xx); [units] adds them where the platform may have them. After the listed units,
+ * the scan searches the rest of the group's 11-bit request range ([searchCandidates]), so a unit the list lacks is
+ * found by asking the car.
  *
  * The UI can force this module for any car through [io.carreader.core.brand.BrandRegistry.byId] ("vag").
  */
@@ -35,7 +40,22 @@ class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBra
         return wmi in VAG_WMIS
     }
 
-    override fun units(vehicle: VehicleContext): List<EcuDescriptor> = VagEcus.all
+    /**
+     * The listed units the car's platform can have: the 29-bit units of the electric platform are asked only on MEB
+     * cars, on the Q5 (its plug-in hybrid battery) and on cars whose model is not known.
+     */
+    override fun units(vehicle: VehicleContext): List<EcuDescriptor> {
+        val model = VagData.modelOf(vehicle)
+        return when {
+            model.platform != VagPlatform.COMBUSTION -> VagEcus.all
+            model == VagModel.Q5 -> VagEcus.all.filter { it !in VagEcus.extended29 || it == VagEcus.HV_BATTERY }
+            else -> VagEcus.all.filter { it !in VagEcus.extended29 }
+        }
+    }
+
+    /** After the listed units, the rest of the group's 11-bit request range (CAN cars only). */
+    override fun searchCandidates(vehicle: VehicleContext): List<EcuDescriptor> =
+        if (vehicle.canBus) VagEcus.searchCandidates() else emptyList()
 
     override fun modelTables(vehicle: VehicleContext): List<ObdbTable>? = VagData.modelOf(vehicle).tables
 

@@ -93,9 +93,16 @@ class CounterReader(
         null
     }
 
-    /** TesterPresent with a short timeout: a negative answer still proves the unit is there. */
+    /**
+     * TesterPresent with a short timeout: a negative answer still proves the unit is there. A unit silent to it is
+     * asked once more with the adapter at its most patient (a slow unit behind a gateway), as the scan does.
+     */
     private suspend fun answers(ecu: EcuDescriptor): Boolean {
-        val probe = (uds as? UdsTimeoutAdjustable)?.withTimeout(probeTimeoutMs) ?: uds
+        val adjustable = uds as? UdsTimeoutAdjustable ?: return answers(ecu, uds)
+        return answers(ecu, adjustable.withTimeout(probeTimeoutMs)) || answers(ecu, adjustable.patiently())
+    }
+
+    private suspend fun answers(ecu: EcuDescriptor, probe: UdsClient): Boolean {
         return try {
             probe.testerPresent(ecu.address)
             true

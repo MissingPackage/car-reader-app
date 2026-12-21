@@ -222,7 +222,9 @@ class ElmLink(
         }
         selectBus(target)
         configureIfCan(target, payload, options)
-        val idle = idleTimeout(payload, options)
+        if (options.patient) waitLonger()
+        val idle = if (options.patient) maxOf(idleTimeout(payload, options), LONGEST_ADAPTER_TIMEOUT_MS + ADAPTER_MARGIN_MS)
+        else idleTimeout(payload, options)
 
         var parsed = exchange(payload, idle)
         if (parsed.firstError == ElmStatus.BUFFER_FULL && canRetryBufferFull(target, payload)) {
@@ -681,10 +683,19 @@ class ElmLink(
         if (optional(longest.command)) addressing.applied(longest)
     }
 
-    /** The preset on pins 6/14 that reaches [target]: the detected protocol, 29-bit when the target is. */
+    /**
+     * The preset on pins 6/14 that reaches [target]: the detected protocol, 29-bit when the target is, and 11-bit
+     * when the target is an 11-bit unit on a car whose OBD-II answers on 29-bit ids (Skoda Enyaq: OBD-II on
+     * 18DAF1xx, the gateway and body units on 0x7xx). The OBD-II ids the OBD layer uses on every car (0x7DF, 0x7E0,
+     * 0x7E1) stay on the detected preset, where [ElmAddressing.resolve] maps them onto their 29-bit twins.
+     */
     private fun wantedProtocol(target: EcuAddress): BusProtocol? {
         val detected = protocol ?: return null
-        return if (target.extendedId) EXTENDED_TWIN[detected] ?: detected else detected
+        return when {
+            target.extendedId -> EXTENDED_TWIN[detected] ?: detected
+            detected.extendedId && target.requestId !in ElmAddressing.OBD_ALIASES -> STANDARD_TWIN[detected] ?: detected
+            else -> detected
+        }
     }
 
     /** 29-bit identifiers for [target]: pins 3/11 are always 11-bit, pins 6/14 follow the preset the target needs. */
@@ -1187,6 +1198,7 @@ class ElmLink(
             BusProtocol.CAN_11_500 to BusProtocol.CAN_29_500,
             BusProtocol.CAN_11_250 to BusProtocol.CAN_29_250,
         )
+        private val STANDARD_TWIN = EXTENDED_TWIN.entries.associate { (standard, extended) -> extended to standard }
         /** Silence that proves the adapter has finished printing. */
         const val SETTLE_MS = 150L
         const val RESYNC_ATTEMPTS = 4

@@ -73,6 +73,11 @@ data class RequestOptions(
     val timeoutMs: Long = 2000,
     /** Expect a single answering ECU: lets the driver stop early. */
     val singleResponse: Boolean = false,
+    /**
+     * Wait as long as the adapter can: its own adaptive timing off and its longest timeout. For the second probe
+     * of a unit that stayed silent, which a slow unit behind a gateway may only seem to be.
+     */
+    val patient: Boolean = false,
 )
 
 /**

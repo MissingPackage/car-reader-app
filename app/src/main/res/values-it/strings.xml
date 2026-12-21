@@ -128,6 +128,7 @@
     <string name="modules_rescan">Scansiona di nuovo</string>
     <string name="modules_scanning">Scansione in corso…</string>
     <string name="modules_scanning_progress">Scansione in corso… %1$d di %2$d</string>
+    <string name="modules_searching">Ricerca di altre centraline sugli indirizzi diagnostici non in elenco…</string>
     <string name="modules_scan_failed">Scansione interrotta: %1$s</string>
     <string name="modules_none">Nessuna centralina da mostrare.</string>
     <string name="modules_found">Trovate (%1$d)</string>
@@ -160,6 +161,11 @@
     <string name="log_hint">Tutto ciò che è stato scambiato con l\'adattatore. Se qualcosa non funziona, condividi questo registro con noi.</string>
     <string name="log_share">Condividi il registro</string>
     <string name="log_share_subject">Registro Car Reader (%1$s)</string>
+    <string name="log_save">Salva come file</string>
+    <string name="log_saved">Registro salvato.</string>
+    <string name="log_save_failed">Non è stato possibile salvare il registro: %1$s</string>
+    <string name="log_debug">Log di debug dell\'app (%1$d righe)</string>
+    <string name="log_debug_hint">L\'ultimo arresto anomalo dell\'app, se c\'è stato, e quello che Android ha registrato per l\'app. Salvando o condividendo il registro viene incluso.</string>
     <string name="log_clear">Svuota il registro</string>
     <string name="log_audit">Operazioni che modificano l\'auto</string>
     <string name="log_traffic">Traffico con l\'adattatore (%1$d righe)</string>
@@ -287,6 +293,7 @@
     <string name="ecu_stla_power_steering">Servosterzo</string>
     <string name="ecu_stla_gear_selector">Selettore del cambio</string>
     <string name="unit_hv_battery">Batteria ad alta tensione</string>
+    <string name="unit_found">Centralina trovata cercando tra gli indirizzi</string>
     <string name="ecu_stla_electric_powertrain">Controllo trazione elettrica</string>
     <string name="ecu_stla_electric_motor">Motore elettrico</string>
     <string name="ecu_stla_bcm">Body computer (BCM)</string>
@@ -319,6 +326,9 @@
     <string name="ecu_vag_8c">Gestione della batteria ibrida</string>
     <string name="ecu_vag_c6">Caricabatterie alta tensione</string>
     <string name="ecu_vag_742">Gestione termica (non confermata)</string>
+    <string name="ecu_vag_0076">Motore elettrico (non confermato)</string>
+    <string name="ecu_vag_007b">Batteria ad alta tensione (non confermata)</string>
+    <string name="ecu_vag_00b9">Convertitore DC-DC (non confermato)</string>
     <string name="pid_01">Stato dei monitor dalla cancellazione dei codici</string>
     <string name="pid_03">Stato del sistema di alimentazione</string>
     <string name="pid_04">Carico motore calcolato</string>
@@ -630,6 +640,8 @@
     <string name="clear_unit_silent">la centralina non ha risposto</string>
     <string name="clear_memory_unreadable">non si è potuta leggere la memoria guasti: %1$s</string>
     <string name="clear_kwp_unsupported">questa centralina tiene la memoria guasti nel vecchio formato KWP2000, e l\'app non cancella una memoria di questo tipo</string>
+    <string name="clear_refused">la centralina ha rifiutato la cancellazione anche nella sessione estesa, quindi non è stato cancellato nulla. La sua risposta: %1$s</string>
+    <string name="clear_refused_obd">la centralina ha rifiutato la cancellazione anche nella sessione estesa, quindi non è stato cancellato nulla. I suoi codici delle emissioni si possono cancellare da Codici di errore (Cancella i codici di errore). La sua risposta: %1$s</string>
     <string name="value_not_available">non disponibile</string>
     <string name="value_on">Acceso</string>
     <string name="value_off">Spento</string>

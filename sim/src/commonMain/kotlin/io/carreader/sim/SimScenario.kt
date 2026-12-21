@@ -32,6 +32,13 @@ data class SimAdapterProfile(
      * it does, so the driver is tested against both.
      */
     val bitRateSticks: Boolean = false,
+    /**
+     * Holds the whole reply to a request to the car (frames and prompt) until its `ATST` wait after the last frame
+     * has ended, then delivers it [heldReplyLatencyMs] later: what a Carista EVO (STN1151 over BLE) did on an Audi
+     * Q5 and a Skoda Enyaq (logs of 2026-12-20), where even a single-frame answer took the full `ATST` time plus
+     * about 50 ms. Null for an adapter that prints frames as they arrive.
+     */
+    val heldReplyLatencyMs: Long? = null,
 ) {
     companion object {
         /** The app's own simulator identity: classified as SIMULATOR (certified) by the driver. */
@@ -68,6 +75,15 @@ data class SimAdapterProfile(
 
         /** A "v2.1" clone: no ST commands, otherwise the usual AT set. */
         val CLONE_V21 = SimAdapterProfile(ati = "ELM327 v2.1", at1 = "OBDII to RS232 Interpreter")
+
+        /** Carista EVO r2 over BLE, as its logs show it (identity and timing, [heldReplyLatencyMs]). */
+        val CARISTA_EVO = SimAdapterProfile(
+            ati = "ELM327 v2.2",
+            at1 = "OBDII to RS232 Interpreter",
+            sti = "STN1151 v4.3.2",
+            stdi = "Carista EVO r2",
+            heldReplyLatencyMs = 50,
+        )
     }
 }
 
