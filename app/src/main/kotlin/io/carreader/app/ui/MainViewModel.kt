@@ -15,6 +15,10 @@ import io.carreader.app.transport.TransportProvider
 import io.carreader.app.ui.confirm.DialogConfirmationPort
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
+import io.carreader.core.coding.CodingBackup
+import io.carreader.core.coding.CodingOption
+import io.carreader.core.coding.CodingSetting
+import io.carreader.core.coding.CodingSnapshot
 import io.carreader.core.guard.GuardDenied
 import io.carreader.core.log.Direction
 import io.carreader.core.log.TrafficEntry
@@ -72,6 +76,7 @@ class MainViewModel(
     private val _state = MutableStateFlow(
         UiState(
             mutationsEnabled = settings.mutationsEnabled,
+            codingEnabled = settings.codingEnabled,
             discovery = DiscoveryState(wifiHost = settings.wifiHost, wifiPort = settings.wifiPort.toString()),
         ),
     )
@@ -102,6 +107,7 @@ class MainViewModel(
             Screen.Modules -> if (!_state.value.scan.started) startScan()
             Screen.Mileage -> if (!_state.value.mileage.started) startMileageCheck()
             is Screen.EcuDetail -> openEcu(screen.code)
+            is Screen.Coding -> openCoding(screen.code)
             else -> Unit
         }
         _state.update { it.copy(backStack = it.backStack + screen) }
@@ -133,6 +139,7 @@ class MainViewModel(
             _state.update { it.copy(mileage = MileageState()) }
         }
         if (screen is Screen.EcuDetail) _state.update { it.copy(ecuDetail = null) }
+        if (screen is Screen.Coding) _state.update { it.copy(coding = null) }
     }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
@@ -218,6 +225,7 @@ class MainViewModel(
                 readiness = Loadable.Idle,
                 scan = ScanState(),
                 ecuDetail = null,
+                coding = null,
                 mileage = MileageState(),
             )
         }
@@ -312,6 +320,7 @@ class MainViewModel(
                 readiness = Loadable.Idle,
                 scan = ScanState(),
                 ecuDetail = null,
+                coding = null,
                 mileage = MileageState(),
             )
         }
@@ -451,12 +460,13 @@ class MainViewModel(
     }
 
     /** Runs a guarded call; on refusal or error sets the message and returns null. */
-    private suspend fun <T> guarded(block: suspend () -> T): T? = try {
+    private suspend fun <T> guarded(coding: Boolean = false, block: suspend () -> T): T? = try {
         block()
     } catch (e: CancellationException) {
         throw e
     } catch (e: GuardDenied) {
-        _state.update { it.copy(message = UiMessage.GuardBlocked(e.reasons, disabledInSettings = !settings.mutationsEnabled)) }
+        val disabled = if (coding) !settings.codingEnabled else !settings.mutationsEnabled
+        _state.update { it.copy(message = UiMessage.GuardBlocked(e.reasons, disabledInSettings = disabled)) }
         null
     } catch (e: Throwable) {
         _state.update { it.copy(message = UiMessage.Error(describe(e))) }
@@ -650,11 +660,80 @@ class MainViewModel(
         }
     }
 
+    // ---------------------------------------------------------------- long coding
+
+    /** Whether the brand can read the coding of the unit [code]: the unit screen offers coding only then. */
+    fun codingSupported(code: String): Boolean {
+        val ecu = report(code)?.ecu ?: return false
+        return session?.codingSupported(ecu) == true
+    }
+
+    private fun openCoding(code: String) {
+        _state.update { it.copy(coding = CodingState(code)) }
+        refreshCoding()
+    }
+
+    /** Reads the unit's coding again; the prepared changes are dropped. */
+    fun refreshCoding() {
+        val s = session ?: return
+        val code = _state.value.coding?.code ?: return
+        val ecu = report(code)?.ecu ?: return
+        _state.update { st -> st.copy(coding = st.coding?.copy(snapshot = Loadable.Loading, planned = null)) }
+        viewModelScope.launch {
+            val snapshot = load { withContext(io) { s.readCoding(ecu) } }
+            val backups = runCatching { withContext(io) { s.codingBackups(ecu) } }.getOrDefault(emptyList())
+            _state.update { st ->
+                st.copy(coding = st.coding?.takeIf { it.code == code }?.copy(snapshot = snapshot, planned = snapshot.valueOrNull?.coding, backups = backups) ?: st.coding)
+            }
+        }
+    }
+
+    /** Changes the prepared coding; nothing reaches the car until [writeCoding]. */
+    fun editCoding(change: (ByteArray) -> ByteArray) {
+        _state.update { st ->
+            val c = st.coding ?: return@update st
+            val planned = c.planned ?: return@update st
+            st.copy(coding = c.copy(planned = change(planned.copyOf())))
+        }
+    }
+
+    fun toggleCodingBit(byteIndex: Int, bit: Int) = editCoding { it.also { b -> b[byteIndex] = (b[byteIndex].toInt() xor (1 shl bit)).toByte() } }
+
+    fun setCodingSetting(setting: CodingSetting, option: CodingOption) = editCoding { setting.apply(it, option) }
+
+    fun resetCodingPlan() = editCoding { _state.value.coding?.snapshot?.valueOrNull?.coding?.copyOf() ?: it }
+
+    /** Writes the prepared coding: guarded, with the coding the unit holds saved first. */
+    fun writeCoding() = codingWrite(UiMessage.CodingWritten) { s, snapshot, planned -> s.writeCoding(snapshot, planned) }
+
+    /** Puts back the coding saved in [backup], guarded like any write. */
+    fun restoreCoding(backup: CodingBackup) = codingWrite(UiMessage.CodingRestored) { s, snapshot, _ -> s.restoreCoding(snapshot, backup) }
+
+    private fun codingWrite(done: UiMessage, write: suspend (VehicleSession, CodingSnapshot, ByteArray) -> ByteArray) {
+        val s = session ?: return
+        val c = _state.value.coding ?: return
+        val snapshot = c.snapshot.valueOrNull ?: return
+        val planned = c.planned ?: return
+        if (busyJob?.isActive == true) return
+        _state.update { st -> st.copy(coding = st.coding?.copy(writing = true)) }
+        busyJob = viewModelScope.launch {
+            val ok = guarded(coding = true) { withContext(io) { write(s, snapshot, planned) } } != null
+            _state.update { st -> st.copy(coding = st.coding?.copy(writing = false), message = if (ok) done else st.message) }
+            // Whatever happened, show what the unit holds now, and the backup this write saved.
+            refreshCoding()
+        }
+    }
+
     // ---------------------------------------------------------------- settings
 
     fun setMutationsEnabled(enabled: Boolean) {
         settings.mutationsEnabled = enabled
         _state.update { it.copy(mutationsEnabled = enabled) }
+    }
+
+    fun setCodingEnabled(enabled: Boolean) {
+        settings.codingEnabled = enabled
+        _state.update { it.copy(codingEnabled = enabled) }
     }
 
     // ---------------------------------------------------------------- diagnostics log

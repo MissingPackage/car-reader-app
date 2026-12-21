@@ -5,7 +5,22 @@ import io.carreader.core.brand.BrandRegistry
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
+import io.carreader.core.brand.EcuProtocol
 import io.carreader.core.brand.FaultMemory
+import io.carreader.core.coding.CodingBackup
+import io.carreader.core.coding.CodingBackupFailedException
+import io.carreader.core.coding.CodingBackupStore
+import io.carreader.core.coding.CodingChangedException
+import io.carreader.core.coding.CodingDiff
+import io.carreader.core.coding.CodingMessages
+import io.carreader.core.coding.CodingRules
+import io.carreader.core.coding.CodingSnapshot
+import io.carreader.core.coding.CodingUnitChangedException
+import io.carreader.core.coding.CodingVerifyException
+import io.carreader.core.coding.LongCodingProtocol
+import io.carreader.core.guard.GuardDenied
+import io.carreader.core.util.CivilDate
+import io.carreader.core.util.toHex
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.guard.AuditLog
 import io.carreader.core.guard.ConfirmationPort
@@ -83,6 +98,8 @@ class DefaultVehicleSession(
     private val wmi: WmiResolver = WmiTable,
     /** Lets the UI force a brand module (e.g. VIN unreadable). */
     private val forcedBrandId: String? = null,
+    /** Where a coding is saved before it is overwritten. An app that writes to cars passes a durable store. */
+    private val codingBackups: CodingBackupStore = CodingBackupStore.InMemory(),
 ) : VehicleSession {
 
     private val rawLink: DiagnosticLink = ElmLink(transport, traffic, clock)
@@ -401,6 +418,111 @@ class DefaultVehicleSession(
         val s = summary ?: return emptyList()
         return counterReader(s.brand).notes(measured(s.context))
     }
+
+    // ---- long coding
+
+    private fun codingProtocol(ecu: EcuDescriptor): LongCodingProtocol {
+        val protocol = summary?.brand?.longCoding ?: throw LinkException(CodingMessages.REFUSED_NO_PROTOCOL.text())
+        if (ecu.protocol != EcuProtocol.UDS) throw LinkException(CodingMessages.REFUSED_NOT_UDS.text())
+        if (!protocol.supports(ecu)) throw LinkException(CodingMessages.REFUSED_NO_PROTOCOL.text())
+        return protocol
+    }
+
+    override fun codingSupported(ecu: EcuDescriptor): Boolean =
+        ecu.protocol == EcuProtocol.UDS && summary?.brand?.longCoding?.supports(ecu) == true
+
+    override suspend fun readCoding(ecu: EcuDescriptor): CodingSnapshot = watchLoss {
+        val protocol = codingProtocol(ecu)
+        try {
+            val identity = protocol.identity(ecu, uds)
+            val coding = protocol.read(ecu, uds)
+            info("coding ${ecu.code}: read ${coding.toHex("")} (part ${identity.partNumber}, data set ${identity.dataSet})")
+            CodingSnapshot(ecu, identity, coding, protocol.catalog.profileFor(identity), CodingRules.refusal(ecu, protocol))
+        } finally {
+            uds.leaveAllExtendedSessions()
+        }
+    }
+
+    override suspend fun writeCoding(snapshot: CodingSnapshot, planned: ByteArray): ByteArray =
+        writeGuarded(snapshot, planned, CodingMessages.DESC_WRITE.text(CodingDiff.describe(snapshot.coding, planned).joinToString("; ")))
+
+    override suspend fun restoreCoding(snapshot: CodingSnapshot, backup: CodingBackup): ByteArray {
+        if (!backup.fits(snapshot.identity) || backup.requestId != snapshot.ecu.address.requestId) {
+            throw LinkException(CodingMessages.BACKUP_OTHER_UNIT.text(backup.identity.partNumber, snapshot.identity.partNumber))
+        }
+        if (backup.coding.contentEquals(snapshot.coding)) throw LinkException(CodingMessages.BACKUP_SAME.text())
+        val description = CodingMessages.DESC_RESTORE.text(CivilDate.fromEpochMs(backup.timestampMs), backup.coding.toHex(""))
+        return writeGuarded(snapshot, backup.coding, description)
+    }
+
+    override suspend fun codingBackups(ecu: EcuDescriptor): List<CodingBackup> =
+        codingBackups.list(summary?.identification?.vin, ecu.address.requestId)
+
+    /**
+     * The one way a coding reaches a unit. Inside the guard, before anything is sent: the unit is read again and must
+     * still be the same part with the same coding, and that coding is saved ([CodingBackupStore]); the guard refuses
+     * the write when either fails. Then the brand's protocol writes, the coding is read back and compared, and the
+     * unit is handed back in the default session whatever happened.
+     */
+    private suspend fun writeGuarded(snapshot: CodingSnapshot, planned: ByteArray, description: String): ByteArray {
+        val ecu = snapshot.ecu
+        val protocol = codingProtocol(ecu)
+        val request = MutationRequest(
+            MutationKind.WRITE_CODING,
+            target = ecu.address,
+            targetLabel = "${ecu.code} ${ecu.name} (${ecu.address.requestId.toString(16).uppercase()})",
+            description = description,
+            identifiers = protocol.writeIdentifiers,
+        )
+        CodingRules.refusal(ecu, protocol)?.let { throw GuardDenied(request, listOf(it)) }
+        if (planned.size != snapshot.coding.size) throw LinkException(CodingMessages.WRONG_LENGTH.text(planned.size, snapshot.coding.size))
+        if (planned.contentEquals(snapshot.coding)) return planned
+        val vin = summary?.identification?.vin
+        return guard.execute(
+            request,
+            guardContext,
+            evidence = {
+                try {
+                    val identity = protocol.identity(ecu, uds)
+                    if (identity.partNumber != snapshot.identity.partNumber) {
+                        throw CodingUnitChangedException(snapshot.identity.partNumber, identity.partNumber)
+                    }
+                    val now = protocol.read(ecu, uds)
+                    if (!now.contentEquals(snapshot.coding)) throw CodingChangedException(snapshot.coding, now)
+                    val backup = CodingBackup(clock(), vin, ecu.code, ecu.address.requestId, identity, now, planned)
+                    try {
+                        codingBackups.save(backup)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        throw CodingBackupFailedException(e)
+                    }
+                    backup.describe().also { info("coding ${ecu.code}: saved before writing: $it") }
+                } finally {
+                    uds.leaveAllExtendedSessions()
+                }
+            },
+            after = {
+                try {
+                    "coding " + protocol.read(ecu, uds).toHex("")
+                } finally {
+                    uds.leaveAllExtendedSessions()
+                }
+            },
+        ) {
+            try {
+                protocol.write(ecu, uds, planned, clock())
+                val back = protocol.read(ecu, uds)
+                info("coding ${ecu.code}: wrote ${planned.toHex("")}, reads back ${back.toHex("")}")
+                if (!back.contentEquals(planned)) throw CodingVerifyException(planned, back)
+                back
+            } finally {
+                uds.leaveAllExtendedSessions()
+            }
+        }
+    }
+
+    // ---- vehicle history
 
     override suspend fun readHistory(reports: List<EcuReport>, currentKm: Double?): VehicleHistory {
         val s = currentSummary()

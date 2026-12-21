@@ -67,6 +67,11 @@ Two requests get their own rules:
   recorded even when the screen is closed meanwhile. Stored or pending codes or a freeze frame that cannot be read
   stop the clear. A KWP2000 fault memory is read and never cleared.
 
+- Long coding (VW group, [docs/LONG_CODING.md](docs/LONG_CODING.md)) has its own setting, off by default. Before
+  a coding is written the unit is read again (same part, same coding as planned) and its coding is saved to a file
+  on the phone; the guard's permit covers only the coding identifiers of that unit; the coding is read back
+  afterwards and any saved coding can be restored. Units that take part in emission control are never coded.
+
 The driver does not transmit on a bus it has not measured: the second CAN bus on pins 3/11 is listened to in
 receive-only mode first and used only at a bit rate where valid frames were heard, and request ids that are not
 in the reserved diagnostic range are sent only to cars known to use them or to a connector measured to be behind
@@ -80,12 +85,15 @@ value of the same car. Anything less is shown as a difference, with what was not
 
 ## Status
 
-Version 0.1.8: phase 1 (standard OBD-II), phase 2 (read only) for the Volkswagen group, the Stellantis group
+Version 0.2.1: phase 1 (standard OBD-II), phase 2 (read only) for the Volkswagen group, the Stellantis group
 ([docs/STELLANTIS.md](docs/STELLANTIS.md)), Toyota / Lexus and Ford ([docs/TOYOTA_FORD.md](docs/TOYOTA_FORD.md)),
 Mercedes-Benz and smart ([docs/MERCEDES_SMART.md](docs/MERCEDES_SMART.md)), a read-only mileage check that
 compares the dashboard with the other control units, and for the VW group a vehicle history (mileage and date
-stored with fault codes, airbag crash counters, last service reset: [docs/HISTORY.md](docs/HISTORY.md)). 0.1.8 is the answer to an adversarial review of
-0.1.3 to 0.1.7. Nothing has been run on a real adapter or a real car yet. See
+stored with fault codes, airbag crash counters, last service reset: [docs/HISTORY.md](docs/HISTORY.md)). 0.1.8 is
+the answer to an adversarial review of 0.1.3 to 0.1.7. 0.1.9 fixes what the first field test on real cars found.
+0.2.0 starts phase 3 with the long coding of VW group units ([docs/LONG_CODING.md](docs/LONG_CODING.md)); 0.2.1
+brings the vehicle history and the long coding together in one build. Coding writes have not been tried on a real
+car yet. See
 [docs/TESTING.md](docs/TESTING.md) for what is covered and how to field-test, and
 [docs/screenshots](docs/screenshots) for the screens.
 

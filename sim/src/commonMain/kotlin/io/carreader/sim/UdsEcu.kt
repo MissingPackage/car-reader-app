@@ -29,7 +29,11 @@ data class SimSnapshot(val record: Int, val fields: List<Pair<Int, ByteArray>>)
  *   `18 <kwpStatusRequest> FF 00` → `58 <count> (<hi> <lo> <status>)*`; another status request → 0x12.
  * - a DID in [refusedDids] → 0x33 securityAccessDenied (a unit behind a secure gateway or locked);
  * - with [refuseDtcReads], 0x19 → 0x33 (a gateway that blocks fault memory access);
- * - 0x2E, 0x31, 0x27: refused, 0x7F in the default session, 0x33 in the extended one (no writes here).
+ * - 0x2E: refused in the default session (0x7F); in the extended one a DID of [writableDids] is stored and read
+ *   back by 0x22, any other DID gets 0x33. With [codingLogin], the DID [codingLogin] names is refused with 0x24
+ *   (requestSequenceError) until F198 and F199 were written in the same extended session, as VW units do; a coding
+ *   of another length than the stored one gets 0x13. With [dropWrites] the unit answers positively and keeps nothing.
+ * - 0x31, 0x27: refused, 0x7F in the default session, 0x33 in the extended one.
  * - anything else → 0x11.
  *
  * Response pending: [pendingCount] `7F <sid> 78` messages precede each answer in the same exchange;
@@ -59,12 +63,22 @@ class UdsEcu(
     var busyBeforeDone: Int = 1,
     /** 0x14 is refused with this NRC in every session (the Audi Q5 2020 engine answered `7F 14 11`, also in 03). */
     val clearRefusal: Int? = null,
+    val writableDids: Set<Int> = emptySet(),
+    /** The DID that needs the VW coding login (F198 then F199) first, e.g. 0x0600. */
+    val codingLogin: Int? = null,
+    val dropWrites: Boolean = false,
     snapshots: Map<Int, List<SimSnapshot>> = emptyMap(),
     extendedData: Map<Int, ByteArray> = emptyMap(),
     val snapshotIdentification: Boolean = true,
 ) : EcuBehavior {
     val snapshots = snapshots.toMutableMap()
     val extendedData = extendedData.toMutableMap()
+    private val written = HashMap<Int, ByteArray>()
+    private var loginWorkshop = false
+    private var loginDate = false
+
+    /** Every positive 0x2E, as "DID=hex", in order. */
+    val writes = ArrayList<String>()
     private var late: ByteArray? = null
     private var lateSid = 0
     private var noticesLeft = 0
@@ -144,10 +158,27 @@ class UdsEcu(
                 clearCount++
                 bytesOf(0x54)
             }
-            0x2E, 0x31, 0x27 ->
+            0x2E -> writeData(request)
+            0x31, 0x27 ->
                 negative(sid, if (session == 0x01) Nrcs.SERVICE_NOT_SUPPORTED_IN_SESSION else Nrcs.SECURITY_ACCESS_DENIED)
             else -> negative(sid, Nrcs.SERVICE_NOT_SUPPORTED)
         }
+    }
+
+    private fun writeData(request: ByteArray): ByteArray {
+        if (session == 0x01) return negative(0x2E, Nrcs.SERVICE_NOT_SUPPORTED_IN_SESSION)
+        if (request.size < 4) return negative(0x2E, Nrcs.INCORRECT_LENGTH)
+        val did = (request.u8(1) shl 8) or request.u8(2)
+        val data = request.copyOfRange(3, request.size)
+        if (did !in writableDids) return negative(0x2E, Nrcs.SECURITY_ACCESS_DENIED)
+        if (did == codingLogin && !(loginWorkshop && loginDate)) return negative(0x2E, Nrcs.REQUEST_SEQUENCE_ERROR)
+        val current = written[did] ?: dids[did]
+        if (did == codingLogin && current != null && current.size != data.size) return negative(0x2E, Nrcs.INCORRECT_LENGTH)
+        if (did == 0xF198) loginWorkshop = true
+        if (did == 0xF199) loginDate = true
+        writes += "${did.toString(16).uppercase().padStart(4, '0')}=" + data.joinToString("") { (it.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0') }
+        if (!dropWrites) written[did] = data
+        return bytesOf(0x6E) + did.u16()
     }
 
     private fun sessionControl(request: ByteArray): ByteArray? {
@@ -156,6 +187,7 @@ class UdsEcu(
         val suppress = request.u8(1) and 0x80 != 0
         return when (sub) {
             0x01, 0x03 -> {
+                if (sub != session) { loginWorkshop = false; loginDate = false }
                 session = sub
                 if (suppress) null else bytesOf(0x50, sub, 0x00, 0x32, 0x01, 0xF4)
             }
@@ -171,7 +203,7 @@ class UdsEcu(
             val did = (request.u8(i) shl 8) or request.u8(i + 1)
             if (did in refusedDids) return negative(0x22, Nrcs.SECURITY_ACCESS_DENIED)
             if (did in extendedSessionDids && session == 0x01) return negative(0x22, Nrcs.REQUEST_OUT_OF_RANGE)
-            val data = extraDids[did]?.invoke() ?: dids[did] ?: return negative(0x22, Nrcs.REQUEST_OUT_OF_RANGE)
+            val data = extraDids[did]?.invoke() ?: written[did] ?: dids[did] ?: return negative(0x22, Nrcs.REQUEST_OUT_OF_RANGE)
             out += did.u16() + data
         }
         return out

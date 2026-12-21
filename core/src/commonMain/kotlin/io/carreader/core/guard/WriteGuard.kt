@@ -27,6 +27,13 @@ enum class MutationKind(val label: String, val serviceIds: Set<Int>) {
     ROUTINE("Routine control (UDS 31)", setOf(0x31)),
 
     /**
+     * A new long coding for one unit (UDS 2E on the coding identifier and the identifiers of the brand's coding
+     * login, nothing else: [MutationRequest.identifiers]). Runs only after the coding the unit holds was read and
+     * saved, so it can always be put back.
+     */
+    WRITE_CODING("Write long coding (UDS 2E)", setOf(0x2E)),
+
+    /**
      * A change to a non-default read session (UDS 10 03). Not a write, and never approved through
      * [WriteGuard.execute]: the gate lets it through only with a stated reason ([GatedLink.permitExtendedSession]).
      */
@@ -38,6 +45,12 @@ enum class MutationKind(val label: String, val serviceIds: Set<Int>) {
      * runs it only after those records were read from the car and saved in the audit log.
      */
     val erasesRecords: Boolean get() = this == CLEAR_EMISSION_DTC || this == CLEAR_ECU_DTC
+
+    /**
+     * [WriteGuard.execute] runs the operation only after what it changes or erases was read from the car and saved:
+     * the records a clear erases, the coding a coding write replaces.
+     */
+    val needsEvidence: Boolean get() = erasesRecords || this == WRITE_CODING
 }
 
 data class MutationRequest(
@@ -48,6 +61,11 @@ data class MutationRequest(
     val targetLabel: String,
     /** One-line human description shown in the confirmation dialog. */
     val description: String,
+    /**
+     * For services that name a data identifier (2E): the only identifiers the permit covers. Empty means the kind's
+     * services to [target] whatever they carry, which only kinds without identifiers use.
+     */
+    val identifiers: Set<Int> = emptySet(),
 )
 
 /** Result of one safety check. [Warn] is shown to the user but does not block. */
@@ -109,6 +127,19 @@ interface GuardPolicy {
 }
 
 /**
+ * The policy of builds with long coding: DTC clears and coding writes, each behind its own setting, both off unless
+ * the user switched them on. Other writes and routines stay impossible whatever the settings say.
+ */
+class SettingsPolicy(private val clearsEnabled: () -> Boolean, private val codingEnabled: () -> Boolean) : GuardPolicy {
+    override val mutationsEnabled: Boolean get() = clearsEnabled() || codingEnabled()
+    override val allowedKinds: Set<MutationKind>
+        get() = buildSet {
+            if (clearsEnabled()) { add(MutationKind.CLEAR_EMISSION_DTC); add(MutationKind.CLEAR_ECU_DTC) }
+            if (codingEnabled()) add(MutationKind.WRITE_CODING)
+        }
+}
+
+/**
  * Policy of the first test builds: only DTC clears can ever be enabled, and only when the user switched the
  * setting on. Writes and routines stay impossible whatever the setting says.
  */
@@ -116,6 +147,12 @@ class ClearOnlyPolicy(private val enabled: () -> Boolean) : GuardPolicy {
     override val mutationsEnabled: Boolean get() = enabled()
     override val allowedKinds = setOf(MutationKind.CLEAR_EMISSION_DTC, MutationKind.CLEAR_ECU_DTC)
 }
+
+/**
+ * An exception thrown by an evidence read whose message is itself the reason to refuse (the coding changed
+ * since it was read, its backup could not be stored): the guard shows it as it is.
+ */
+open class GuardRefusal(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class GuardDenied(val request: MutationRequest?, val reasons: List<String>) :
     Exception("Blocked ${request?.kind ?: "request"}: ${reasons.joinToString("; ")}")
@@ -129,6 +166,16 @@ class MutationPermit internal constructor(val request: MutationRequest, internal
     companion object Key : CoroutineContext.Key<MutationPermit>
 
     fun covers(target: EcuAddress, sid: Int): Boolean = sid in request.kind.serviceIds && target == request.target
+
+    /** [covers], and for a request that names a data identifier, that the identifier is one the guard approved. */
+    fun covers(target: EcuAddress, payload: ByteArray): Boolean {
+        val sid = payload[0].toInt() and 0xFF
+        if (!covers(target, sid)) return false
+        if (request.identifiers.isEmpty()) return request.kind != MutationKind.WRITE_CODING
+        if (payload.size < 3) return false
+        val did = ((payload[1].toInt() and 0xFF) shl 8) or (payload[2].toInt() and 0xFF)
+        return did in request.identifiers
+    }
 }
 
 /**
@@ -150,13 +197,16 @@ class WriteGuard(
     private val mutex = Mutex()
 
     /**
-     * @param evidence reads, with read-only requests, the records [action] is about to erase and returns them as
-     * text for the audit log. Mandatory for [MutationKind.erasesRecords]; it throws when the records cannot be read.
+     * @param evidence reads, with read-only requests, what [action] is about to erase or replace, saves it where the
+     * operation needs it (a coding backup) and returns it as text for the audit log. Mandatory for
+     * [MutationKind.needsEvidence]; it throws when the records cannot be read or saved.
+     * @param after reads the car again once [action] ran (or failed); by default [evidence] once more.
      */
     suspend fun <T> execute(
         request: MutationRequest,
         context: GuardContext,
         evidence: (suspend () -> String)? = null,
+        after: (suspend () -> String)? = evidence,
         action: suspend () -> T,
     ): T {
         check(currentCoroutineContext()[MutationPermit] == null) { "Nested WriteGuard.execute is not allowed" }
@@ -167,7 +217,7 @@ class WriteGuard(
                 if (!policy.allows(request.kind)) {
                     throw GuardDenied(request, listOf(CoreMessages.DISABLED.text()))
                 }
-                if (request.kind.erasesRecords && evidence == null) {
+                if (request.kind.needsEvidence && evidence == null) {
                     throw GuardDenied(request, listOf(NO_EVIDENCE))
                 }
                 results = runChecks(request, context)
@@ -187,7 +237,7 @@ class WriteGuard(
                     val failure = outcome.exceptionOrNull()
                     val text = if (failure == null) "executed" else "failed, result unknown: ${failure::class.simpleName}: ${failure.message}"
                     safeAudit(AuditEvent(clock(), request, text, results))
-                    if (evidence != null) readBack(request, evidence)
+                    if (after != null) readBack(request, after)
                     outcome.getOrThrow()
                 }
             } catch (e: Throwable) {
@@ -211,12 +261,14 @@ class WriteGuard(
             evidence()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: GuardRefusal) {
+            throw GuardDenied(request, listOf(e.message ?: e::class.simpleName ?: "refused"))
         } catch (e: Throwable) {
             throw GuardDenied(request, listOf(CoreMessages.EVIDENCE_UNREADABLE.text(e.message ?: e::class.simpleName)))
         }
         // Unlike other audit entries this one is a precondition: nothing is erased unless its record was written.
         try {
-            audit.record(AuditEvent(clock(), request, "saved before clearing", details = saved))
+            audit.record(AuditEvent(clock(), request, if (request.kind.erasesRecords) "saved before clearing" else "saved before writing", details = saved))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -227,14 +279,16 @@ class WriteGuard(
     /** After the operation: what the car holds now. A failure here is recorded and changes nothing. */
     private suspend fun readBack(request: MutationRequest, evidence: suspend () -> String) {
         val event = try {
-            AuditEvent(clock(), request, "read back after clearing", details = evidence())
+            AuditEvent(clock(), request, "read back after ${verb(request)}", details = evidence())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            AuditEvent(clock(), request, "read back after clearing failed: ${e.message ?: e::class.simpleName}")
+            AuditEvent(clock(), request, "read back after ${verb(request)} failed: ${e.message ?: e::class.simpleName}")
         }
         safeAudit(event)
     }
+
+    private fun verb(request: MutationRequest) = if (request.kind.erasesRecords) "clearing" else "writing"
 
     private suspend fun runChecks(request: MutationRequest, context: GuardContext): List<Pair<String, CheckResult>> {
         val results = checks.map { check ->
@@ -329,7 +383,7 @@ class GatedLink(private val inner: DiagnosticLink, private val guard: WriteGuard
         } else if (!ReadOnlyServices.isReadOnly(payload)) {
             val sid = payload[0].toInt() and 0xFF
             val permit = currentCoroutineContext()[MutationPermit]
-            if (permit == null || permit.guard !== guard || !permit.covers(target, sid)) {
+            if (permit == null || permit.guard !== guard || !permit.covers(target, payload)) {
                 guard.recordGateDenial(target, sid)
                 throw GuardDenied(
                     permit?.request,

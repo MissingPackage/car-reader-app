@@ -13,8 +13,20 @@ the mileage rules alone. The fixes to the third review have not been reviewed ag
 the mileage and date found by measurement, fed to the mileage check as event stamps and put on a mileage timeline;
 airbag crash counters; last oil service and inspection reset. Simulator only. Not public, so not done: the number
 of service resets, whether an airbag fired, the meaning of VW extended-data records.
+**0.2.1 (2026-12-21)** is the build with PRs 2, 3 and 4 merged: 0.1.9, the vehicle history and the long coding
+together, for the next field test.
 **Gap:** two real logs so far, from an old build; the rest is verified on the simulator and a timing model, both
 written from the same public sources as the code. docs/TESTING.md lists what a real car has to confirm.
+
+## 0.2.0: long coding, VW group (phase 3)
+First write operation, docs/LONG_CODING.md. Core port `core/coding` (`LongCodingProtocol`, `CodingCatalog`,
+`CodingBackupStore`, `CodingRules`), VW adapter `brands/vag/VagLongCoding` + `VagCodingCatalog`, session
+`writeCoding`/`restoreCoding`, guard kind `WRITE_CODING` with permits limited to named identifiers
+(`MutationRequest.identifiers`) and `SettingsPolicy` (clears and coding behind separate settings). The driver sends
+requests longer than one CAN frame with `STPX` on STN adapters and refuses them elsewhere. App: "Long coding" on a
+unit's screen, `CodingScreen`, backups in `files/coding-backups.txt`. Simulator only; the named settings are
+REPORTED, none TESTED. Seat-belt reminder and logo are not in the catalog (no per-part source; the logo is an
+adaptation). Enyaq (MEB) will refuse: SFD.
 
 ## Field test 1 (logs of 2026-12-20, app 0.1.5)
 - Q5, only 6 of the units found and no mileage: the Carista holds every reply until its `ATST` wait has ended and
@@ -111,7 +123,9 @@ written from the same public sources as the code. docs/TESTING.md lists what a r
    Paparazzi goldens are not committed (verify only works locally), a licence for the code.
    `MessageTemplate.parse` splits values wrongly when a value that is not the last contains the fixed text after
    it (documented and tested; messages put free text last).
-4. Phase 3 (writes) only after real-car evidence: per-brand gateway research (VW SFD) first.
+4. Phase 3: long coding is in (0.2.0, simulator only). Next: one reversible cluster bit on the Q5 with an OBDLink,
+   then the seat-belt reminder position for the friend's part numbers, then adaptations (separate kind and
+   identifiers). VW SFD (2020+ MQB-evo, MEB) cannot be unlocked by the app.
 
 ## Fog
 - Whether vLinker answers `STI` (decides "certified").

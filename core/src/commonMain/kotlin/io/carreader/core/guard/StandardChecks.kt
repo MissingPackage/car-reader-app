@@ -21,14 +21,15 @@ class BatteryVoltageCheck(private val minimumVolts: Double = 12.0) : SafetyCheck
 }
 
 /**
- * Check 3: adapter class. Clearing DTCs is allowed on any adapter; writes and routines need a certified one
+ * Check 3: adapter class. Clearing DTCs is allowed on any adapter; writes (coding included) and routines need a certified one
  * (clones drop long sessions, the main cause of bricked ECUs).
  */
 class AdapterCapabilityCheck : SafetyCheck {
     override val name = CoreMessages.CHECK_ADAPTER.text()
     override suspend fun evaluate(request: MutationRequest, context: GuardContext): CheckResult {
         val adapter = context.adapter ?: return CheckResult.Fail(CoreMessages.ADAPTER_NOT_INITIALIZED.text())
-        val needsCertified = request.kind == MutationKind.WRITE_DATA || request.kind == MutationKind.ROUTINE
+        val needsCertified = request.kind == MutationKind.WRITE_DATA || request.kind == MutationKind.ROUTINE ||
+            request.kind == MutationKind.WRITE_CODING
         return if (!needsCertified || adapter.certified) CheckResult.Pass
         else CheckResult.Fail(CoreMessages.CERTIFIED_ADAPTER.text(adapter.identity))
     }

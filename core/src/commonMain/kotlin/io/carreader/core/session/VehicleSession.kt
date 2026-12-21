@@ -5,6 +5,8 @@ import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuDescriptor
 import io.carreader.core.brand.EcuReport
 import io.carreader.core.brand.VehicleContext
+import io.carreader.core.coding.CodingBackup
+import io.carreader.core.coding.CodingSnapshot
 import io.carreader.core.history.VehicleHistory
 import io.carreader.core.link.AdapterInfo
 import io.carreader.core.link.BusProtocol
@@ -79,6 +81,27 @@ interface VehicleSession {
     fun readCounters(): Flow<CounterReading> = emptyFlow()
     /** The brand's notes on counters it cannot read (English). */
     fun counterNotes(): List<String> = emptyList()
+
+    // Long coding (phase 3: limited, reversible writes through the WriteGuard)
+    /** Whether the brand can read the coding of [ecu]; the screen offers coding only then. */
+    fun codingSupported(ecu: EcuDescriptor): Boolean = false
+
+    /** Reads the unit's identity and long coding, and the brand's named settings for it. Read services only. */
+    suspend fun readCoding(ecu: EcuDescriptor): CodingSnapshot = throw UnsupportedOperationException()
+
+    /**
+     * Guarded. Writes [planned] to the unit whose coding was [snapshot]. Before anything is sent, the coding is read
+     * again (it must still be [CodingSnapshot.coding]) and saved as a [CodingBackup]; after the write it is read back
+     * and compared. Throws GuardDenied when blocked, [io.carreader.core.coding.CodingVerifyException] when the unit
+     * reads back another coding. Returns the coding the unit holds afterwards.
+     */
+    suspend fun writeCoding(snapshot: CodingSnapshot, planned: ByteArray): ByteArray = throw UnsupportedOperationException()
+
+    /** The saved codings of [ecu] on this car, oldest first: the first one is the coding before the first change. */
+    suspend fun codingBackups(ecu: EcuDescriptor): List<CodingBackup> = emptyList()
+
+    /** Guarded. Puts [backup] back, with the same protections as [writeCoding] (the coding replaced is saved too). */
+    suspend fun restoreCoding(snapshot: CodingSnapshot, backup: CodingBackup): ByteArray = throw UnsupportedOperationException()
 
     // Vehicle history (read only)
     /**

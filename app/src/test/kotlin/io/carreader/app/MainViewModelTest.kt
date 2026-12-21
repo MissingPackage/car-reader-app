@@ -16,7 +16,7 @@ import io.carreader.app.ui.MainViewModel
 import io.carreader.app.ui.Screen
 import io.carreader.app.ui.UiMessage
 import io.carreader.app.ui.confirm.DialogConfirmationPort
-import io.carreader.core.guard.ClearOnlyPolicy
+import io.carreader.core.guard.SettingsPolicy
 import io.carreader.core.log.RingTrafficLog
 import io.carreader.core.obd2.DtcSource
 import io.carreader.core.session.ConnectionState
@@ -78,7 +78,7 @@ class MainViewModelTest {
             created++
             PreviewVehicleSession(
                 transportDescription = it.description,
-                policy = ClearOnlyPolicy { settings.mutationsEnabled },
+                policy = SettingsPolicy({ settings.mutationsEnabled }, { settings.codingEnabled }),
                 confirmation = confirmation,
                 audit = audit,
                 failConnectWith = failConnect,
@@ -113,6 +113,48 @@ class MainViewModelTest {
         assertEquals(listOf(Screen.Vehicle), s.backStack)
         assertEquals(PreviewVehicleSession.SAMPLE_VIN, s.summary.valueOrNull?.identification?.vin)
         assertEquals("Fake adapter", s.transportDescription)
+    }
+
+    @Test
+    fun codingIsPreparedOnScreenAndWrittenOnlyThroughTheGuard() = runTest(dispatcher) {
+        val vm = connected()
+        vm.navigate(Screen.Modules)
+        advanceUntilIdle()
+        assertTrue(vm.codingSupported("17"))
+        vm.navigate(Screen.Coding("17"))
+        advanceUntilIdle()
+        val read = vm.state.value.coding!!
+        val original = read.snapshot.valueOrNull!!.coding
+        assertFalse(read.changed)
+        vm.toggleCodingBit(1, 2)
+        assertTrue(vm.state.value.coding!!.changed)
+        assertEquals(original[1].toInt() xor 0x04, vm.state.value.coding!!.planned!![1].toInt())
+
+        // Switched off in Settings: refused, with the way to Settings offered.
+        vm.writeCoding()
+        advanceUntilIdle()
+        val off = vm.state.value.message as UiMessage.GuardBlocked
+        assertTrue(off.disabledInSettings)
+        assertNull("no dialog when the policy refuses", confirmation.pending.value)
+
+        // Switched on: the guard's checks run; the preview adapter is not a certified one, so nothing is written.
+        vm.dismissMessage()
+        vm.setCodingEnabled(true)
+        vm.toggleCodingBit(1, 2)
+        vm.toggleCodingBit(1, 2)
+        vm.writeCoding()
+        advanceUntilIdle()
+        val blocked = vm.state.value.message as UiMessage.GuardBlocked
+        assertFalse(blocked.disabledInSettings)
+        assertTrue(blocked.reasons.toString(), blocked.reasons.any { "certified adapter" in it })
+        assertTrue(vm.state.value.coding!!.snapshot.valueOrNull!!.coding.contentEquals(original))
+        assertTrue(vm.state.value.coding!!.backups.isEmpty())
+
+        // An emission unit is shown with its refusal.
+        vm.back()
+        vm.navigate(Screen.Coding("01"))
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.coding!!.snapshot.valueOrNull!!.refusal)
     }
 
     @Test

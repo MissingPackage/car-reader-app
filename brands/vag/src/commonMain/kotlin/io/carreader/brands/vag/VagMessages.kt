@@ -7,6 +7,11 @@ import io.carreader.core.text.MessageSet
  * Names every brand shares (Engine, Transmission...) are the core's and are not repeated here.
  */
 object VagMessages : MessageSet() {
+    val CODING_LOCKED = message(
+        "coding_vag_locked",
+        "The unit refused the coding: access denied. On 2020+ MQB-evo and MEB cars (Golf 8, Octavia IV, A3 8Y, ID., Enyaq...) VW's SFD protection locks coding until it is unlocked online, which this app cannot do. The coding was not changed. Its answer: {0}",
+    )
+
     init {
         message("mileage_note_snapshot", VagCounters.SNAPSHOT_NOTE)
         message("mileage_note_units", VagCounters.UNITS_NOTE)
@@ -33,5 +38,20 @@ object VagMessages : MessageSet() {
         message("ecu_vag_0076", "Electric drive (unconfirmed)")
         message("ecu_vag_007b", "High-voltage battery (unconfirmed)")
         message("ecu_vag_00b9", "DC-DC converter (unconfirmed)")
+        // Named long-coding settings (VagCodingCatalog): names, notes and option labels.
+        message("coding_vag_lap_timer", "Lap timer")
+        message("coding_vag_g_meter", "G-meter (acceleration display)")
+        message("coding_vag_engine_data", "Engine data (power and torque)")
+        message("coding_vag_oil_temp_a", "Oil temperature (variant A)")
+        message("coding_vag_oil_temp_b", "Oil temperature on all menus (variant B)")
+        message("coding_vag_variant", "Car variant (whole byte)")
+        message("coding_vag_variant_stock", "Stock (18)")
+        message("coding_vag_note_g_meter", "Can show 0 on cars without the sensor data.")
+        message("coding_vag_note_engine_data", "Some owners got the G-meter here instead.")
+        message("coding_vag_note_oil_a", "One list puts oil temperature here, another in byte 10 bit 1.")
+        message("coding_vag_note_oil_b", "One list puts oil temperature here, another in byte 1 bit 0.")
+        message("coding_vag_note_variant", "Changing it changed the range estimate on clusterleg's reference car.")
+        message("coding_vag_profile_a3", "Audi A3 8V virtual cockpit (FPK gen 1)")
+        message("coding_vag_profile_gen1", "Audi virtual cockpit, first generation (TT 8S, A4 B9, A5 F5, Q5 FY, Q7 4M, Q2)")
     }
 }

@@ -18,6 +18,13 @@ The owner has not yet chosen a licence for the rest of the repository (the Kotli
 tools, the documents). Until a `LICENSE` file is added, that material is published for reading only and all
 rights are reserved by its author; the CC BY-SA 4.0 terms above apply to the OBDb-derived tables regardless.
 
+## Long-coding positions and the VW coding login (clusterleg, BSD-2-Clause)
+
+The VW coding login sequence in `brands/vag/.../VagLongCoding.kt` and the named settings in
+`brands/vag/.../VagCodingCatalog.kt` follow [clusterleg](https://github.com/xodq/clusterleg) (`coding.py`,
+`features.py`), Copyright (c) 2026, xodq, BSD 2-Clause License. No clusterleg code is copied; the facts it documents
+(identifiers, order, byte and bit positions and their status) are credited here and next to each setting.
+
 ## Third-party libraries
 
 The app is built with Kotlin, kotlinx.coroutines, kotlinx.serialization, AndroidX and Jetpack Compose (Apache License 2.0). They are

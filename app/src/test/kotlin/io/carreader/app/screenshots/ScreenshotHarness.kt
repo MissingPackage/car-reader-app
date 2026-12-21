@@ -78,7 +78,7 @@ class ScreenshotHarness(
         },
         sessionFactory = { transport ->
             if (demoCars) {
-                SessionFactory.create(transport, SessionDependencies(ClearOnlyPolicy { settings.mutationsEnabled }, confirmation, audit, traffic) { FIXED_TIME })
+                SessionFactory.create(transport, SessionDependencies(ClearOnlyPolicy { settings.mutationsEnabled }, confirmation, audit, traffic, { FIXED_TIME }))
             } else PreviewVehicleSession(
                 transportDescription = transport.description,
                 policy = ClearOnlyPolicy { settings.mutationsEnabled },

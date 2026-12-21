@@ -142,6 +142,16 @@ abstract class ScreenshotSuite(night: Boolean) {
         shot("ecu-detail", tall = true)
     }
 
+    @Test fun coding() {
+        connected()
+        vm.navigate(Screen.Modules)
+        h.scheduler.advanceUntilIdle()
+        vm.navigate(Screen.Coding("17"))
+        h.scheduler.advanceUntilIdle()
+        vm.toggleCodingBit(1, 2)
+        shot("coding", tall = true)
+    }
+
     @Test fun mileage() {
         connected()
         vm.navigate(Screen.Mileage)

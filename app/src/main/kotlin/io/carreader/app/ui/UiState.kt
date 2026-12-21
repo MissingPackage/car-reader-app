@@ -5,6 +5,8 @@ import io.carreader.app.transport.ConnectTarget
 import io.carreader.app.transport.DeviceEntry
 import io.carreader.core.brand.DataItem
 import io.carreader.core.brand.EcuReport
+import io.carreader.core.coding.CodingBackup
+import io.carreader.core.coding.CodingSnapshot
 import io.carreader.core.history.VehicleHistory
 import io.carreader.core.mileage.CounterReading
 import io.carreader.core.mileage.MileageCheck
@@ -27,6 +29,7 @@ sealed interface Screen {
     data object Modules : Screen
     data object Mileage : Screen
     data class EcuDetail(val code: String) : Screen
+    data class Coding(val code: String) : Screen
     data object Settings : Screen
     data object Log : Screen
     data object About : Screen
@@ -90,6 +93,29 @@ data class EcuDetailState(
     val cleared: Boolean = false,
 )
 
+/**
+ * The long coding of one unit: what was read ([snapshot]), the coding being prepared ([planned], starting as the
+ * read one) and the backups saved before earlier writes.
+ */
+data class CodingState(
+    val code: String,
+    val snapshot: Loadable<CodingSnapshot> = Loadable.Loading,
+    val planned: ByteArray? = null,
+    val backups: List<CodingBackup> = emptyList(),
+    val writing: Boolean = false,
+) {
+    val changed: Boolean
+        get() = planned != null && snapshot.valueOrNull?.coding?.contentEquals(planned) == false
+
+    override fun equals(other: Any?): Boolean =
+        other is CodingState && code == other.code && snapshot == other.snapshot && backups == other.backups &&
+            writing == other.writing && samePlan(planned, other.planned)
+
+    private fun samePlan(a: ByteArray?, b: ByteArray?): Boolean = if (a == null || b == null) a == b else a.contentEquals(b)
+
+    override fun hashCode(): Int = (code.hashCode() * 31 + snapshot.hashCode()) * 31 + (planned?.contentHashCode() ?: 0)
+}
+
 /** Mileage check: readings arrive one by one; [check] is the comparison once every counter was read. */
 data class MileageState(
     val running: Boolean = false,
@@ -115,6 +141,8 @@ sealed interface UiMessage {
     data object EmissionCodesCleared : UiMessage
     data object EcuCodesCleared : UiMessage
     data object ClearFailed : UiMessage
+    data object CodingWritten : UiMessage
+    data object CodingRestored : UiMessage
     data class Error(val text: String) : UiMessage
 }
 
@@ -132,6 +160,8 @@ data class UiState(
     val ecuDetail: EcuDetailState? = null,
     val mileage: MileageState = MileageState(),
     val mutationsEnabled: Boolean = false,
+    val codingEnabled: Boolean = false,
+    val coding: CodingState? = null,
     val message: UiMessage? = null,
 ) {
     val screen: Screen get() = backStack.last()

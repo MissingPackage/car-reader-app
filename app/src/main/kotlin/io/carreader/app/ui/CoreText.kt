@@ -289,6 +289,7 @@ object CoreText {
         MutationKind.CLEAR_EMISSION_DTC -> stringResource(R.string.kind_clear_emission)
         MutationKind.CLEAR_ECU_DTC -> stringResource(R.string.kind_clear_ecu)
         MutationKind.WRITE_DATA -> stringResource(R.string.kind_write)
+        MutationKind.WRITE_CODING -> stringResource(R.string.kind_write_coding)
         MutationKind.ROUTINE -> stringResource(R.string.kind_routine)
         MutationKind.SESSION_CHANGE -> stringResource(R.string.kind_session_change)
     }

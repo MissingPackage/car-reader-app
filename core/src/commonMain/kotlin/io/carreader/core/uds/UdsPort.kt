@@ -16,6 +16,9 @@ enum class SessionReason(val text: String) {
 
     /** The unit refused to clear its fault memory (0x14) in the default session; the clear itself is guarded. */
     CLEAR_REFUSED("the unit refused to clear its fault memory in the default session"),
+
+    /** A long coding is read and written in the extended session; the write itself is guarded. */
+    CODING("the long coding is written in the extended session"),
 }
 
 /**
@@ -62,8 +65,9 @@ object Nrc {
 }
 
 /**
- * Port: UDS client bound to one link. Read services only plus ClearDiagnosticInformation, which the gated
- * link refuses outside WriteGuard. 0x2E/0x31 are added in phase 3, not before.
+ * Port: UDS client bound to one link. Read services plus ClearDiagnosticInformation and WriteDataByIdentifier,
+ * which the gated link refuses outside WriteGuard (and the second only for the identifiers the guard approved).
+ * RoutineControl (0x31), SecurityAccess (0x27) and programming are not part of it.
  */
 interface UdsClient {
     suspend fun startSession(target: EcuAddress, session: UdsSession)
@@ -100,6 +104,12 @@ interface UdsClient {
      * asked instead. Clients that cannot send it refuse it as "service not supported".
      */
     suspend fun readKwpDtcs(target: EcuAddress): List<KwpDtcRecord> = throw NegativeResponseException(0x18, 0x11)
+
+    /**
+     * 0x2E WriteDataByIdentifier. Must run inside WriteGuard.execute with a permit for [did] on [target]; the gate
+     * refuses it otherwise. Never repeated by the client: a write whose answer was lost may have happened.
+     */
+    suspend fun writeDataByIdentifier(target: EcuAddress, did: Int, data: ByteArray): Unit = throw NegativeResponseException(0x2E, 0x11)
 
     /**
      * 0x19 0x03 reportDTCSnapshotIdentification: every (3-byte DTC, snapshot record number) pair the unit holds.
