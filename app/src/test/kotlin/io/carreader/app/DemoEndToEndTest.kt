@@ -43,12 +43,12 @@ class DemoEndToEndTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun kotlinx.coroutines.test.TestScope.viewModel(): MainViewModel {
+    private fun kotlinx.coroutines.test.TestScope.viewModel(clock: () -> Long = { 0L }): MainViewModel {
         val settings = InMemorySettings()
         val confirmation = DialogConfirmationPort()
         val audit = AppAuditLog(file = null)
-        val traffic = RingTrafficLog(clock = { 0L })
-        val deps = SessionDependencies(ClearOnlyPolicy { settings.mutationsEnabled }, confirmation, audit, traffic, { 0L })
+        val traffic = RingTrafficLog(clock = clock)
+        val deps = SessionDependencies(ClearOnlyPolicy { settings.mutationsEnabled }, confirmation, audit, traffic, clock)
         return MainViewModel(
             transports = TransportProvider { target -> DemoTransports.create((target as ConnectTarget.Demo).car) },
             sessionFactory = { SessionFactory.create(it, deps) },
@@ -64,8 +64,29 @@ class DemoEndToEndTest {
             appInfo = AppInfo("test", 1, "JVM", "0"),
             cleanupScope = this,
             io = dispatcher,
-            clock = { 0L },
+            clock = clock,
         )
+    }
+
+    /** Every demo car with the phone's real clock: the units' dates are then trusted and the history has a timeline. */
+    @Test
+    fun everyDemoCarWithTheRealClock() = runTest(dispatcher) {
+        val vm = viewModel(clock = System::currentTimeMillis)
+        for (car in DemoCar.entries) {
+            vm.connect(ConnectTarget.Demo(car))
+            advanceUntilIdle()
+            assertTrue("$car connects", vm.state.value.connection is ConnectionState.Connected)
+            assertNotNull("$car is identified", vm.state.value.summary.valueOrNull)
+            vm.navigate(Screen.Mileage)
+            advanceUntilIdle()
+            assertEquals("$car mileage check", null, vm.state.value.mileage.error)
+            vm.startHistory()
+            advanceUntilIdle()
+            assertEquals("$car history", null, vm.state.value.mileage.history.error)
+            vm.back()
+        }
+        vm.disconnect()
+        advanceUntilIdle()
     }
 
     @Test
