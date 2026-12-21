@@ -6,7 +6,8 @@
 |---|---|
 | Adapter connection: Bluetooth classic (OBDLink MX+, vLinker), BLE clones, Wi-Fi (192.168.0.10:35000) | built, untested on hardware |
 | Phase 1, any EU car since 2001/2004: VIN, protocol, live data (60 PIDs), stored/pending/permanent DTCs, freeze frame, readiness | tested on the simulator |
-| Phase 2, VW group (MQB / MLB-evo, e.g. Passat B8 2015+, Q5 FY 2017+): control-module scan, identification, per-module DTCs, OBDb measurements | tested on the simulator |
+| Phase 2, VW group (MQB / MLB-evo, e.g. Passat B8 2015+, Q5 FY 2017+): control-module scan, identification, per-module DTCs, OBDb measurements; after the listed units, a search of the 11-bit range 0x700-0x769 for units the list lacks | tested on the simulator; a 2020 Q5 log (app 0.1.5) replayed as a scenario |
+| VW group electric cars on MEB (Enyaq, ID.4, Q4 e-tron, ID.3...): OBD-II on 29-bit CAN, gateway and body units on 11-bit, drive and battery units on 17FC00xx; mileage from the drive unit | tested on the simulator from a 2026 Enyaq log (app 0.1.5) and the OBDb tables |
 | Older VW group cars using VW TP2.0 (Passat B6/B7, early Q5 8R) | not supported: the app says so after the scan |
 | Phase 2, Stellantis: PSA platform (Peugeot, Citroën, DS, Opel/Vauxhall since about 2019, PSA-based Fiat/Jeep/Lancia) on 11-bit CAN, FCA platform on 29-bit CAN (European Fiat, Alfa Romeo, Jeep) and North American Jeeps on 11-bit CAN: module scan, identification, per-module DTCs, OBDb measurements, mileage totals where OBDb has them | tested on the simulator (Peugeot 308, Fiat 500X, Citroën C4 behind a gateway) |
 | Lancia: Ypsilon 846 (2011-2024) on the FCA platform with the Fiat 500 / Panda tables, 2024 Ypsilon on the PSA platform | tested on the simulator (Ypsilon 2015) |
@@ -20,7 +21,7 @@
 | Fault codes: one state per code (active, confirmed, pending, historic, not failed) from the status byte masked with the unit's availability mask; units that only know the KWP2000 service (18 00 FF 00 / 18 02 FF 00) are read that way | tested on the simulator |
 | Model year and table fit: values from a table that is not clearly this car's (other model, year not verified in OBDb, year unknown) are listed apart as "Not verified for this car" with the reason | tested on the simulator; the model year is known only for Volkswagen-group and North American VINs |
 | Mileage check: dashboard mileage vs the copies in engine, gearbox and ABS units, mileage stamps of past events, gearbox drive time / engine hours and average speed (VW group from OBDb rows; OBD-II PIDs A6 and 7F on any car) | tested on the simulator, including a rolled-back Passat demo |
-| Clear DTCs (OBD service 04, UDS 0x14) | off by default; enable in Settings; guarded; the records are read and saved to the audit log first and read again afterwards; a KWP2000 fault memory is never cleared |
+| Clear DTCs (OBD service 04, UDS 0x14) | off by default; enable in Settings; guarded; the records are read and saved to the audit log first and read again afterwards; a KWP2000 fault memory is never cleared; a unit that refuses 0x14 in the default session is asked once more in the extended session |
 | Writes, coding, adaptations, routines | not in this build |
 
 ## Before the first drive
@@ -35,7 +36,7 @@
 1. Ignition on (engine off or running, car parked).
 2. Connect, open Vehicle, then Fault codes, Live data, Readiness, Control modules.
 3. Open Mileage check and note what it shows next to the dashboard reading.
-4. Open Diagnostics log and share it, even when everything works. Failed attempts are kept in the same log.
+4. Open Diagnostics log and share it or save it as a file, even when everything works. Failed attempts are kept in the same log, and the app's own debug log is at its end.
 
 ## What to report
 

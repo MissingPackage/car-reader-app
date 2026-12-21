@@ -27,6 +27,7 @@ object DiagnosticReport {
         brandModule: String?,
         audit: List<String>,
         traffic: List<TrafficEntry>,
+        debug: List<String> = emptyList(),
     ): String = buildString {
         appendLine("Car Reader diagnostics log")
         appendLine("Generated: ${timestamp(nowMs, "yyyy-MM-dd HH:mm:ss")}")
@@ -53,6 +54,11 @@ object DiagnosticReport {
         appendLine()
         appendLine("== Adapter traffic (${traffic.size} entries) ==")
         traffic.forEach { appendLine(formatEntry(it)) }
+        if (debug.isNotEmpty()) {
+            appendLine()
+            appendLine("== App debug log (${debug.size} lines) ==")
+            debug.forEach { appendLine(it) }
+        }
     }
 
     fun formatEntry(entry: TrafficEntry): String =

@@ -3,6 +3,7 @@ package io.carreader.app
 import android.app.Application
 import android.os.Build
 import io.carreader.app.logging.AppAuditLog
+import io.carreader.app.logging.AppDebugLog
 import io.carreader.app.logging.AppInfo
 import io.carreader.app.session.SessionDependencies
 import io.carreader.app.session.SessionFactory
@@ -28,6 +29,7 @@ class CarReaderApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.debugLog.install()
     }
 }
 
@@ -36,6 +38,7 @@ class AppContainer(private val app: Application) {
     val settings: SettingsRepository = SharedPreferencesSettings(app)
     val traffic = RingTrafficLog(capacity = 20_000, clock = clock)
     val audit = AppAuditLog(File(app.filesDir, "audit.log"))
+    val debugLog = AppDebugLog(app.filesDir)
     val confirmation = DialogConfirmationPort()
     val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -66,5 +69,6 @@ class AppContainer(private val app: Application) {
         audit = audit,
         appInfo = appInfo,
         cleanupScope = cleanupScope,
+        debugLog = { debugLog.lines() },
     )
 }

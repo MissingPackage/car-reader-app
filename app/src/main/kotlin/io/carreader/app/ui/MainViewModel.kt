@@ -64,6 +64,8 @@ class MainViewModel(
     private val cleanupScope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The app's own debug log (last crash, system log of this process); blocking. */
+    private val debugLog: () -> List<String> = { emptyList() },
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         UiState(
@@ -624,7 +626,16 @@ class MainViewModel(
 
     fun clearTraffic() = traffic.clear()
 
-    fun buildReport(): String {
+    /** The app's debug log, read off the main thread. */
+    suspend fun debugLines(): List<String> = withContext(io) { runCatching { debugLog() }.getOrDefault(emptyList()) }
+
+    /** The report with the app's debug log, for sharing or saving. */
+    suspend fun buildFullReport(): String {
+        val debug = debugLines()
+        return buildReport(debug)
+    }
+
+    fun buildReport(debug: List<String> = emptyList()): String {
         val st = _state.value
         val summary = st.summary.valueOrNull
         return DiagnosticReport.build(
@@ -638,6 +649,7 @@ class MainViewModel(
             brandModule = summary?.brand?.displayName,
             audit = audit.persistedLines(),
             traffic = traffic.snapshot(),
+            debug = debug,
         )
     }
 

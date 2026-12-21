@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -25,7 +26,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,11 +93,34 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
 @Composable
 fun LogScreen(state: UiState, vm: MainViewModel) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     val traffic = remember(version, state.connection) { vm.trafficLines() }
     val audit = remember(version) { vm.auditLines() }
+    var debug by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(version) { debug = vm.debugLines() }
+    var saveResult by remember { mutableStateOf<String?>(null) }
     val subject = stringResource(R.string.log_share_subject, BuildConfig.VERSION_NAME)
     val chooser = stringResource(R.string.log_share)
+    val savedText = stringResource(R.string.log_saved)
+    val saveFailedText = stringResource(R.string.log_save_failed)
+    // Android's own "save as" screen: the person picks the folder (Downloads, Drive...), no storage permission.
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                saveResult = try {
+                    val report = vm.buildFullReport()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(report.toByteArray()) }
+                            ?: error("no output stream")
+                    }
+                    savedText
+                } catch (e: Exception) {
+                    saveFailedText.format(e.message ?: e.javaClass.simpleName)
+                }
+            }
+        }
+    }
     ScreenScaffold(
         title = stringResource(R.string.log_title),
         onBack = { vm.back() },
@@ -105,19 +136,34 @@ fun LogScreen(state: UiState, vm: MainViewModel) {
         ) {
             item { Text(stringResource(R.string.log_hint), style = MaterialTheme.typography.bodyMedium) }
             item {
-                BigButton(stringResource(R.string.log_share), icon = Icons.Filled.Share, modifier = Modifier.padding(vertical = 12.dp)) {
-                    LogSharing.share(context, vm.buildReport(), subject, chooser)
+                BigButton(stringResource(R.string.log_share), icon = Icons.Filled.Share, modifier = Modifier.padding(top = 12.dp)) {
+                    scope.launch { LogSharing.share(context, vm.buildFullReport(), subject, chooser) }
                 }
             }
+            item {
+                BigButton(stringResource(R.string.log_save), icon = Icons.Filled.Download, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)) {
+                    saveResult = null
+                    saver.launch(LogSharing.fileName())
+                }
+            }
+            saveResult?.let { result -> item { Text(result, style = MaterialTheme.typography.bodyMedium) } }
             item { Text(stringResource(R.string.log_audit), style = MaterialTheme.typography.titleMedium) }
             if (audit.isEmpty()) item { Text(stringResource(R.string.log_empty), style = MaterialTheme.typography.bodyMedium) }
             items(audit) { LogLine(it) }
             item { Text(stringResource(R.string.log_traffic, traffic.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp)) }
             if (traffic.isEmpty()) item { Text(stringResource(R.string.log_empty), style = MaterialTheme.typography.bodyMedium) }
             items(traffic) { LogLine(it) }
+            val debugLines = debug.orEmpty()
+            item { Text(stringResource(R.string.log_debug, debugLines.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp)) }
+            item { Text(stringResource(R.string.log_debug_hint), style = MaterialTheme.typography.bodySmall) }
+            if (debug != null && debugLines.isEmpty()) item { Text(stringResource(R.string.log_empty), style = MaterialTheme.typography.bodyMedium) }
+            items(debugLines.takeLast(DEBUG_LINES_SHOWN)) { LogLine(it) }
         }
     }
 }
+
+/** Lines of the app's debug log shown on screen; the saved or shared report has all of them. */
+private const val DEBUG_LINES_SHOWN = 300
 
 @Composable
 private fun LogLine(text: String) {
