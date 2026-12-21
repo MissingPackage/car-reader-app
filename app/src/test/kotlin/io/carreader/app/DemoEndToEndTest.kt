@@ -104,6 +104,30 @@ class DemoEndToEndTest {
     }
 
     @Test
+    fun historyOnTheDemoQ5FindsTheRollback() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.connect(ConnectTarget.Demo(DemoCar.Q5_HISTORY))
+        advanceUntilIdle()
+        vm.navigate(Screen.Mileage)
+        advanceUntilIdle()
+        val before = vm.state.value.mileage.check!!
+        assertTrue("the running totals agree with the dashboard", before.verdict != MileageVerdict.SUSPICIOUS)
+        vm.startHistory()
+        assertTrue(vm.state.value.mileage.history.running)
+        advanceUntilIdle()
+        val history = vm.state.value.mileage.history
+        assertEquals(null, history.error)
+        val found = history.history!!
+        assertEquals(3, found.faults.count { f -> f.occurrences.any { it.km != null } })
+        assertEquals(1, found.totalCrashes)
+        // The session clock of this test is 1970, so no date is trusted and the timeline stays empty.
+        assertEquals(null, found.today)
+        assertEquals(MileageVerdict.SUSPICIOUS, vm.state.value.mileage.check?.verdict)
+        vm.disconnect()
+        advanceUntilIdle()
+    }
+
+    @Test
     fun stellantisDemoCars() = runTest(dispatcher) {
         val vm = viewModel()
         vm.connect(ConnectTarget.Demo(DemoCar.PEUGEOT_308))

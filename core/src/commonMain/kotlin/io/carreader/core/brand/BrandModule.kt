@@ -3,6 +3,7 @@ package io.carreader.core.brand
 import io.carreader.core.link.BusActivity
 import io.carreader.core.link.CanBus
 import io.carreader.core.link.EcuAddress
+import io.carreader.core.history.HistoryCatalog
 import io.carreader.core.mileage.CounterCatalog
 import io.carreader.core.obd2.Dtc
 import io.carreader.core.obd2.LiveValue
@@ -109,10 +110,16 @@ enum class DataFit {
 
     /** The row applies to, or is verified for, some model years only, and this car's model year is not known. */
     YEAR_UNKNOWN,
+
+    /**
+     * No table describes the value: its place and scaling were found on this car by measurement, the same
+     * identifier read live giving what the car shows now (see [io.carreader.core.history.FieldIdentifier]).
+     */
+    MEASURED,
     ;
 
     /** The row can be shown as a value of this car without a caveat. */
-    val verified: Boolean get() = this == MATCHED || this == COMMON
+    val verified: Boolean get() = this == MATCHED || this == COMMON || this == MEASURED
 }
 
 /** Result of interrogating one ECU. */
@@ -211,6 +218,9 @@ interface BrandModule {
 
     /** Mileage and operating-time counters of this brand, for the mileage check; null when it knows none. */
     val counterCatalog: CounterCatalog? get() = null
+
+    /** What this brand can read about the car's past (crash counters, service resets); null when it knows nothing. */
+    val historyCatalog: HistoryCatalog? get() = null
 }
 
 /** Holds every brand module; the session asks it which one fits the connected car. */

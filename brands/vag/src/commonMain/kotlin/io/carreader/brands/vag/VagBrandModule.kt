@@ -7,6 +7,7 @@ import io.carreader.core.brand.IdFormat
 import io.carreader.core.brand.IdentificationDid
 import io.carreader.core.brand.VehicleContext
 import io.carreader.core.brand.obdb.ObdbBrandModule
+import io.carreader.core.history.HistoryCatalog
 import io.carreader.core.brand.obdb.ObdbCounterEntry
 import io.carreader.core.brand.obdb.ObdbTable
 import io.carreader.core.text.CoreMessages
@@ -76,6 +77,8 @@ class VagBrandModule(genericText: GenericDtcText = GenericDtcText.Sae) : ObdbBra
     override val counterEntries: List<ObdbCounterEntry> get() = VagCounters.entries
 
     override val commonCountersOnly: Boolean = true
+
+    override val historyCatalog: HistoryCatalog get() = VagHistory
 
     override fun counterNotes(vehicle: VehicleContext): List<String> = listOf(VagCounters.SNAPSHOT_NOTE, VagCounters.UNITS_NOTE)
 

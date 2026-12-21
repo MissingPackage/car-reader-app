@@ -31,6 +31,12 @@ sealed interface CounterOrigin {
 
     /** A brand measurement (UDS 0x22) on one control unit, read through the brand module. */
     data class BrandData(val ecu: EcuDescriptor, val item: DataItem) : CounterOrigin
+
+    /**
+     * The mileage a unit stored with a fault ([code], snapshot [record]), read with UDS 0x19 0x04. [did] is the
+     * snapshot identifier that holds it, and [fit] says how it was found to (by measurement, [DataFit.MEASURED]).
+     */
+    data class FaultRecord(val ecu: EcuDescriptor, val code: String, val record: Int, val did: Int, val fit: DataFit) : CounterOrigin
 }
 
 /**
@@ -60,10 +66,18 @@ data class CounterSource(
     }
 
     /** How well the table row behind a brand counter is known to describe this car; standard PIDs always fit. */
-    val fit: DataFit get() = (origin as? CounterOrigin.BrandData)?.item?.fit ?: DataFit.MATCHED
+    val fit: DataFit get() = when (origin) {
+        is CounterOrigin.BrandData -> origin.item.fit
+        is CounterOrigin.FaultRecord -> origin.fit
+        is CounterOrigin.ObdPid -> DataFit.MATCHED
+    }
 
     /** The control unit for brand counters; null for standard OBD-II PIDs (the answering ECU is in the reading). */
-    val ecu: EcuDescriptor? get() = (origin as? CounterOrigin.BrandData)?.ecu
+    val ecu: EcuDescriptor? get() = when (origin) {
+        is CounterOrigin.BrandData -> origin.ecu
+        is CounterOrigin.FaultRecord -> origin.ecu
+        is CounterOrigin.ObdPid -> null
+    }
 }
 
 /** Why a counter has no usable value. */

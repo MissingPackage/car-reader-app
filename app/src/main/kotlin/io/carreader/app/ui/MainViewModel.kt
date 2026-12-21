@@ -19,6 +19,7 @@ import io.carreader.core.guard.GuardDenied
 import io.carreader.core.log.Direction
 import io.carreader.core.log.TrafficEntry
 import io.carreader.core.log.RingTrafficLog
+import io.carreader.core.mileage.CounterOrigin
 import io.carreader.core.mileage.MileageAnalyzer
 import io.carreader.core.obd2.DtcSource
 import io.carreader.core.obd2.PidDefinition
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -569,6 +571,43 @@ class MainViewModel(
                         st.copy(mileage = st.mileage.copy(running = false, check = check))
                     }
                 }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- vehicle history
+
+    /**
+     * Reads the car's past (stored fault records, crash counters, service resets) after the mileage check, whose
+     * reference is the mileage the stored records are matched against. Uses the last module scan, or scans first.
+     * The fault mileages join the check as event stamps, and the check is compared again with them.
+     */
+    fun startHistory() {
+        val s = session ?: return
+        val check = _state.value.mileage.check ?: return
+        if (mileageJob?.isActive == true) return
+        _state.update { it.copy(mileage = it.mileage.copy(history = HistoryState(running = true))) }
+        val run = mileageRun
+        mileageJob = viewModelScope.launch {
+            try {
+                val scan = _state.value.scan
+                val reports = if (scan.started && !scan.running && scan.reports.isNotEmpty()) scan.reports
+                else s.scanEcus().flowOn(io).toList().also { r ->
+                    _state.update { st -> if (st.scan.running) st else st.copy(scan = ScanState(started = true, reports = r)) }
+                }
+                val currentKm = check.reference?.takeIf { it !in check.unconfirmed }?.value
+                val history = withContext(io) { s.readHistory(reports, currentKm) }
+                if (run != mileageRun) return@launch
+                _state.update { st ->
+                    val readings = st.mileage.readings.filter { it.source.origin !is CounterOrigin.FaultRecord } + history.stamps
+                    val again = MileageAnalyzer().analyze(readings, check.notes)
+                    st.copy(mileage = st.mileage.copy(readings = readings, check = again, history = HistoryState(history = history)))
+                }
+            } catch (e: CancellationException) {
+                if (run == mileageRun) _state.update { it.copy(mileage = it.mileage.copy(history = HistoryState())) }
+                throw e
+            } catch (e: Throwable) {
+                if (run == mileageRun) _state.update { it.copy(mileage = it.mileage.copy(history = HistoryState(error = describe(e)))) }
             }
         }
     }

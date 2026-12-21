@@ -319,7 +319,7 @@ object CoreText {
     /** Why a table row may not describe this car; null for a row that does ([DataFit.verified]). */
     @StringRes
     fun fitRes(fit: DataFit): Int? = when (fit) {
-        DataFit.MATCHED, DataFit.COMMON -> null
+        DataFit.MATCHED, DataFit.COMMON, DataFit.MEASURED -> null
         DataFit.SINGLE_MODEL -> R.string.fit_single_model
         DataFit.MODEL_CONFLICT -> R.string.fit_model_conflict
         DataFit.YEAR_UNVERIFIED -> R.string.fit_year_unverified

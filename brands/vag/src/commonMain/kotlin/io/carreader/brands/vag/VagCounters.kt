@@ -20,7 +20,8 @@ import io.carreader.core.mileage.CounterRole
  *   "Odometer with ECU installed" row (unit metres in a 24-bit field, at most 16 777 m, so not a lifetime total).
  * - Airbag, door and other units: no OBDb row stores mileage there.
  * - The mileage stamps stored with UDS fault codes (DTC snapshot / extended data): VAG's record layout is not
- *   public, so it is named in the notes instead of being guessed.
+ *   public. The vehicle history ([io.carreader.core.history.HistoryReader]) reads them and finds the mileage field
+ *   by measurement; they join the comparison from there, as event stamps.
  */
 object VagCounters {
     private fun entry(role: CounterRole, ecu: EcuDescriptor, did: Int, bitOffset: Int = 0) =
@@ -48,6 +49,7 @@ object VagCounters {
         entry(CounterRole.OPERATING_TIME, VagEcus.TRANSMISSION, 0x0302), // DRIVE_TIME
     )
 
-    const val SNAPSHOT_NOTE = "Mileage stamps stored with fault codes are not read: the VW group record layout is not public."
+    const val SNAPSHOT_NOTE = "Mileage stamps stored with fault codes are read by the vehicle history: the VW group record " +
+        "layout is not public, so their place is found by measurement on the car."
     const val UNITS_NOTE = "No public identifier is known for a mileage value in the airbag, gateway, door or comfort units."
 }

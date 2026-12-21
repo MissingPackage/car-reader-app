@@ -36,3 +36,22 @@ and scaling are the OBDb ones, unchanged.
 
 The decoder (`io.carreader.core.brand.SignalFormat`) follows the field semantics of the OBDb reference
 implementation in https://github.com/OBDb/.schemas (`python/can/signals.py`); no code was copied.
+
+## Vehicle history rows
+
+`VagHistory.kt` refers to OBDb rows by identifier, scaling and bit length, unchanged: the airbag crash counters
+(0x715, DIDs 2353-2357, same layout in all ten tables below) and the Skoda Octavia cluster service rows (0x714,
+DIDs 2243, 2244, 22A6, 22A7). Retrieved 2026-12-21, CC BY-SA 4.0.
+
+| Source repository | File | Commit |
+|---|---|---|
+| https://github.com/OBDb/Skoda-Octavia | `signalsets/v3/default.json` | `9731dc299bb3af22810999ee6074a2d590e921c0` |
+| https://github.com/OBDb/Seat-Leon | `signalsets/v3/default.json` | `328611cee015a110b5d1b6bbd52a2da63453730c` |
+| https://github.com/OBDb/Seat-Ateca | `signalsets/v3/default.json` | `67978f6348c3dea96023e0b164dc39b2167889cb` |
+| https://github.com/OBDb/Seat-Arona | `signalsets/v3/default.json` | `44d74b9af88c61abe2c4db47b5a5e74e1dcc795e` |
+| https://github.com/OBDb/Seat-Ibiza | `signalsets/v3/default.json` | `4188a889ab090e52869456e46a2322c25d1f516b` |
+| https://github.com/OBDb/Cupra-Born | `signalsets/v3/default.json` | `6f4529dc98ecf2378fb28f4e41714105e9ae6f39` |
+| https://github.com/OBDb/Cupra-Formentor | `signalsets/v3/default.json` | `451ba99130d84076bf72ad37c73bcb1415426f75` |
+| https://github.com/OBDb/Volkswagen-Jetta | `signalsets/v3/default.json` | `d6658a2b516e7647d30461a6ec1b0478bff995c7` |
+| https://github.com/OBDb/Volkswagen-Tiguan | `signalsets/v3/default.json` | `68593bb6c2abf736ffd9cd86b273e9c219d5fb30` |
+| https://github.com/OBDb/Volkswagen-e-Golf | `signalsets/v3/default.json` | `373f72eae64a00ddae23a727f7f01ba3bab2f63e` |
